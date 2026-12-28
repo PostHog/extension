@@ -1,25 +1,5 @@
 # @posthog/extension
 
-## 0.6.0
-
-### Minor changes
-
-- [c693944](https://github.com/PostHog/extension/commit/c69394456255d874a654649ca5c9dbc12fa2bd98) Connecting to a project now opens a PostHog sign-in window. Projects you connected before are signed out once after the update, so click Connect again.
-- [5fe9602](https://github.com/PostHog/extension/commit/5fe96020300ce47cc7b4d0d1e83415d7dc716298) The side panel opens on a list of every tool and what it does. Settings, feature flags, events and other results now sit in cards, so each tool is easier to scan.
-
-### Patch changes
-
-- [5fe9602](https://github.com/PostHog/extension/commit/5fe96020300ce47cc7b4d0d1e83415d7dc716298) The extension now keeps your sign-in in its background worker, which sends the requests of the page tools.
-- [c693944](https://github.com/PostHog/extension/commit/c69394456255d874a654649ca5c9dbc12fa2bd98) Links from the toolbar to PostHog now open the project you signed in to.
-- [c693944](https://github.com/PostHog/extension/commit/c69394456255d874a654649ca5c9dbc12fa2bd98) Hide PII now also covers inputs, text areas, selects, images and embeds that match a masking rule themselves, and inputs masked with `maskInputOptions`. It also follows the masking settings of the PostHog project. It now reaches open shadow roots and same-origin iframes.
-- [c693944](https://github.com/PostHog/extension/commit/c69394456255d874a654649ca5c9dbc12fa2bd98) The side panel now uses Quill across all tools, including the action and experiment editors, heatmaps, feature flags, and event debugger.
-- [5fe9602](https://github.com/PostHog/extension/commit/5fe96020300ce47cc7b4d0d1e83415d7dc716298) The side panel no longer connects to a project in the background. It signs in only after you click Connect.
-- [5fe9602](https://github.com/PostHog/extension/commit/5fe96020300ce47cc7b4d0d1e83415d7dc716298) Signing in from the side panel now checks that the authorization code comes from the PostHog instance it is sent to.
-- [c693944](https://github.com/PostHog/extension/commit/c69394456255d874a654649ca5c9dbc12fa2bd98) Hide PII now also covers elements the page blocks from session replay with `session_recording.blockSelector`.
-- [c693944](https://github.com/PostHog/extension/commit/c69394456255d874a654649ca5c9dbc12fa2bd98) Switching the project in the side panel settings no longer shows an error when the switch works.
-- [5fe9602](https://github.com/PostHog/extension/commit/5fe96020300ce47cc7b4d0d1e83415d7dc716298) Signing in from the side panel no longer follows redirects when it exchanges the authorization code.
-- [c693944](https://github.com/PostHog/extension/commit/c69394456255d874a654649ca5c9dbc12fa2bd98) The scroll depth heatmap tooltip now shows how many visits or visitors are behind the percentage.
-
 ## 0.5.1
 
 ### Patch changes

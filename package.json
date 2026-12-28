@@ -1,6 +1,6 @@
 {
     "name": "@posthog/extension",
-    "version": "0.6.0",
+    "version": "0.5.1",
     "private": true,
     "description": "The PostHog browser extension: the toolbar's tools in a side panel next to your website.",
     "license": "MIT",
