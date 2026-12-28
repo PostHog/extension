@@ -207,13 +207,13 @@ Grant that principal `roles/iam.workloadIdentityUser` on the service account.
   Its workload federation policy accepts `release.yml` on `main`, for `push` events, in the `Release extension` environment. The app needs no private key.
 - **Variables and secrets for the release app and Slack:**
 
-| Name                                          | Kind     | Where                      |
-| --------------------------------------------- | -------- | -------------------------- |
-| `GH_APP_POSTHOG_EXTENSION_RELEASER_CLIENT_ID` | Variable | Repository or organization |
-| `SLACK_APPROVALS_CLIENT_LIBRARIES_CHANNEL_ID` | Variable | Repository or organization |
-| `GROUP_CLIENT_LIBRARIES_SLACK_GROUP_ID`       | Variable | Repository or organization |
-| `SLACK_CLIENT_LIBRARIES_BOT_TOKEN`            | Secret   | Repository or organization |
-| `POSTHOG_PROJECT_API_KEY`                     | Secret   | Repository or organization |
+| Name                                          | Kind     | Where                           |
+| --------------------------------------------- | -------- | ------------------------------- |
+| `GH_APP_POSTHOG_EXTENSION_RELEASER_CLIENT_ID` | Variable | `Release extension` environment |
+| `SLACK_APPROVALS_CLIENT_LIBRARIES_CHANNEL_ID` | Variable | Repository or organization      |
+| `GROUP_CLIENT_LIBRARIES_SLACK_GROUP_ID`       | Variable | Repository or organization      |
+| `SLACK_CLIENT_LIBRARIES_BOT_TOKEN`            | Secret   | Repository or organization      |
+| `POSTHOG_PROJECT_API_KEY`                     | Secret   | Repository or organization      |
 
 ### Store listing
 
