@@ -98,7 +98,7 @@ export function ExtensionFlagsMenu(): JSX.Element {
     return (
         <div className="flex flex-col gap-2">
             {!available && (
-                <NoPagePosthogBanner consequence="the toolbar can't override its flags. The list shows the values PostHog evaluates for you." />
+                <NoPagePosthogBanner consequence="the extension can't override its flags. The list shows the values PostHog evaluates for you." />
             )}
             {mutationError && (
                 <Callout tone="destructive" role="alert">

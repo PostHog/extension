@@ -27,7 +27,7 @@ export function ExtensionMoreMenu(): JSX.Element {
                 nativeButton={false}
                 render={<LinkPrimitive to={TOOLBAR_DOCS_URL} target="_blank" />}
             >
-                Toolbar docs
+                Docs
             </Button>
         </div>
     )
