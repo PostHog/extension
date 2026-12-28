@@ -1,15 +1,50 @@
-# PostHog browser extension
+<h1 align="center">
+  <a href="https://posthog.com">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://brand.posthog.com/logo/posthog-logo-white.svg">
+      <img src="https://brand.posthog.com/logo/posthog-logo.svg" alt="PostHog" width="320">
+    </picture>
+  </a>
+  <br>
+  Browser extension
+</h1>
 
-Use PostHog's toolbar on your website without adding anything to the page.
-The extension opens as a side panel in Chrome, next to the site you work on. In it you can:
+<p align="center">
+  Use PostHog's toolbar in a side panel next to your website, without adding anything to the page.
+</p>
 
-- inspect elements, and create actions from them
-- see heatmaps, clickmaps and scroll depth on the page
-- turn feature flags on and off for yourself, and compare the page with a flag off and on
-- build no-code web experiments
-- watch events and web vitals as the page sends them
+<p align="center">
+  <a href="https://chromewebstore.google.com/detail/posthog/khajokjedaapggnioajbdaoaaedaaoeg"><img src="https://img.shields.io/badge/Chrome-Install-F54E00?style=for-the-badge" alt="Install from the Chrome Web Store"></a>
+  <img src="https://img.shields.io/badge/Firefox-Coming_soon-6B7280?style=for-the-badge" alt="Firefox: coming soon">
+  <img src="https://img.shields.io/badge/Safari-Coming_soon-6B7280?style=for-the-badge" alt="Safari: coming soon">
+</p>
 
-Install it from the [Chrome Web Store](https://chromewebstore.google.com/detail/khajokjedaapggnioajbdaoaaedaaoeg). It needs Chrome 116 or later.
+<p align="center">
+  <a href="https://chromewebstore.google.com/detail/posthog/khajokjedaapggnioajbdaoaaedaaoeg">
+    <img src="store-listing/screenshot-5-heatmaps.png" alt="A website with a heatmap of its clicks, next to the PostHog side panel with the heatmap settings" width="800">
+  </a>
+</p>
+
+## What you can do
+
+- **Inspect elements**, and create actions from them
+- **See heatmaps**, clickmaps and scroll depth on the page
+- **Override feature flags** for yourself, and compare the page with a flag off and on
+- **Build web experiments** without code
+- **Watch events and web vitals** as the page sends them
+
+<table align="center">
+  <tr>
+    <td><img src="store-listing/screenshot-4-inspect.png" alt="The side panel shows the selector, clicks and actions of a selected button"></td>
+    <td><img src="store-listing/screenshot-2-feature-flags.png" alt="The side panel overrides feature flags on the page"></td>
+    <td><img src="store-listing/screenshot-3-events.png" alt="The side panel lists the events the page sends"></td>
+  </tr>
+</table>
+
+## Install
+
+Install it from the [Chrome Web Store](https://chromewebstore.google.com/detail/posthog/khajokjedaapggnioajbdaoaaedaaoeg). It needs Chrome 116 or later.
+Versions for the Firefox (Mozilla) and Safari stores are coming soon.
 
 ## Develop
 
