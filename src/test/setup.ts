@@ -1,4 +1,5 @@
 import { configure } from '@testing-library/react'
+import { getContext } from 'kea'
 
 import { installFakeExtension } from './fakeExtension'
 
@@ -41,4 +42,15 @@ beforeEach(() => {
     localStorage.clear()
     sessionStorage.clear()
     installFakeExtension()
+})
+
+// A mounted logic keeps its timers and listeners, which would fire after the test file closed its window.
+// Logics mount after the logics they connect to, so the reverse order unmounts each before its dependencies.
+afterEach(() => {
+    const { mounted, counter } = getContext().mount
+    for (const path of Object.keys(mounted).reverse()) {
+        while (counter[path]) {
+            mounted[path]?.unmount()
+        }
+    }
 })

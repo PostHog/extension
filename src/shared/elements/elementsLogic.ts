@@ -2,7 +2,6 @@ import { MakeLogicType, actions, connect, events, kea, listeners, path, reducers
 import { collectAllElementsDeep } from 'query-selector-shadow-dom'
 
 import { EXPERIMENT_TARGET_SELECTOR } from '~/lib/utils/actions'
-import { debounce } from '~/lib/utils/async'
 import { actionsLogic } from '~/shared/actions/actionsLogic'
 import { actionsTabLogic } from '~/shared/actions/actionsTabLogic'
 import { experimentsTabLogic } from '~/shared/experiments/experimentsTabLogic'
@@ -21,6 +20,7 @@ export type ActionElementMap = Map<HTMLElement, ActionElementWithMetadata[]>
 export type ElementMap = Map<HTMLElement, ElementWithMetadata>
 
 const VIEWPORT_BUFFER_PX = 200
+const RELATIVE_POSITION_DELAY_MS = 100
 
 function getElementMetaWithSelectorQuality(
     element: HTMLElement | null,
@@ -794,15 +794,22 @@ export const elementsLogic = kea<elementsLogicType>([
     })),
     events(({ cache, values, actions }) => ({
         afterMount: () => {
-            cache.updateRelativePosition = debounce(() => {
-                const relativePositionCompensation =
-                    window.getComputedStyle(document.body).position === 'relative'
-                        ? document.documentElement.getBoundingClientRect().y - document.body.getBoundingClientRect().y
-                        : 0
-                if (relativePositionCompensation !== values.relativePositionCompensation) {
-                    actions.setRelativePositionCompensation(relativePositionCompensation)
-                }
-            }, 100)
+            // Adding the timer again under the same key clears the pending one, which debounces the update.
+            cache.updateRelativePosition = () => {
+                cache.disposables.add(() => {
+                    const timeout = setTimeout(() => {
+                        const relativePositionCompensation =
+                            window.getComputedStyle(document.body).position === 'relative'
+                                ? document.documentElement.getBoundingClientRect().y -
+                                  document.body.getBoundingClientRect().y
+                                : 0
+                        if (relativePositionCompensation !== values.relativePositionCompensation) {
+                            actions.setRelativePositionCompensation(relativePositionCompensation)
+                        }
+                    }, RELATIVE_POSITION_DELAY_MS)
+                    return () => clearTimeout(timeout)
+                }, 'relativePositionTimer')
+            }
             // Add event listeners using disposables
             cache.disposables.add(() => {
                 const onClick = (): void => actions.updateRects()
