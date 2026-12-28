@@ -1,0 +1,120 @@
+// Builds the extension:
+//
+//   dist/chrome/                        the folder to load unpacked in Chrome
+//   dist/posthog-toolbar-chrome-*.zip   the package for the Chrome Web Store
+//
+// `--watch` rebuilds the folder on every change and skips minification and the zip.
+
+import tailwindcss from '@tailwindcss/postcss'
+import autoprefixer from 'autoprefixer'
+import cssnano from 'cssnano'
+import { context } from 'esbuild'
+import { sassPlugin } from 'esbuild-sass-plugin'
+import { zipSync } from 'fflate'
+import fs from 'node:fs'
+import path from 'node:path'
+import postcss from 'postcss'
+import postcssPresetEnv from 'postcss-preset-env'
+
+import { ICON_FILES, buildManifest } from './manifest.mjs'
+
+const root = path.resolve(import.meta.dirname, '..')
+const distDir = path.join(root, 'dist')
+const outDir = path.join(distDir, 'chrome')
+const watch = process.argv.includes('--watch')
+const { version } = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'))
+
+const PUBLISHED_CLIENT_ID = 'https://posthog.com/.well-known/oauth/browser-extension/client-metadata.json'
+
+const postcssPlugins = [
+    tailwindcss,
+    autoprefixer,
+    postcssPresetEnv({ stage: 0 }),
+    ...(watch ? [] : [cssnano({ preset: 'default' })]),
+]
+
+/** @type {import('esbuild').BuildOptions} */
+const sharedOptions = {
+    absWorkingDir: root,
+    bundle: true,
+    outdir: outDir,
+    // panel.html, the manifest and the panel name these files, so they carry no hash.
+    entryNames: '[name]',
+    assetNames: 'assets/[name]-[hash]',
+    minify: !watch,
+    sourcemap: watch ? 'inline' : false,
+    target: 'es2021',
+    legalComments: 'none',
+    loader: { '.svg': 'dataurl', '.woff': 'file', '.woff2': 'file' },
+    define: {
+        global: 'globalThis',
+        'process.env.NODE_ENV': watch ? '"development"' : '"production"',
+        __POSTHOG_EXTENSION_CLIENT_ID__: JSON.stringify(process.env.EXTENSION_OAUTH_CLIENT_ID || PUBLISHED_CLIENT_ID),
+    },
+    plugins: [
+        sassPlugin({
+            async transform(source, _resolveDir, filePath) {
+                const { css } = await postcss(postcssPlugins).process(source, { from: filePath })
+                return { contents: css, loader: 'css' }
+            },
+        }),
+    ],
+    logLevel: 'info',
+}
+
+/** @type {import('esbuild').BuildOptions[]} */
+const builds = [
+    {
+        ...sharedOptions,
+        entryPoints: { panel: 'src/panel.tsx' },
+        format: 'esm',
+        splitting: true,
+        chunkNames: 'chunks/[name]-[hash]',
+    },
+    // Chrome runs these as classic scripts, so each one is a single file.
+    {
+        ...sharedOptions,
+        entryPoints: {
+            background: 'src/background.ts',
+            content: 'src/content.tsx',
+            'page-agent': 'src/pageAgent.ts',
+        },
+        format: 'iife',
+    },
+]
+
+function copyStaticFiles() {
+    fs.copyFileSync(path.join(root, 'src/panel.html'), path.join(outDir, 'panel.html'))
+    for (const icon of ICON_FILES) {
+        fs.mkdirSync(path.dirname(path.join(outDir, icon)), { recursive: true })
+        fs.copyFileSync(path.join(root, 'public', icon), path.join(outDir, icon))
+    }
+    fs.writeFileSync(path.join(outDir, 'manifest.json'), `${JSON.stringify(buildManifest(version), null, 4)}\n`)
+}
+
+function writeZip() {
+    const files = {}
+    for (const entry of fs.readdirSync(outDir, { recursive: true, withFileTypes: true })) {
+        if (entry.isFile()) {
+            const filePath = path.join(entry.parentPath, entry.name)
+            files[path.relative(outDir, filePath).split(path.sep).join('/')] = fs.readFileSync(filePath)
+        }
+    }
+    fs.writeFileSync(path.join(distDir, `posthog-toolbar-chrome-${version}.zip`), zipSync(files))
+}
+
+fs.rmSync(distDir, { recursive: true, force: true })
+fs.mkdirSync(outDir, { recursive: true })
+copyStaticFiles()
+
+const contexts = await Promise.all(builds.map((options) => context(options)))
+if (watch) {
+    await Promise.all(contexts.map((build) => build.watch()))
+} else {
+    try {
+        await Promise.all(contexts.map((build) => build.rebuild()))
+    } finally {
+        await Promise.all(contexts.map((build) => build.dispose()))
+    }
+    writeZip()
+}

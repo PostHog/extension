@@ -1,0 +1,17 @@
+{
+    "$schema": "./node_modules/oxfmt/configuration_schema.json",
+    "trailingComma": "es5",
+    "tabWidth": 4,
+    "semi": false,
+    "singleQuote": true,
+    "printWidth": 120,
+    "proseWrap": "preserve",
+    "sortImports": {
+        "newlinesBetween": true,
+        "internalPattern": ["~/"],
+        "groups": [["builtin", "external"], "posthog-packages", "internal", ["sibling", "parent", "index"]],
+        "customGroups": [{ "groupName": "posthog-packages", "elementNamePattern": ["@posthog/*", "@posthog/**"] }]
+    },
+    "ignorePatterns": ["dist", "pnpm-lock.yaml", "patches", "CHANGELOG.md", "src/taxonomy/definitions.json"],
+    "overrides": [{ "files": ["*.md"], "options": { "tabWidth": 2 } }]
+}
