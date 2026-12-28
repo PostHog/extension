@@ -224,7 +224,7 @@ jobs:
 
                   echo "committed=true" >> "$GITHUB_OUTPUT"
 
-            # Requested after the third-party tools ran, so they never run beside it.
+            # Requested only here, so the release tools never get the token passed to them.
             - name: Get release app token
               id: app-token
               if: steps.check-changes.outputs.committed == 'true'
@@ -268,6 +268,7 @@ jobs:
         timeout-minutes: 5
         permissions:
             contents: read
+            pull-requests: read
         outputs:
             new-version: ${{ steps.release-metadata.outputs.new-version }}
             release-commit: ${{ steps.release-metadata.outputs.release-commit }}
@@ -314,6 +315,15 @@ jobs:
                   fi
                   if [ "$(printf '%s' "$commit_data" | jq -r '.commit.verification.verified')" != 'true' ]; then
                       echo "::error::$release_commit has no verified signature"
+                      exit 1
+                  fi
+
+                  # Anyone can write the app's name as a commit author. The app commits without a pull request, so a
+                  # commit that a pull request merged isn't its version bump.
+                  merged_prs=$(gh api "repos/$REPOSITORY/commits/$release_commit/pulls" \
+                      --jq '[.[] | select(.merged_at != null)] | length')
+                  if [ "$merged_prs" -ne 0 ]; then
+                      echo "::error::$release_commit came from a pull request, not from the release"
                       exit 1
                   fi
 
