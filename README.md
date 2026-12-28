@@ -174,21 +174,20 @@ Use `minor` or `major` instead of `patch` when it fits, and commit the new file 
 After the pull request merges, the Release workflow (`.github/workflows/release.yml`):
 
 1. Posts in the approvals channel on Slack, and waits for a reviewer of the `Release extension` environment to approve the run.
-2. Opens a release pull request that bumps the version, adds the changesets to the changelog and deletes them.
-3. Approves that pull request with the release app, and merges it when the required checks pass.
-4. Runs again for the merge: it builds the extension from the merge commit and checks that the manifest has the new version.
-5. Uploads the zip to the Chrome Web Store and submits it for review. Chrome publishes it when the review passes.
-6. Creates the `vX.Y.Z` GitHub release with the zip.
+2. Commits the version bump to `main` with the release app. The commit adds the changesets to the changelog and deletes them.
+3. Builds the extension from that commit and checks that the manifest has the new version.
+4. Uploads the zip to the Chrome Web Store and submits it for review. Chrome publishes it when the review passes.
+5. Creates the `vX.Y.Z` GitHub release with the zip.
 
 Never edit the version or the changelog by hand.
-To retry a failed publish, run the workflow from `main` with the merge commit of the release pull request.
+To retry a failed release, re-run its failed jobs, or run the workflow from `main` with the version bump commit.
 If the failed run already uploaded the zip, also check `skip_upload`, because the store doesn't take the same version twice.
 
 ### Set up releases
 
 A person has to set these up in the repository once.
 
-- **Repository settings:** allow auto-merge and squash merging, and delete head branches automatically. Require a pull request, one approval and the CI checks on `main`.
+- **Repository settings:** require a pull request, one approval and the CI checks on `main`. Add the release app to the bypass list of that ruleset, because it commits to `main` without a pull request.
 - **`Release extension` environment:** add required reviewers. The workflow refuses to release while it has none.
 - **`chrome-web-store` environment:** limit it to the `main` branch, and add these variables:
 
@@ -204,20 +203,18 @@ The Chrome Web Store API must be on in its Google Cloud project.
 The workload identity provider trusts GitHub's OIDC tokens, and should accept only this repository in the `chrome-web-store` environment.
 Grant that principal `roles/iam.workloadIdentityUser` on the service account.
 
-- **Variables and secrets for the release apps and Slack:**
+- **Release app:** create a GitHub App named `Releaser (extension)`, as PostHog's [GitHub Apps guide](https://posthog.com/handbook/engineering/security/github-apps) describes.
+  It needs only **Contents: Read and write**, and access to only this repository.
+  Its workload federation policy accepts `release.yml` on `main`, for `push` events, in the `Release extension` environment. The app needs no private key.
+- **Variables and secrets for the release app and Slack:**
 
-| Name                                           | Kind     | Where                           |
-| ---------------------------------------------- | -------- | ------------------------------- |
-| `GH_APP_POSTHOG_SCHEDULED_ACTIONS_APP_ID`      | Variable | `Release extension` environment |
-| `GH_APP_POSTHOG_SCHEDULED_ACTIONS_PRIVATE_KEY` | Secret   | `Release extension` environment |
-| `GH_APP_POSTHOG_RELEASER_APP_ID`               | Variable | `Release extension` environment |
-| `GH_APP_POSTHOG_RELEASER_PRIVATE_KEY`          | Secret   | `Release extension` environment |
-| `SLACK_APPROVALS_CLIENT_LIBRARIES_CHANNEL_ID`  | Variable | Repository or organization      |
-| `GROUP_CLIENT_LIBRARIES_SLACK_GROUP_ID`        | Variable | Repository or organization      |
-| `SLACK_CLIENT_LIBRARIES_BOT_TOKEN`             | Secret   | Repository or organization      |
-| `POSTHOG_PROJECT_API_KEY`                      | Secret   | Repository or organization      |
-
-Both apps must be installed on this repository, with access to contents and pull requests.
+| Name                                          | Kind     | Where                           |
+| --------------------------------------------- | -------- | ------------------------------- |
+| `GH_APP_POSTHOG_EXTENSION_RELEASER_CLIENT_ID` | Variable | `Release extension` environment |
+| `SLACK_APPROVALS_CLIENT_LIBRARIES_CHANNEL_ID` | Variable | Repository or organization      |
+| `GROUP_CLIENT_LIBRARIES_SLACK_GROUP_ID`       | Variable | Repository or organization      |
+| `SLACK_CLIENT_LIBRARIES_BOT_TOKEN`            | Secret   | Repository or organization      |
+| `POSTHOG_PROJECT_API_KEY`                     | Secret   | Repository or organization      |
 
 ### Store listing
 
