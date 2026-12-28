@@ -1,5 +1,5 @@
 import { useActions, useMountedLogic, useValues } from 'kea'
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 
 import { IconExternal, IconX } from '@posthog/icons'
 import {
@@ -29,7 +29,7 @@ import { extensionPanelLogic } from '~/logics/panel/extensionPanelLogic'
 import { SelectorCountContext, SelectorMatchCounter } from '~/shared/actions/SelectorCountContext'
 
 import { PAGE_TOOLS, PageToolDefinition, PageToolMode } from './extensionPageTools'
-import { ExtensionToolHint } from './ExtensionToolHint'
+import { ExtensionToolList } from './ExtensionToolList'
 import { usePageToolDisabledReason } from './usePageToolDisabledReason'
 
 function ToolBody({ mode }: { mode: PageToolMode }): JSX.Element {
@@ -107,9 +107,6 @@ export function ExtensionPageToolbarTools(): JSX.Element {
     const { setMode, connectPage, requestSelectorCount } = useActions(extensionPageToolbarConnectionLogic)
     const disabledReason = usePageToolDisabledReason()
     const activeTool = PAGE_TOOLS.find((tool) => tool.mode === mode)
-    const [hoveredMode, setHoveredMode] = useState<PageToolMode | null>(null)
-    const [focusedMode, setFocusedMode] = useState<PageToolMode | null>(null)
-    const hintTool = PAGE_TOOLS.find((tool) => tool.mode === (hoveredMode ?? focusedMode)) ?? null
     // The page counts selector matches for every editor in the panel.
     const counter = useMemo<SelectorMatchCounter>(
         () => ({ count: selectorCounter.count, request: requestSelectorCount }),
@@ -118,28 +115,26 @@ export function ExtensionPageToolbarTools(): JSX.Element {
 
     return (
         <SelectorCountContext.Provider value={counter}>
-            <div className="flex flex-1 flex-col gap-2">
-                <Toolbar aria-label="Page tools" className="justify-between">
-                    {PAGE_TOOLS.map((tool) => (
-                        <ToolbarButton
-                            key={tool.mode}
-                            size="icon"
-                            className="flex-1 [&>svg]:size-4.5"
-                            aria-label={tool.label}
-                            tooltip={activeTool ? tool.label : undefined}
-                            pressed={mode === tool.mode}
-                            disabledReason={disabledReason(tool)}
-                            onClick={() => setMode(mode === tool.mode ? 'none' : tool.mode)}
-                            onMouseEnter={() => setHoveredMode(tool.mode)}
-                            onMouseLeave={() => setHoveredMode(null)}
-                            onFocus={() => setFocusedMode(tool.mode)}
-                            onBlur={() => setFocusedMode(null)}
-                            data-attr={`toolbar-extension-mode-${tool.mode}`}
-                        >
-                            {tool.icon}
-                        </ToolbarButton>
-                    ))}
-                </Toolbar>
+            <div className="flex flex-1 flex-col gap-3">
+                {activeTool && (
+                    <Toolbar aria-label="Page tools" className="justify-between">
+                        {PAGE_TOOLS.map((tool) => (
+                            <ToolbarButton
+                                key={tool.mode}
+                                size="icon"
+                                className="flex-1 [&>svg]:size-4.5"
+                                aria-label={tool.label}
+                                tooltip={tool.label}
+                                pressed={mode === tool.mode}
+                                disabledReason={disabledReason(tool)}
+                                onClick={() => setMode(mode === tool.mode ? 'none' : tool.mode)}
+                                data-attr={`toolbar-extension-mode-${tool.mode}`}
+                            >
+                                {tool.icon}
+                            </ToolbarButton>
+                        ))}
+                    </Toolbar>
+                )}
                 {connectionStatus === 'failed' ? (
                     <Callout tone="warning" role="alert">
                         <CalloutContent>
@@ -159,7 +154,7 @@ export function ExtensionPageToolbarTools(): JSX.Element {
                         <ToolBody mode={activeTool.mode} />
                     </>
                 ) : (
-                    <ExtensionToolHint tool={hintTool} />
+                    <ExtensionToolList />
                 )}
             </div>
         </SelectorCountContext.Provider>

@@ -39,7 +39,7 @@ function Setting({ title, help, children }: { title: string; help?: string; chil
     const [expanded, setExpanded] = useState(false)
     const id = useId()
     return (
-        <div className="flex min-w-0 flex-col items-start gap-1">
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1">
             <div className="flex items-center gap-1">
                 <Text size="xs" weight="semibold">
                     {title}
@@ -58,7 +58,7 @@ function Setting({ title, help, children }: { title: string; help?: string; chil
                 )}
             </div>
             {expanded && (
-                <Text size="xs" variant="muted" id={id}>
+                <Text size="xs" variant="muted" id={id} className="order-last w-full">
                     {help}
                 </Text>
             )}
@@ -179,11 +179,11 @@ export function HeatmapSettings({
             </Setting>
             {heatmapFilters.type !== 'scrolldepth' && (
                 <Setting
-                    title="Fixed positioning calculation"
+                    title="Fixed elements"
                     help="PostHog detects fixed elements such as headers and dialogs. Show their heatmap points at a fixed position, include them with scrolled data or hide them."
                 >
                     <ToggleGroup
-                        aria-label="Fixed positioning calculation"
+                        aria-label="Fixed elements"
                         value={[heatmapFixedPositionMode]}
                         onValueChange={([mode]) => {
                             if (mode === 'fixed' || mode === 'relative' || mode === 'hidden') {

@@ -465,3 +465,12 @@
 [data-quill] [data-not-quill] .LemonTable__content > table > tbody > tr.LemonTable__expansion {
     background: var(--color-bg-primary);
 }
+
+/*
+ * Quill's fields are a translucent grey made for its white cards. On the panel's grey page they read as disabled, so
+ * the ones outside a card take the card's color.
+ */
+[data-quill]
+    :is(.quill-input, .quill-input-group):not([data-slot='card'] *, [aria-invalid='true'], [aria-disabled='true']) {
+    background-color: var(--card);
+}

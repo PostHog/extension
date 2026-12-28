@@ -1,6 +1,6 @@
 import { useActions, useValues } from 'kea'
 
-import { Button, Callout, CalloutContent, CalloutDescription, Spinner } from '@posthog/quill'
+import { Button, Callout, CalloutContent, CalloutDescription, Card, Spinner } from '@posthog/quill'
 
 import { capturePageToolUsed } from '~/browser/extensionTelemetry'
 import { ExtensionInspectedElement } from '~/components/elements/ExtensionInspectedElement'
@@ -102,7 +102,7 @@ export function ExtensionHeatmapMenu(): JSX.Element {
                 }
                 onClearArea={() => sendHeatmapCommand({ type: 'clear-area-filter' })}
             />
-            <div className="border-t border-border pt-3">
+            <Card className="p-3">
                 <HeatmapSection
                     collection={heatmap.heatmapsCollection}
                     settingsUrl={projectUrl(urls.settings('environment-heatmaps', 'heatmaps'))}
@@ -128,35 +128,37 @@ export function ExtensionHeatmapMenu(): JSX.Element {
                 >
                     <HeatmapSaveResultMessage heatmap={heatmap} />
                 </HeatmapSection>
-            </div>
-            <ClickmapSection
-                enabled={heatmap.clickmapsEnabled}
-                onToggle={(enabled) => sendHeatmapCommand({ type: 'set-clickmaps-enabled', enabled })}
-                loading={heatmap.clickmapLoading}
-                processingProgress={heatmap.processingProgress}
-                matchLinksByHref={heatmap.matchLinksByHref}
-                onMatchLinksChange={(matchLinksByHref) =>
-                    sendHeatmapCommand({ type: 'set-match-links-by-href', matchLinksByHref })
-                }
-                countedElements={heatmap.countedElements}
-                clickCount={heatmap.clickCount}
-                canLoadMoreElementStats={heatmap.canLoadMoreElementStats}
-                loadedElementStatsCount={heatmap.loadedElementStatsCount}
-                loadingAllElementStats={heatmap.loadingAllElementStats}
-                onToggleLoadAll={() =>
-                    sendHeatmapCommand({
-                        type: heatmap.loadingAllElementStats
-                            ? 'stop-loading-all-element-stats'
-                            : 'load-all-element-stats',
-                    })
-                }
-                onSelect={(index) => sendHeatmapCommand({ type: 'select-counted-element', index })}
-                onHighlight={(index) => sendHeatmapCommand({ type: 'highlight-counted-element', index })}
-                toggleDataAttr="toolbar-extension-clickmap-toggle"
-                loadAllDataAttr="toolbar-extension-clickmap-load-all"
-            >
-                <ExtensionInspectedElement />
-            </ClickmapSection>
+            </Card>
+            <Card className="p-3">
+                <ClickmapSection
+                    enabled={heatmap.clickmapsEnabled}
+                    onToggle={(enabled) => sendHeatmapCommand({ type: 'set-clickmaps-enabled', enabled })}
+                    loading={heatmap.clickmapLoading}
+                    processingProgress={heatmap.processingProgress}
+                    matchLinksByHref={heatmap.matchLinksByHref}
+                    onMatchLinksChange={(matchLinksByHref) =>
+                        sendHeatmapCommand({ type: 'set-match-links-by-href', matchLinksByHref })
+                    }
+                    countedElements={heatmap.countedElements}
+                    clickCount={heatmap.clickCount}
+                    canLoadMoreElementStats={heatmap.canLoadMoreElementStats}
+                    loadedElementStatsCount={heatmap.loadedElementStatsCount}
+                    loadingAllElementStats={heatmap.loadingAllElementStats}
+                    onToggleLoadAll={() =>
+                        sendHeatmapCommand({
+                            type: heatmap.loadingAllElementStats
+                                ? 'stop-loading-all-element-stats'
+                                : 'load-all-element-stats',
+                        })
+                    }
+                    onSelect={(index) => sendHeatmapCommand({ type: 'select-counted-element', index })}
+                    onHighlight={(index) => sendHeatmapCommand({ type: 'highlight-counted-element', index })}
+                    toggleDataAttr="toolbar-extension-clickmap-toggle"
+                    loadAllDataAttr="toolbar-extension-clickmap-load-all"
+                >
+                    <ExtensionInspectedElement />
+                </ClickmapSection>
+            </Card>
         </div>
     )
 }

@@ -22,7 +22,7 @@ export function ExtensionWebVitalsMenu(): JSX.Element {
     }
 
     return (
-        <div data-quill className="flex flex-col gap-4">
+        <div data-quill className="flex flex-col gap-3">
             <WebVitalsReport
                 localWebVitals={webVitals.localWebVitals}
                 remoteWebVitals={webVitals.remoteWebVitals}

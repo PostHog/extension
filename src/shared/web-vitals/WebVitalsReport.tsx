@@ -5,6 +5,7 @@ import {
     CalloutContent,
     CalloutDescription,
     CalloutIcon,
+    Card,
     Heading,
     Spinner,
     Text,
@@ -45,7 +46,7 @@ export function WebVitalsReport({
     settingsUrl,
 }: WebVitalsReportProps): JSX.Element {
     return (
-        <div data-quill className="flex flex-col gap-4 text-foreground">
+        <div data-quill className="flex flex-col gap-3 text-foreground">
             {!autocaptureEnabled && (
                 <Callout tone="warning">
                     <CalloutIcon />
@@ -65,36 +66,38 @@ export function WebVitalsReport({
                 </Callout>
             )}
 
-            <div className="flex flex-col gap-2">
+            <Card className="gap-2 p-3">
                 <MetricGroup metrics={localWebVitals} label="Metrics for the current page load" />
                 <Text size="xs" variant="muted" className="m-0">
                     Not all metrics are reported on every page load. INP/CLS won't be reported until you've interacted
                     enough with the page.
                 </Text>
-            </div>
+            </Card>
 
-            <MetricGroup
-                metrics={remoteWebVitals}
-                label={
-                    <>
-                        <DottedTooltip title="90% of all page loads have a performance better than this value">
-                            P90
-                        </DottedTooltip>{' '}
-                        metrics for{' '}
-                        <DottedTooltip
-                            title={
-                                <span>
-                                    <code className="break-all">{pathname}</code> and all paths under the same result
-                                    after path cleaning
-                                </span>
-                            }
-                        >
-                            this path
-                        </DottedTooltip>{' '}
-                        in the last 7 days.
-                    </>
-                }
-            />
+            <Card className="p-3">
+                <MetricGroup
+                    metrics={remoteWebVitals}
+                    label={
+                        <>
+                            <DottedTooltip title="90% of all page loads have a performance better than this value">
+                                P90
+                            </DottedTooltip>{' '}
+                            metrics for{' '}
+                            <DottedTooltip
+                                title={
+                                    <span>
+                                        <code className="break-all">{pathname}</code> and all paths under the same
+                                        result after path cleaning
+                                    </span>
+                                }
+                            >
+                                this path
+                            </DottedTooltip>{' '}
+                            in the last 7 days.
+                        </>
+                    }
+                />
+            </Card>
         </div>
     )
 }

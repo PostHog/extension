@@ -1,5 +1,5 @@
 import { IconExternal, IconPlus } from '@posthog/icons'
-import { Button, Callout, CalloutActions, CalloutContent, CalloutDescription, Input, Text } from '@posthog/quill'
+import { Button, Callout, CalloutActions, CalloutContent, CalloutDescription, Card, Input, Text } from '@posthog/quill'
 
 import { LinkPrimitive } from '~/lib/ui/LinkPrimitive'
 
@@ -81,18 +81,19 @@ export function ExtensionEntityList({
                     {searchTerm ? `No ${pluralNoun} match your search.` : emptyText}
                 </Text>
             ) : (
-                <ol className="flex flex-col gap-px m-0 p-0 list-none">
-                    {items.map((item, index) => (
-                        <li key={item.id}>
-                            <Button left size="row" onClick={() => onSelect(item.id)} data-attr={dataAttrs.row}>
-                                <span className="inline-block min-w-6 text-muted-foreground">{index + 1}.</span>
-                                <span className="truncate">
-                                    {item.name || <span className="italic text-muted-foreground">Untitled</span>}
-                                </span>
-                            </Button>
-                        </li>
-                    ))}
-                </ol>
+                <Card className="gap-0 p-1">
+                    <ol className="flex flex-col gap-px m-0 p-0 list-none">
+                        {items.map((item) => (
+                            <li key={item.id}>
+                                <Button left size="row" onClick={() => onSelect(item.id)} data-attr={dataAttrs.row}>
+                                    <span className="truncate">
+                                        {item.name || <span className="italic text-muted-foreground">Untitled</span>}
+                                    </span>
+                                </Button>
+                            </li>
+                        ))}
+                    </ol>
+                </Card>
             )}
             <div className="flex flex-wrap items-center justify-between gap-2">
                 <Button variant="link" render={<LinkPrimitive to={viewAllUrl} target="_blank" />}>
