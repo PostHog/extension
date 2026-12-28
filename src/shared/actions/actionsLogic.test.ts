@@ -1,0 +1,128 @@
+import { expectLogic } from 'kea-test-utils'
+
+import { actionsLogic } from '~/shared/actions/actionsLogic'
+import { initKeaTests, mountSignedInConfig } from '~/test/initKeaTests'
+import { AccessControlLevel, ActionType } from '~/types'
+
+const unsortedActions: ActionType[] = [
+    {
+        name: 'zoo',
+        created_at: '',
+        created_by: null,
+        id: 1,
+        pinned_at: null,
+        user_access_level: AccessControlLevel.Editor,
+    },
+    {
+        name: 'middle',
+        created_at: '',
+        created_by: null,
+        id: 2,
+        pinned_at: null,
+        user_access_level: AccessControlLevel.Editor,
+    },
+    {
+        name: 'begin',
+        created_at: '',
+        created_by: null,
+        id: 3,
+        pinned_at: null,
+        user_access_level: AccessControlLevel.Editor,
+    },
+]
+const apiJson = { results: unsortedActions }
+
+const installFetchMock = (): void => {
+    global.fetch = vi.fn(() =>
+        Promise.resolve({
+            ok: true,
+            json: () => Promise.resolve(apiJson),
+        } as any as Response)
+    )
+}
+
+describe('toolbar actionsLogic', () => {
+    let logic: ReturnType<typeof actionsLogic.build>
+
+    beforeEach(() => {
+        installFetchMock()
+        initKeaTests()
+        mountSignedInConfig()
+        logic = actionsLogic()
+        logic.mount()
+    })
+
+    it('has expected defaults', () => {
+        expectLogic(logic).toMatchValues({
+            sortedActions: [],
+            searchTerm: '',
+            allActions: [],
+            actionCount: 0,
+        })
+    })
+
+    it('can get actions', async () => {
+        await expectLogic(logic, () => {
+            logic.actions.getActions()
+        })
+            .delay(0)
+            .toMatchValues({
+                sortedActions: [
+                    {
+                        created_at: '',
+                        created_by: null,
+                        id: 3,
+                        name: 'begin',
+                        pinned_at: null,
+                        user_access_level: AccessControlLevel.Editor,
+                    },
+                    {
+                        created_at: '',
+                        created_by: null,
+                        id: 2,
+                        name: 'middle',
+                        pinned_at: null,
+                        user_access_level: AccessControlLevel.Editor,
+                    },
+                    {
+                        created_at: '',
+                        created_by: null,
+                        id: 1,
+                        name: 'zoo',
+                        pinned_at: null,
+                        user_access_level: AccessControlLevel.Editor,
+                    },
+                ],
+                actionCount: 3,
+                allActions: apiJson.results,
+            })
+    })
+
+    it('can filter the actions', async () => {
+        await expectLogic(logic, () => {
+            logic.actions.getActions()
+            logic.actions.setSearchTerm('i')
+        })
+            .delay(0)
+            .toMatchValues({
+                sortedActions: [
+                    {
+                        created_at: '',
+                        created_by: null,
+                        id: 3,
+                        name: 'begin',
+                        pinned_at: null,
+                        user_access_level: AccessControlLevel.Editor,
+                    },
+                    {
+                        created_at: '',
+                        created_by: null,
+                        id: 2,
+                        name: 'middle',
+                        pinned_at: null,
+                        user_access_level: AccessControlLevel.Editor,
+                    },
+                ],
+            })
+    })
+})

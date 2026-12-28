@@ -1,0 +1,4 @@
+/* source(none) stops Tailwind from scanning the whole working directory. The config lists the files to scan. */
+@import 'tailwindcss' source(none);
+@import './theme.css';
+@config './tailwind.config.cjs';
