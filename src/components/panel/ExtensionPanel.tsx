@@ -12,9 +12,9 @@ import { ExtensionPageToolbar } from './ExtensionPageToolbar'
 import { ExtensionPanelSettings } from './ExtensionPanelSettings'
 
 const UNSUPPORTED_PAGE_MESSAGES: Record<UnsupportedPageReason, string> = {
-    'browser-page': "The toolbar can't run on this page. Open your website to use it.",
-    'insecure-page': 'The toolbar needs a secure page. Open the https version of this site.',
-    'extension-store': "Browsers don't let extensions run on this page. Open your website to use the toolbar.",
+    'browser-page': "The extension can't run on this page. Open your website to use it.",
+    'insecure-page': 'The extension needs a secure page. Open the https version of this site.',
+    'extension-store': "Browsers don't let extensions run on this page. Open your website to use the tools.",
 }
 
 function ExtensionPanelBody({ panelState }: { panelState: ExtensionPanelState }): JSX.Element {
@@ -98,7 +98,7 @@ function ExtensionPanelBody({ panelState }: { panelState: ExtensionPanelState })
                         <CalloutContent>
                             <CalloutDescription>
                                 {panelState.origin} isn't an authorized URL for {projectName}. If you own and control
-                                this website, add it to use the toolbar here.
+                                this website, add it to use the tools here.
                             </CalloutDescription>
                         </CalloutContent>
                         <CalloutActions>
@@ -120,7 +120,7 @@ function ExtensionPanelBody({ panelState }: { panelState: ExtensionPanelState })
                     <Callout tone="info">
                         <CalloutContent>
                             <CalloutDescription>
-                                This is PostHog, not your website. Open your website to use the toolbar on it.
+                                This is PostHog, not your website. Open your website to use the tools on it.
                             </CalloutDescription>
                         </CalloutContent>
                     </Callout>

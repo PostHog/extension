@@ -7,10 +7,10 @@ import { AuthFailure, extensionAuthLogic } from '~/logics/panel/extensionAuthLog
 import { ExtensionPageToolbarTools } from './ExtensionPageToolbarTools'
 
 const FAILURE_MESSAGES: Record<AuthFailure, string> = {
-    cancelled: "The sign-in window closed before it finished. Connect again to use the toolbar's tools on this page.",
+    cancelled: 'The sign-in window closed before it finished. Connect again to use the tools on this page.',
     'page-unavailable': "PostHog's sign-in page didn't load. Check your connection, then connect again.",
-    rejected: "Couldn't connect the toolbar to this project. Connect again.",
-    'not-one-project': 'The toolbar works with one project at a time. Connect again and choose only this project.',
+    rejected: "Couldn't connect to this project. Connect again.",
+    'not-one-project': 'The extension works with one project at a time. Connect again and choose only this project.',
     'other-project':
         'You chose a different project from the one this panel shows. Connect again and choose this project, or switch to the other project in the settings.',
     'unregistered-extension':
@@ -30,9 +30,7 @@ export function ExtensionPageToolbar(): JSX.Element {
             <Callout tone={failure ? 'warning' : 'info'}>
                 <CalloutContent>
                     <CalloutDescription>
-                        {failure
-                            ? FAILURE_MESSAGES[failure]
-                            : 'Connect the toolbar to this project to use its tools on this page.'}
+                        {failure ? FAILURE_MESSAGES[failure] : 'Connect to this project to use the tools on this page.'}
                     </CalloutDescription>
                 </CalloutContent>
                 <CalloutActions>
@@ -46,7 +44,7 @@ export function ExtensionPageToolbar(): JSX.Element {
     return (
         <div data-quill className="flex items-center gap-2 text-muted-foreground text-xs">
             <Spinner />
-            Connecting the toolbar to this project…
+            Connecting to this project…
         </div>
     )
 }

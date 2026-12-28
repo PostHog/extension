@@ -21,7 +21,7 @@ export function buildManifest(version) {
     return {
         manifest_version: 3,
         name: 'PostHog',
-        description: 'Use the PostHog toolbar in a side panel next to your website.',
+        description: 'Heatmaps, feature flags, events and more, in a side panel next to your website.',
         version,
         icons: ICONS,
         action: {

@@ -87,7 +87,7 @@ const SCREENSHOTS = [
         file: 'screenshot-1-side-panel.png',
         shot: 'home',
         title: 'PostHog, [next to your website]',
-        subtitle: 'Every toolbar tool in a side panel, on the page you have open',
+        subtitle: 'Every tool in a side panel, on the page you have open',
     },
     {
         file: 'screenshot-2-feature-flags.png',

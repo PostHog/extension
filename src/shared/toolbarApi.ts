@@ -63,7 +63,7 @@ export interface ToolbarApiOptions {
 /** Pull a human-readable message out of a (possibly DRF) error body. */
 function extractErrorDetail(body: unknown, status: number, fallback: string): string {
     if (status === 401 || status === 403) {
-        return 'Your toolbar session lacks permission. Connect the toolbar to this project again.'
+        return 'Your session lacks permission. Connect to this project again.'
     }
     if (body && typeof body === 'object') {
         const obj = body as Record<string, unknown>
