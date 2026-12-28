@@ -16,7 +16,7 @@ import path from 'node:path'
 import postcss from 'postcss'
 import postcssPresetEnv from 'postcss-preset-env'
 
-import { ICON_FILES, buildManifest } from './manifest.mjs'
+import { ICON_FILES, STORE_PUBLIC_KEY, buildManifest } from './manifest.mjs'
 
 const root = path.resolve(import.meta.dirname, '..')
 const distDir = path.join(root, 'dist')
@@ -83,13 +83,19 @@ const builds = [
     },
 ]
 
+/** @param {object} value */
+function toJson(value) {
+    return `${JSON.stringify(value, null, 4)}\n`
+}
+
 function copyStaticFiles() {
     fs.copyFileSync(path.join(root, 'src/panel.html'), path.join(outDir, 'panel.html'))
     for (const icon of ICON_FILES) {
         fs.mkdirSync(path.dirname(path.join(outDir, icon)), { recursive: true })
         fs.copyFileSync(path.join(root, 'public', icon), path.join(outDir, icon))
     }
-    fs.writeFileSync(path.join(outDir, 'manifest.json'), `${JSON.stringify(buildManifest(version), null, 4)}\n`)
+    const manifest = { ...buildManifest(version), key: STORE_PUBLIC_KEY }
+    fs.writeFileSync(path.join(outDir, 'manifest.json'), toJson(manifest))
 }
 
 function writeZip() {
@@ -100,6 +106,7 @@ function writeZip() {
             files[path.relative(outDir, filePath).split(path.sep).join('/')] = fs.readFileSync(filePath)
         }
     }
+    files['manifest.json'] = Buffer.from(toJson(buildManifest(version)))
     fs.writeFileSync(path.join(distDir, `posthog-toolbar-chrome-${version}.zip`), zipSync(files))
 }
 
