@@ -40,15 +40,16 @@ After a rebuild, click the reload icon on the extension card, then close and ope
 ### Sign in with an unpacked build
 
 PostHog sends the sign-in back to `https://<extension ID>.chromiumapp.org/`, and accepts only the ID from the Chrome Web Store.
-The manifest has no `key`, so Chrome gives an unpacked build another ID, and the panel says that this copy can't sign in.
+The build puts the store item's public key in `dist/chrome/manifest.json`, so an unpacked build gets that ID and can sign in.
+Chrome treats it as the same extension as the one from the store, so remove the store version first, or use another Chrome profile.
 
-To sign in with an unpacked build, use an OAuth client of your own that allows your build's redirect URL, and build with its client ID:
+To use another OAuth client, for example on a self-hosted PostHog that can't reach posthog.com, build with its client ID:
 
 ```sh
 EXTENSION_OAUTH_CLIENT_ID=<client ID> pnpm build
 ```
 
-It must be a public client, without a secret, that allows the scopes in `src/background/oauth.ts`.
+It must be a public client, without a secret, that allows the scopes in `src/background/oauth.ts` and the redirect URL above.
 
 ## How it works
 
