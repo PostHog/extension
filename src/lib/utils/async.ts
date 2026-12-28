@@ -105,17 +105,6 @@ export function withTimeout<T>(
     })
 }
 
-export function debounce<F extends (...args: Parameters<F>) => ReturnType<F>>(
-    func: F,
-    waitFor: number
-): (...args: Parameters<F>) => void {
-    let timeout: ReturnType<typeof setTimeout>
-    return (...args: Parameters<F>): void => {
-        clearTimeout(timeout)
-        timeout = setTimeout(() => func(...args), waitFor)
-    }
-}
-
 function yieldToMain(): Promise<void> {
     return new Promise((resolve) => {
         if (typeof (window as any).scheduler?.yield === 'function') {
