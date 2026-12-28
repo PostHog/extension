@@ -1,0 +1,5 @@
+---
+npm/@posthog/extension: patch
+---
+
+Links from the toolbar to PostHog now open the project you signed in to.
