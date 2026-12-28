@@ -1,0 +1,227 @@
+# PostHog browser extension
+
+Use PostHog's toolbar on your website without adding anything to the page.
+The extension opens as a side panel in Chrome, next to the site you work on. In it you can:
+
+- inspect elements, and create actions from them
+- see heatmaps, clickmaps and scroll depth on the page
+- turn feature flags on and off for yourself, and compare the page with a flag off and on
+- build no-code web experiments
+- watch events and web vitals as the page sends them
+
+Install it from the [Chrome Web Store](https://chromewebstore.google.com/detail/khajokjedaapggnioajbdaoaaedaaoeg). It needs Chrome 116 or later.
+
+## Develop
+
+You need the Node version in `.nvmrc` and [pnpm](https://pnpm.io).
+
+```sh
+pnpm install
+pnpm dev            # rebuild dist/chrome on change
+pnpm build          # production build, and the zip for the Chrome Web Store
+pnpm typecheck
+pnpm lint
+pnpm format
+pnpm test           # unit tests
+pnpm test:e2e       # the built extension in Chromium, against a local mock of PostHog
+```
+
+`pnpm test:e2e` needs Playwright's Chromium: `pnpm exec playwright install --no-shell chromium`.
+To use another Chromium or Chrome for Testing, set `CHROMIUM_PATH` to its executable. The test replaces `dist/chrome` with a build for the mock, so run `pnpm build` again afterwards.
+
+To load a build in Chrome:
+
+1. Open `chrome://extensions` and turn on **Developer mode**.
+2. Click **Load unpacked** and select `dist/chrome`, or the unzipped `posthog-extension` artifact of a pull request's CI run.
+3. Pin the extension, then click its button to open the side panel.
+
+After a rebuild, click the reload icon on the extension card, then close and open the side panel.
+
+### Sign in with an unpacked build
+
+PostHog sends the sign-in back to `https://<extension ID>.chromiumapp.org/`, and accepts only the ID from the Chrome Web Store.
+The manifest has no `key`, so Chrome gives an unpacked build another ID, and the panel says that this copy can't sign in.
+
+To sign in with an unpacked build, use an OAuth client of your own that allows your build's redirect URL, and build with its client ID:
+
+```sh
+EXTENSION_OAUTH_CLIENT_ID=<client ID> pnpm build
+```
+
+It must be a public client, without a secret, that allows the scopes in `src/background/oauth.ts`.
+
+## How it works
+
+| Part              | Entry point         | Job                                                                       |
+| ----------------- | ------------------- | ------------------------------------------------------------------------- |
+| Side panel        | `src/panel.tsx`     | Shows the controls of every tool                                          |
+| Content script    | `src/content.tsx`   | Runs the tools on the page, and draws their overlays in a shadow root     |
+| Page agent        | `src/pageAgent.ts`  | Runs in the page's own world, where it can call the page's `posthog-js`   |
+| Background worker | `src/background.ts` | Signs in, keeps the OAuth tokens, and sends the API requests of the tools |
+
+`src/shared` holds the logics of the tools, `src/logics` and `src/components` hold the panel, and `src/lib` holds small helpers and components.
+
+```mermaid
+flowchart LR
+    panel[Side panel] -- "sign in, sign out" --> worker[Background worker]
+    panel -- commands --> content[Content script]
+    content -- state --> panel
+    content -- "API request, without a token" --> worker
+    worker -- bearer token --> api[PostHog API]
+    content -- overlays --> page[(Page)]
+    content -- window.postMessage --- agent[Page agent]
+    agent -- posthog-js --> page
+```
+
+- **Checks before the tools.** The panel calls PostHog with your PostHog login cookie to find your current project, its authorized URLs, and whether you can use the toolbar.
+- **Sign-in.** The tools use OAuth with PKCE. **Connect** opens PostHog's consent screen with `chrome.identity`, and it opens only after a click.
+  A session covers exactly one project on one PostHog host.
+- **Tokens.** Only the background worker reads tokens, and it sends them only to the PostHog host that issued them.
+  The panel learns whether a project is signed in. The content script sends the worker a method, a path and a body.
+  The worker answers only the tab the panel connected, on the site it connected it for, and only for the endpoints in `src/background/pageApi.ts`.
+  Add an endpoint there when a tool needs a new one.
+- **Refresh.** The worker refreshes a token shortly before it expires, or after a 401. Requests that need a new token at the same time share one refresh.
+  When PostHog refuses the new token too, the worker deletes the session and the panel asks you to connect again.
+- **State.** Each tool's state is one memoized slice. The page posts only the slices that changed, at most every 100 ms, so a panel component re-renders only for its own tool.
+- **posthog-js.** The content script can't reach the page's `window.posthog`, so the panel injects `page-agent.js` into the page's world with the content script.
+  The content script asks the page agent for the page's posthog-js settings when the page tools start, and stands in for posthog-js with them.
+  When a page loads posthog-js later, the page agent reports it, and the page tools start again with it.
+  For flag overrides the page agent calls posthog-js and reports the flag state back. A change it doesn't answer fails after 5 seconds.
+  The page agent also forwards each event posthog-js captures, for the event debugger and the web vitals of the page load, and reads the debug info.
+- **Event debugger.** The debugger starts the first time the user opens it. The page keeps up to 5,000 events.
+  While the debugger is open, its slice carries the newest 200 rows the filters show, and the properties of the open event.
+  The page agent sends the payload of `$snapshot` events only while the debugger shows them.
+  **Export** downloads every filtered event from the page.
+- **Forms.** The panel edits its own copy of the action and experiment forms, so typing doesn't wait for the page, and sends the form after a short pause.
+  It sends a pending edit right away before any command that changes the form on the page, and takes the page's copy only when the page changed the form itself, for example when the user picks an element.
+  The page counts the matches of the selectors the panel shows, and counts again when the page changes.
+- **Experiments.** The page previews the open variant by changing its own DOM, and puts back the original HTML when the user closes the variant, leaves the experiment, saves it, or closes the tool, and when the page tools stop.
+  An experiment selector must match in the document itself, because posthog-js applies web experiments with `document.querySelectorAll`, which doesn't look inside shadow roots.
+- **Flag comparison.** The page captures itself with the flag off, then on or with each variant, and puts the overrides back.
+  It sends the captures to the panel as JPEG data URLs in their own message, and refuses other flag changes until the comparison ends, since a second panel on the tab could send one.
+  If the page unloads mid-comparison, the page agent puts the overrides back from the page's world, unless something else changed them during the comparison.
+- **Injection.** The panel injects the content script on first use. The script answers a ping, so the panel doesn't inject it twice.
+- **Navigation.** When a single-page app changes the URL, the port stays open and the page tools follow the new URL.
+  A new document closes the port. The panel then connects again and turns the mode the user picked back on.
+  The page tools stop 30 seconds after the last panel disconnects, so a quick reopen keeps their data.
+
+## Permissions
+
+| Permission                  | Why                                                                                                                                                                   |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `http://*/*`, `https://*/*` | The side panel reads the URL of the active tab and runs scripts in it when you switch tabs. The same grant calls the PostHog API, on Cloud and on a self-hosted host. |
+| `identity`                  | Opens PostHog's sign-in window and receives its answer.                                                                                                               |
+| `scripting`                 | Injects the content script and the page agent.                                                                                                                        |
+| `storage`                   | Saves the PostHog host and the OAuth tokens for each project.                                                                                                         |
+| `sidePanel`                 | Shows the side panel.                                                                                                                                                 |
+
+The manifest also lists `content.css` and its fonts in `web_accessible_resources`, because the content script links them into its shadow root on the page.
+
+Chrome lets you take site access back from an extension.
+When the extension can't reach the PostHog host, the panel asks for access to it.
+When it can't reach the site, the panel asks you to reload the page and try again.
+
+## Data collection
+
+The Chrome Web Store asks what data the extension sends, in the item's privacy tab.
+Update the answers there when the extension starts to send new data.
+
+| Category                   | What the extension sends                                                                                                                       | Where                     |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
+| Authentication information | The PostHog session cookie, and the OAuth code, PKCE verifier and access and refresh tokens of the sign-in.                                    | Your PostHog host         |
+| Web history                | The active tab's URL, when the tools load heatmap and web vitals data for the page.                                                            | Your PostHog host         |
+| Website content            | Element selectors and text in a saved action, variant HTML in a saved experiment, and page screenshots in a saved heatmap or event screenshot. | Your PostHog host         |
+| User activity              | Usage events from the panel, such as the tools you open, with your PostHog distinct ID.                                                        | PostHog's usage analytics |
+
+The content script never sends usage events or logs.
+
+## Check the flows by hand
+
+Use a site in the project's authorized URLs.
+
+1. Open the panel on the site and click **Connect**. A sign-in window opens. Pick the project the panel shows and authorize it. The window closes and the tools appear.
+2. Click the Inspect icon and hover an element. The panel shows its selector and actions. Click the element to keep it selected.
+3. Click **Heatmap**. Check the clickmap counts, the heatmap canvas, the scroll depth type, **Filter to area**, **Load all**, and **Save to PostHog**.
+4. Reload the page. The heatmap comes back.
+5. In Inspect, select an element and click **Create action from this element**. Name the action, check the match count, and save it.
+6. Click **Actions**, open an action, add an element with **Select Element**, and save.
+7. Click **Flags**. Turn a flag on, pick a variant, save a payload, and turn a multivariate flag off. The page reacts to each change. Click **Clear overrides**.
+8. Click the camera on a flag that changes the page. The panel shows the page before and after, and the overrides and payloads are the same as before. Compare a multivariate flag and switch variants. Reload the page during a comparison: the flag doesn't stay overridden. Compare on a page with an image from another site that doesn't send CORS headers: the comparison shows, without that image.
+9. Open a page that doesn't load posthog-js as `window.posthog`. **Flags** says that it can't override flags there.
+10. Switch to a tab with another site, then back. The panel shows the state of each tab.
+11. Switch the project in the panel. The panel asks you to connect to the new project, or uses the session you already have for it.
+12. Click **Events** and use the page. The events stream in. Open one, search, pause and resume, and export them.
+13. Click **Web vitals**. The project's P90 metrics show, and the page load's metrics fill in as posthog-js reports them.
+14. Click **More**. Check the debug info, open the current session recording, turn on **Hide PII on this page**, and add a screenshot to an event.
+15. Click **Experiments** and open an experiment. Open a variant: the page shows it. Edit its HTML: the page changes as you type. Close the variant, then go back: the page shows its original state.
+16. Create an experiment, pick an element for a transformation with **Select element**, edit it, and save it. Open a page whose snippet sets `disable_web_experiments`: **Experiments** shows a warning.
+17. Switch the browser to dark mode. The panel follows it.
+18. Open a new tab, or a site that isn't an authorized URL. The panel lists the project's authorized URLs. Click one: it opens in a new tab, and the panel stays open on it.
+19. Open the PostHog app. The panel asks you to open your website, not to add the PostHog app to the authorized URLs.
+
+## Releases
+
+[Sampo](https://github.com/bruits/sampo) changesets drive the version in `package.json` and the changelog.
+When a pull request changes what the extension does, add a changeset to it:
+
+```sh
+sampo add --package npm/@posthog/extension --bump patch --message "Describe the change for the changelog"
+```
+
+Use `minor` or `major` instead of `patch` when it fits, and commit the new file in `.sampo/changesets/`. Install the CLI with `cargo install sampo --locked`.
+
+After the pull request merges, the Release workflow (`.github/workflows/release.yml`):
+
+1. Posts in the approvals channel on Slack, and waits for a reviewer of the `Release extension` environment to approve the run.
+2. Opens a release pull request that bumps the version, adds the changesets to the changelog and deletes them.
+3. Approves that pull request with the release app, and merges it when the required checks pass.
+4. Runs again for the merge: it builds the extension from the merge commit and checks that the manifest has the new version.
+5. Uploads the zip to the Chrome Web Store and submits it for review. Chrome publishes it when the review passes.
+6. Creates the `vX.Y.Z` GitHub release with the zip.
+
+Never edit the version or the changelog by hand.
+To retry a failed publish, run the workflow from `main` with the merge commit of the release pull request.
+If the failed run already uploaded the zip, also check `skip_upload`, because the store doesn't take the same version twice.
+
+### Set up releases
+
+A person has to set these up in the repository once.
+
+- **Repository settings:** allow auto-merge and squash merging, and delete head branches automatically. Require a pull request, one approval and the CI checks on `main`.
+- **`Release extension` environment:** add required reviewers. The workflow refuses to release while it has none.
+- **`chrome-web-store` environment:** limit it to the `main` branch, and add these variables:
+
+| Variable                                      | Value                                                                                |
+| --------------------------------------------- | ------------------------------------------------------------------------------------ |
+| `CHROME_WEB_STORE_PUBLISHER_ID`               | The ID in **Publisher > Settings** of the Chrome Web Store developer dashboard       |
+| `CHROME_WEB_STORE_ITEM_ID`                    | The extension's ID, in its store URL                                                 |
+| `CHROME_WEB_STORE_SERVICE_ACCOUNT`            | The email of a Google Cloud service account                                          |
+| `CHROME_WEB_STORE_WORKLOAD_IDENTITY_PROVIDER` | The workload identity provider that lets this repository act as that service account |
+
+The service account needs no Google Cloud roles. Add its email in the **Account** section of the developer dashboard, which lets it manage the publisher's items.
+The Chrome Web Store API must be on in its Google Cloud project.
+The workload identity provider trusts GitHub's OIDC tokens, and should accept only this repository in the `chrome-web-store` environment.
+Grant that principal `roles/iam.workloadIdentityUser` on the service account.
+
+- **Variables and secrets for the release apps and Slack:**
+
+| Name                                           | Kind     | Where                           |
+| ---------------------------------------------- | -------- | ------------------------------- |
+| `GH_APP_POSTHOG_SCHEDULED_ACTIONS_APP_ID`      | Variable | `Release extension` environment |
+| `GH_APP_POSTHOG_SCHEDULED_ACTIONS_PRIVATE_KEY` | Secret   | `Release extension` environment |
+| `GH_APP_POSTHOG_RELEASER_APP_ID`               | Variable | `Release extension` environment |
+| `GH_APP_POSTHOG_RELEASER_PRIVATE_KEY`          | Secret   | `Release extension` environment |
+| `SLACK_APPROVALS_CLIENT_LIBRARIES_CHANNEL_ID`  | Variable | Repository or organization      |
+| `GROUP_CLIENT_LIBRARIES_SLACK_GROUP_ID`        | Variable | Repository or organization      |
+| `SLACK_CLIENT_LIBRARIES_BOT_TOKEN`             | Secret   | Repository or organization      |
+| `POSTHOG_PROJECT_API_KEY`                      | Secret   | Repository or organization      |
+
+Both apps must be installed on this repository, with access to contents and pull requests.
+
+### Store listing
+
+`store-listing/` holds the images of the Chrome Web Store listing. Upload changes to the store item by hand, because the release workflow doesn't.
+
+## License
+
+[MIT](LICENSE)
