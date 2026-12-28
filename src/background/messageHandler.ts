@@ -1,0 +1,143 @@
+import { type MessageSender, extensionBrowser } from '~/browser/extensionApi'
+import { asToolbarProject } from '~/lib/toolbar/toolbarProject'
+import {
+    API_REQUEST_MESSAGE,
+    ApiRequest,
+    ApiRequestBody,
+    BIND_TAB_MESSAGE,
+    FormField,
+    SESSION_STATUS_MESSAGE,
+    SIGN_IN_MESSAGE,
+    SIGN_OUT_MESSAGE,
+    SessionKey,
+    TabBinding,
+} from '~/messaging/backgroundMessages'
+import { canonicalizeUiHost } from '~/shared/uiHost'
+
+import { bindTab, handleApiRequest } from './pageApi'
+import { signIn } from './session'
+import { deleteSession, getSession } from './sessionStore'
+
+type Fields = Record<string, unknown>
+
+const isRecord = (value: unknown): value is Fields => typeof value === 'object' && value !== null
+
+function isPanel(sender: MessageSender): boolean {
+    return sender.id === extensionBrowser.runtime.id && sender.url === extensionBrowser.runtime.getURL('panel.html')
+}
+
+/** The site of a content script in a tab's main page, or null for any other sender. */
+function pageOf(sender: MessageSender): { tabId: number; origin: string } | null {
+    if (sender.id !== extensionBrowser.runtime.id || sender.tab?.id === undefined || sender.frameId !== 0) {
+        return null
+    }
+
+    try {
+        const { protocol, origin } = new URL(sender.url ?? '')
+        return protocol === 'https:' || protocol === 'http:' ? { tabId: sender.tab.id, origin } : null
+    } catch {
+        return null
+    }
+}
+
+function parseSessionKey(value: unknown): SessionKey | null {
+    if (!isRecord(value) || typeof value.uiHost !== 'string' || !Number.isSafeInteger(value.teamId)) {
+        return null
+    }
+    return canonicalizeUiHost(value.uiHost) === value.uiHost
+        ? { uiHost: value.uiHost, teamId: value.teamId as number }
+        : null
+}
+
+function parseBinding(value: unknown): TabBinding | null {
+    if (!isRecord(value) || !Number.isSafeInteger(value.tabId) || !isRecord(value.project)) {
+        return null
+    }
+
+    const { uiHost, origin } = value
+    const project = asToolbarProject(value.project.teamId, value.project.projectId)
+    if (!project || typeof uiHost !== 'string' || canonicalizeUiHost(uiHost) !== uiHost || typeof origin !== 'string') {
+        return null
+    }
+    return { tabId: value.tabId as number, origin, uiHost, project }
+}
+
+function isFormField(field: unknown): field is FormField {
+    if (!isRecord(field) || typeof field.name !== 'string') {
+        return false
+    }
+    return (
+        typeof field.value === 'string' ||
+        [field.base64, field.contentType, field.fileName].every((part) => typeof part === 'string')
+    )
+}
+
+function isRequestBody(body: unknown): body is ApiRequestBody {
+    if (!isRecord(body)) {
+        return false
+    }
+    return body.kind === 'json'
+        ? typeof body.json === 'string'
+        : body.kind === 'form' && Array.isArray(body.fields) && body.fields.every(isFormField)
+}
+
+function isApiRequest(request: unknown): request is ApiRequest {
+    return (
+        isRecord(request) &&
+        typeof request.method === 'string' &&
+        typeof request.path === 'string' &&
+        (request.body === undefined || isRequestBody(request.body))
+    )
+}
+
+/** Returns the answer to a message, or undefined for a message or a sender the worker doesn't serve. */
+export function handleMessage(message: unknown, sender: MessageSender): Promise<unknown> | undefined {
+    if (!isRecord(message)) {
+        return undefined
+    }
+
+    if (message.type === API_REQUEST_MESSAGE) {
+        const page = pageOf(sender)
+        return page && isApiRequest(message.request)
+            ? handleApiRequest(page.tabId, page.origin, message.request)
+            : undefined
+    }
+
+    return isPanel(sender) ? handlePanelMessage(message) : undefined
+}
+
+function handlePanelMessage(message: Fields): Promise<unknown> | undefined {
+    if (message.type === BIND_TAB_MESSAGE) {
+        const binding = parseBinding(message.binding)
+        return binding ? bindTab(binding).then(() => true) : undefined
+    }
+
+    const key = parseSessionKey(message.key)
+    if (!key) {
+        return undefined
+    }
+
+    switch (message.type) {
+        case SESSION_STATUS_MESSAGE:
+            return getSession(key).then((session) => ({ signedIn: session !== null }))
+        case SIGN_IN_MESSAGE:
+            return signIn(key)
+        case SIGN_OUT_MESSAGE:
+            return deleteSession(key).then(() => true)
+        default:
+            return undefined
+    }
+}
+
+export function listenForMessages(): void {
+    extensionBrowser.runtime.onMessage.addListener((message, sender, sendResponse) => {
+        const response = handleMessage(message, sender)
+        if (!response) {
+            return false
+        }
+
+        // Without an answer the sender's promise rejects, which every sender treats as a failure.
+        response.then(sendResponse, () => sendResponse(undefined))
+        return true
+    })
+}

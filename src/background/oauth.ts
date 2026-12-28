@@ -1,0 +1,179 @@
+import type { SessionKey } from '~/messaging/backgroundMessages'
+
+/** The extension's public OAuth client. PostHog reads its name, logo and redirect URL from this document. */
+export const CLIENT_ID = __POSTHOG_EXTENSION_CLIENT_ID__
+
+/** `:write` includes `:read`. */
+export const SCOPES = [
+    'user:read',
+    'action:write',
+    'feature_flag:read',
+    'experiment:write',
+    'query:read',
+    'heatmap:write',
+    'element:read',
+    'event_definition:write',
+    'uploaded_media:write',
+]
+
+const TOKEN_REQUEST_TIMEOUT_MS = 30_000
+const VERIFIER_BYTES = 48
+const STATE_BYTES = 32
+
+export interface IssuedTokens {
+    accessToken: string
+    refreshToken: string | null
+    /** Milliseconds since the epoch. Null when PostHog does not say. */
+    expiresAt: number | null
+    /** The projects the token covers. Null when the response leaves them out. */
+    scopedTeams: number[] | null
+}
+
+/** PostHog answered the token request with an error, or with something that is not a token response. */
+export class TokenRequestError extends Error {
+    constructor(readonly status: number) {
+        super(`The token request failed with status ${status}`)
+    }
+}
+
+function base64Url(bytes: Uint8Array): string {
+    return btoa(String.fromCharCode(...bytes))
+        .replace(/\+/g, '-')
+        .replace(/\//g, '_')
+        .replace(/=+$/, '')
+}
+
+function randomString(byteCount: number): string {
+    return base64Url(crypto.getRandomValues(new Uint8Array(byteCount)))
+}
+
+export interface AuthorizationRequest {
+    url: string
+    state: string
+    verifier: string
+    redirectUri: string
+}
+
+export async function createAuthorizationRequest(
+    { uiHost, teamId }: SessionKey,
+    redirectUri: string
+): Promise<AuthorizationRequest> {
+    const state = randomString(STATE_BYTES)
+    const verifier = randomString(VERIFIER_BYTES)
+    const challenge = base64Url(
+        new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)))
+    )
+
+    const url = new URL('/oauth/authorize/', uiHost)
+    url.search = new URLSearchParams({
+        response_type: 'code',
+        client_id: CLIENT_ID,
+        redirect_uri: redirectUri,
+        scope: SCOPES.join(' '),
+        state,
+        code_challenge: challenge,
+        code_challenge_method: 'S256',
+        required_access_level: 'project',
+        // Preselects the project the panel shows. The person can still choose another one.
+        team_id: String(teamId),
+    }).toString()
+
+    return { url: url.toString(), state, verifier, redirectUri }
+}
+
+/** Returns the code, or null when the callback does not answer this request. */
+export function readAuthorizationCode(
+    callbackUrl: string,
+    { state, redirectUri }: AuthorizationRequest,
+    uiHost: string
+): string | null {
+    const callback = new URL(callbackUrl)
+    if (callback.origin + callback.pathname !== redirectUri || callback.searchParams.get('state') !== state) {
+        return null
+    }
+
+    if (!isIssuerAccepted(callback.searchParams.get('iss'), uiHost) || callback.searchParams.has('error')) {
+        return null
+    }
+
+    return callback.searchParams.get('code') || null
+}
+
+/** PostHog may leave the issuer out. When it names one, it must be the host the sign-in started on. */
+export function isIssuerAccepted(issuer: string | null, uiHost: string): boolean {
+    if (issuer === null) {
+        return true
+    }
+
+    try {
+        return new URL(issuer).origin === new URL(uiHost).origin
+    } catch {
+        return false
+    }
+}
+
+export async function exchangeCode(
+    uiHost: string,
+    code: string,
+    { verifier, redirectUri }: AuthorizationRequest
+): Promise<IssuedTokens> {
+    return await requestTokens(uiHost, {
+        grant_type: 'authorization_code',
+        client_id: CLIENT_ID,
+        code,
+        redirect_uri: redirectUri,
+        code_verifier: verifier,
+    })
+}
+
+export async function refreshTokens(uiHost: string, refreshToken: string): Promise<IssuedTokens> {
+    return await requestTokens(uiHost, {
+        grant_type: 'refresh_token',
+        client_id: CLIENT_ID,
+        refresh_token: refreshToken,
+    })
+}
+
+async function requestTokens(uiHost: string, params: Record<string, string>): Promise<IssuedTokens> {
+    const response = await fetch(new URL('/oauth/token/', uiHost), {
+        method: 'POST',
+        // A redirect would send the code or the refresh token to a host that did not issue it.
+        redirect: 'error',
+        credentials: 'omit',
+        cache: 'no-store',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams(params).toString(),
+        signal: AbortSignal.timeout(TOKEN_REQUEST_TIMEOUT_MS),
+    })
+
+    const data: unknown = await response.json().catch(() => null)
+    const tokens = response.ok ? parseTokenResponse(data) : null
+    if (!tokens) {
+        throw new TokenRequestError(response.status)
+    }
+    return tokens
+}
+
+function parseTokenResponse(data: unknown): IssuedTokens | null {
+    if (typeof data !== 'object' || data === null) {
+        return null
+    }
+
+    const { access_token, refresh_token, expires_in, scoped_teams } = data as Record<string, unknown>
+    if (typeof access_token !== 'string' || !access_token) {
+        return null
+    }
+
+    return {
+        accessToken: access_token,
+        refreshToken: typeof refresh_token === 'string' && refresh_token ? refresh_token : null,
+        expiresAt: typeof expires_in === 'number' ? Date.now() + expires_in * 1000 : null,
+        scopedTeams:
+            Array.isArray(scoped_teams) && scoped_teams.every((id) => Number.isSafeInteger(id)) ? scoped_teams : null,
+    }
+}
+
+/** Returns the only project the token covers, or null when it covers none or several. */
+export function singleScopedTeam({ scopedTeams }: IssuedTokens): number | null {
+    return scopedTeams?.length === 1 ? scopedTeams[0] : null
+}

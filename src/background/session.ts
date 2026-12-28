@@ -1,0 +1,208 @@
+import { extensionBrowser } from '~/browser/extensionApi'
+import type { SessionKey, SignInFailure, SignInResponse } from '~/messaging/backgroundMessages'
+
+import {
+    CLIENT_ID,
+    IssuedTokens,
+    TokenRequestError,
+    createAuthorizationRequest,
+    exchangeCode,
+    readAuthorizationCode,
+    refreshTokens,
+    singleScopedTeam,
+} from './oauth'
+import { StoredSession, getSession, replaceSession, saveSession, sessionId } from './sessionStore'
+
+/** The only redirect URL the published client allows. Chrome derives it from the ID in the Chrome Web Store. */
+const PUBLISHED_CLIENT_ID = 'https://posthog.com/.well-known/oauth/browser-extension/client-metadata.json'
+export const PUBLISHED_REDIRECT_URI = 'https://khajokjedaapggnioajbdaoaaedaaoeg.chromiumapp.org/'
+
+// Refreshing shortly before the token expires saves a request that would come back with a 401.
+const EXPIRY_MARGIN_MS = 60_000
+
+class SignInError extends Error {
+    constructor(readonly reason: SignInFailure) {
+        super(reason)
+    }
+}
+
+function toStoredSession(tokens: IssuedTokens): StoredSession {
+    return {
+        clientId: CLIENT_ID,
+        accessToken: tokens.accessToken,
+        refreshToken: tokens.refreshToken,
+        expiresAt: tokens.expiresAt,
+    }
+}
+
+let signInInProgress = false
+
+/** Opens PostHog's consent screen. Call it only for a click, because it opens a window. */
+export async function signIn(key: SessionKey): Promise<SignInResponse> {
+    if (signInInProgress) {
+        return { status: 'failed', reason: 'cancelled' }
+    }
+
+    signInInProgress = true
+    try {
+        const teamId = await requestSession(key)
+        return teamId === key.teamId ? { status: 'signed-in' } : { status: 'failed', reason: 'other-project' }
+    } catch (error) {
+        return { status: 'failed', reason: error instanceof SignInError ? error.reason : 'rejected' }
+    } finally {
+        signInInProgress = false
+    }
+}
+
+/** Signs in and returns the project the person chose. */
+async function requestSession(key: SessionKey): Promise<number> {
+    const redirectUri = extensionBrowser.identity.getRedirectURL()
+    if (CLIENT_ID === PUBLISHED_CLIENT_ID && redirectUri !== PUBLISHED_REDIRECT_URI) {
+        throw new SignInError('unregistered-extension')
+    }
+
+    const request = await createAuthorizationRequest(key, redirectUri)
+    const code = readAuthorizationCode(await openAuthorizationPage(request.url), request, key.uiHost)
+    if (!code) {
+        throw new SignInError('rejected')
+    }
+
+    const tokens = await exchangeCode(key.uiHost, code, request)
+    const teamId = singleScopedTeam(tokens)
+    if (teamId === null) {
+        throw new SignInError('not-one-project')
+    }
+
+    await saveSession({ uiHost: key.uiHost, teamId }, toStoredSession(tokens))
+    return teamId
+}
+
+async function openAuthorizationPage(url: string): Promise<string> {
+    let callbackUrl: string | undefined
+    try {
+        callbackUrl = await extensionBrowser.identity.launchWebAuthFlow({ url, interactive: true })
+    } catch (error) {
+        // Chrome tells the two apart only in the message.
+        const pageFailed = error instanceof Error && error.message.includes('could not be loaded')
+        throw new SignInError(pageFailed ? 'page-unavailable' : 'cancelled')
+    }
+
+    if (!callbackUrl) {
+        throw new SignInError('cancelled')
+    }
+    if (new URL(callbackUrl).searchParams.get('error') === 'access_denied') {
+        throw new SignInError('cancelled')
+    }
+    return callbackUrl
+}
+
+/** `signed-out` means the person must sign in again. `unavailable` means a later try can work. */
+type RefreshResult =
+    | { status: 'refreshed'; session: StoredSession }
+    | { status: 'signed-out' }
+    | { status: 'unavailable' }
+
+const refreshes = new Map<string, Promise<RefreshResult>>()
+
+/** PostHog replaces the refresh token each time, so requests that need a new token at once share one refresh. */
+function refresh(key: SessionKey, stale: StoredSession): Promise<RefreshResult> {
+    const id = sessionId(key)
+    const running = refreshes.get(id)
+    if (running) {
+        return running
+    }
+
+    const started = runRefresh(key, stale).finally(() => refreshes.delete(id))
+    refreshes.set(id, started)
+    return started
+}
+
+async function runRefresh(key: SessionKey, stale: StoredSession): Promise<RefreshResult> {
+    // Another request may have finished a refresh, or the person signed in again, since the caller read its token.
+    const current = await getSession(key)
+    if (!current) {
+        return { status: 'signed-out' }
+    }
+    if (current.accessToken !== stale.accessToken) {
+        return { status: 'refreshed', session: current }
+    }
+    if (!current.refreshToken) {
+        await replaceSession(key, current.accessToken, null)
+        return { status: 'signed-out' }
+    }
+
+    let tokens: IssuedTokens
+    try {
+        tokens = await refreshTokens(key.uiHost, current.refreshToken)
+    } catch (error) {
+        const refused = error instanceof TokenRequestError && (error.status === 400 || error.status === 401)
+        if (!refused) {
+            return { status: 'unavailable' }
+        }
+        await replaceSession(key, current.accessToken, null)
+        return { status: 'signed-out' }
+    }
+
+    if (tokens.scopedTeams && singleScopedTeam(tokens) !== key.teamId) {
+        await replaceSession(key, current.accessToken, null)
+        return { status: 'signed-out' }
+    }
+
+    const session = toStoredSession({ ...tokens, refreshToken: tokens.refreshToken ?? current.refreshToken })
+    await replaceSession(key, current.accessToken, session)
+    return { status: 'refreshed', session }
+}
+
+export type AuthorizedFetchResult =
+    | { status: 'response'; response: Response }
+    | { status: 'signed-out' }
+    | { status: 'unavailable' }
+
+/**
+ * Sends a request with the session's token, and once more with a new token after a 401. PostHog also answers 401 when
+ * the person lost access to the project. A refresh doesn't bring that back, so a second 401 ends the session.
+ */
+export async function authorizedFetch(key: SessionKey, url: URL, init: RequestInit): Promise<AuthorizedFetchResult> {
+    let session = await getSession(key)
+    if (!session) {
+        return { status: 'signed-out' }
+    }
+
+    let refreshed = false
+    if (session.expiresAt !== null && session.expiresAt - EXPIRY_MARGIN_MS < Date.now()) {
+        const result = await refresh(key, session)
+        if (result.status !== 'refreshed') {
+            return result
+        }
+        session = result.session
+        refreshed = true
+    }
+
+    let response = await sendWithToken(url, init, session.accessToken)
+    if (response.status === 401 && !refreshed) {
+        const result = await refresh(key, session)
+        if (result.status !== 'refreshed') {
+            return result
+        }
+        session = result.session
+        response = await sendWithToken(url, init, session.accessToken)
+    }
+
+    if (response.status === 401) {
+        await replaceSession(key, session.accessToken, null)
+        return { status: 'signed-out' }
+    }
+    return { status: 'response', response }
+}
+
+async function sendWithToken(url: URL, init: RequestInit, accessToken: string): Promise<Response> {
+    const headers = new Headers(init.headers)
+    headers.set('Authorization', `Bearer ${accessToken}`)
+    return await fetch(url, {
+        ...init,
+        headers,
+        // The token is the only credential, and a redirect could send it to another host.
+        credentials: 'omit',
+        redirect: 'error',
+    })
+}
