@@ -1,7 +1,7 @@
 import clsx from 'clsx'
 import { type ReactNode, useId } from 'react'
 
-import { IconExternal } from '@posthog/icons'
+import { IconCode, IconExternal } from '@posthog/icons'
 import { Button, FieldError, RadioGroup, RadioGroupItem, Switch, Textarea } from '@posthog/quill'
 
 import { LinkPrimitive } from '~/lib/ui/LinkPrimitive'
@@ -56,8 +56,8 @@ export function FeatureFlagRow({
     }
 
     return (
-        <div className={clsx('flex flex-col gap-1 rounded px-2 py-1', hasOverride && 'bg-muted')}>
-            <div className="flex items-center gap-2">
+        <div className={clsx('flex flex-col gap-1.5 px-3 py-2', hasOverride && 'bg-fill-selected')}>
+            <div className="flex items-center gap-1">
                 <Button
                     variant="link-foreground"
                     size="inline"
@@ -72,18 +72,20 @@ export function FeatureFlagRow({
                     <IconExternal data-icon="inline-end" />
                 </Button>
                 <Button
-                    size="sm"
-                    variant="outline"
+                    size="icon-sm"
+                    aria-label={`Edit the payload of ${key}`}
+                    tooltip="Edit payload"
                     onClick={() =>
                         onOpenPayloadEditor(hasPayloadOverride ? JSON.stringify(payloadOverride, null, 2) : '')
                     }
                     disabledReason={disabledReason ?? (currentValue ? null : 'Turn the flag on to edit its payload')}
                     data-attr={`${dataAttrPrefix}-edit-payload`}
                 >
-                    Edit payload
+                    <IconCode />
                 </Button>
                 {actions}
                 <Switch
+                    className="ml-1"
                     size="sm"
                     checked={!!currentValue}
                     aria-label={key}
@@ -96,7 +98,7 @@ export function FeatureFlagRow({
                 <>
                     {variants.length > 0 && (
                         <RadioGroup
-                            className="gap-1 pl-4"
+                            className="gap-1"
                             aria-label={`Variant for ${key}`}
                             value={typeof currentValue === 'string' ? currentValue : null}
                             onValueChange={choose}

@@ -1,4 +1,4 @@
-import { Button, Separator } from '@posthog/quill'
+import { Button, Card } from '@posthog/quill'
 
 import { LinkPrimitive } from '~/lib/ui/LinkPrimitive'
 
@@ -11,12 +11,15 @@ const TOOLBAR_DOCS_URL = 'https://posthog.com/docs/toolbar?utm_medium=in-product
 export function ExtensionMoreMenu(): JSX.Element {
     return (
         <div className="flex flex-col gap-3">
-            <ExtensionDebugInfo />
-            <Separator />
-            <ExtensionPiiMasking />
-            <Separator />
-            <ExtensionScreenshotForEvent />
-            <Separator />
+            <Card className="p-3">
+                <ExtensionDebugInfo />
+            </Card>
+            <Card className="p-3">
+                <ExtensionPiiMasking />
+            </Card>
+            <Card className="p-3">
+                <ExtensionScreenshotForEvent />
+            </Card>
             <Button
                 variant="link"
                 size="sm"

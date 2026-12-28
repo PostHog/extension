@@ -46,7 +46,7 @@ export function ClickmapSection({
 }: ClickmapSectionProps): JSX.Element {
     const busy = loading || !!processingProgress
     return (
-        <div className="flex min-w-0 flex-col gap-2 border-t border-border pt-3">
+        <div className="flex min-w-0 flex-col gap-3">
             <Switch checked={enabled} onCheckedChange={onToggle} data-attr={toggleDataAttr}>
                 <span className="flex items-center gap-2 font-semibold">
                     Clickmaps (autocapture) {busy && <Spinner />}

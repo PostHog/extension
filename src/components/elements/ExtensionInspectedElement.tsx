@@ -1,7 +1,7 @@
 import { useActions, useValues } from 'kea'
 
 import { IconPlus, IconX } from '@posthog/icons'
-import { Button, Heading, Text } from '@posthog/quill'
+import { Button, Card, Heading, Text } from '@posthog/quill'
 
 import { LinkPrimitive } from '~/lib/ui/LinkPrimitive'
 import { extensionActionsLogic } from '~/logics/panel/extensionActionsLogic'
@@ -23,11 +23,11 @@ export function ExtensionInspectedElement(): JSX.Element | null {
     const { actionStep, stats, actions } = element
 
     return (
-        <div className="flex min-w-0 flex-col gap-2 rounded-md border border-border p-2 text-xs">
+        <Card className="min-w-0 gap-3 p-3 text-xs">
             <div className="flex items-start gap-1">
                 <div className="flex min-w-0 flex-1 flex-col gap-1">
                     <Heading size="sm">{inspect.isSelected ? 'Selected element' : 'Hovered element'}</Heading>
-                    <code className="break-all" translate="no">
+                    <code className="self-start rounded-sm bg-fill-selected px-1.5 py-0.5 break-all" translate="no">
                         {actionStep?.selector || `<${element.tagName}>`}
                     </code>
                     {actionStep?.text && (
@@ -87,6 +87,6 @@ export function ExtensionInspectedElement(): JSX.Element | null {
                     Create action from this element
                 </Button>
             )}
-        </div>
+        </Card>
     )
 }

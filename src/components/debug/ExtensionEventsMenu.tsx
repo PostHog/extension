@@ -1,5 +1,7 @@
 import { useActions, useValues } from 'kea'
 
+import { Card } from '@posthog/quill'
+
 import { ExtensionToolLoading } from '~/components/panel/ExtensionToolLoading'
 import { NoPagePosthogBanner } from '~/components/panel/NoPagePosthogBanner'
 import type { PageEventsCommand } from '~/logics/page/extensionPageEventsLogic'
@@ -66,7 +68,7 @@ export function ExtensionEventsMenu(): JSX.Element {
                     {totalCount > 0 ? 'No events match your filters.' : 'Interact with your page to see events here.'}
                 </div>
             ) : (
-                <div className="flex flex-col gap-0.5" translate="no">
+                <Card className="gap-0.5 p-1" translate="no">
                     {pinnedRows.length > 0 && (
                         <>
                             <div className="text-xs font-medium text-muted-foreground pl-1">Pinned</div>
@@ -77,14 +79,14 @@ export function ExtensionEventsMenu(): JSX.Element {
                         </>
                     )}
                     {unpinnedRows.map(renderRow)}
-                </div>
+                </Card>
             )}
             {rows.length < filteredCount && (
                 <div className="text-xs text-muted-foreground">
                     The panel shows the newest {rows.length} of {filteredCount} events. Export them to see all of them.
                 </div>
             )}
-            <div className="border-t pt-1">
+            <div>
                 <EventFilters
                     extension
                     totalCount={totalCount}

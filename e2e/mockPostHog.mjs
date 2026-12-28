@@ -1,5 +1,6 @@
 import crypto from 'node:crypto'
 import http from 'node:http'
+import https from 'node:https'
 
 export const TEAM_ID = 2
 export const PROJECT_ID = 1
@@ -20,10 +21,13 @@ async function readBody(request) {
  * A local PostHog that signs in without a consent screen and answers what the panel and the page tools ask for.
  *
  * `state` changes its answers: `scopedTeams` is what a token covers, and `acceptsTokens` is false after the person
- * loses access.
+ * loses access. Pass `tls` with a key and a certificate to serve HTTPS, and `sessionAnswers` and `apiAnswers` to answer
+ * with other data.
  */
-export async function startMockPostHog(websiteOrigin) {
-    const sessionAnswers = sessionAnswersFor(websiteOrigin)
+export async function startMockPostHog(
+    websiteOrigin,
+    { tls, sessionAnswers = sessionAnswersFor(websiteOrigin), apiAnswers = API_ANSWERS } = {}
+) {
     const state = { scopedTeams: [TEAM_ID], acceptsTokens: true, tokenRequests: [], apiRequests: [], problems: [] }
     const codes = new Map()
     const accessTokens = new Set()
@@ -91,11 +95,11 @@ export async function startMockPostHog(websiteOrigin) {
         }
 
         const path = url.pathname.replace(/^\/api\/projects\/\d+\//, '')
-        const body = API_ANSWERS[path] ?? { results: [], next: null }
+        const body = apiAnswers[path] ?? { results: [], next: null }
         response.writeHead(200, JSON_HEADERS).end(JSON.stringify(body))
     }
 
-    const server = http.createServer((request, response) => {
+    const handle = (request, response) => {
         const url = new URL(request.url, origin)
         if (url.pathname === '/oauth/authorize/') {
             authorize(url, response)
@@ -108,11 +112,13 @@ export async function startMockPostHog(websiteOrigin) {
         } else {
             response.writeHead(404, JSON_HEADERS).end('{}')
         }
-    })
+    }
+    const server = tls ? https.createServer(tls, handle) : http.createServer(handle)
     await new Promise((resolve) => server.listen(0, 'localhost', resolve))
-    origin = `http://localhost:${server.address().port}`
+    const { port } = server.address()
+    origin = `${tls ? 'https' : 'http'}://localhost:${port}`
 
-    return { origin, state, expireTokens: () => accessTokens.clear(), stop: () => server.close() }
+    return { origin, port, state, expireTokens: () => accessTokens.clear(), stop: () => server.close() }
 }
 
 /** The answers that depend on the browser's PostHog session, not on a token. */

@@ -1,7 +1,16 @@
 import { useActions, useValues } from 'kea'
 
 import { IconPerson, IconRefresh } from '@posthog/icons'
-import { Button, Callout, CalloutClose, CalloutContent, CalloutDescription, CalloutIcon, Input } from '@posthog/quill'
+import {
+    Button,
+    Callout,
+    CalloutClose,
+    CalloutContent,
+    CalloutDescription,
+    CalloutIcon,
+    Card,
+    Input,
+} from '@posthog/quill'
 
 import { ExtensionToolLoading } from '~/components/panel/ExtensionToolLoading'
 import { NoPagePosthogBanner } from '~/components/panel/NoPagePosthogBanner'
@@ -180,7 +189,7 @@ export function ExtensionFlagsMenu(): JSX.Element {
                 </div>
             ) : null}
             {filteredFlags.length > 0 ? (
-                <div className="flex flex-col gap-px">
+                <Card className="gap-0 divide-y divide-border p-0">
                     {filteredFlags.map((flag) => (
                         <FeatureFlagRow
                             key={flag.key}
@@ -206,7 +215,7 @@ export function ExtensionFlagsMenu(): JSX.Element {
                             dataAttrPrefix="toolbar-extension-flag"
                         />
                     ))}
-                </div>
+                </Card>
             ) : loading ? (
                 <ExtensionToolLoading />
             ) : (

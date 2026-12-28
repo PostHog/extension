@@ -17,7 +17,6 @@ export function FlagCompareButton({
     return (
         <Button
             size="icon-sm"
-            variant="outline"
             aria-label="Compare the page with this flag off and on"
             onClick={onCompare}
             loading={comparing}

@@ -17,7 +17,8 @@
         "format": "oxfmt",
         "format:check": "oxfmt --check",
         "test": "vitest run",
-        "test:e2e": "node e2e/run.mjs"
+        "test:e2e": "node e2e/run.mjs",
+        "store-listing": "node store-listing/generate/index.mjs"
     },
     "dependencies": {
         "@base-ui/react": "1.9.0",

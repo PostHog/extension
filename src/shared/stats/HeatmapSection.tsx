@@ -33,7 +33,7 @@ export function HeatmapSection({
     ...settings
 }: HeatmapSectionProps): JSX.Element {
     return (
-        <div className="flex flex-col gap-2">
+        <div className="flex flex-col gap-3">
             <Switch
                 checked={!!settings.heatmapFilters.enabled}
                 onCheckedChange={(enabled) => settings.patchHeatmapFilters({ enabled })}

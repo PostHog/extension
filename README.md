@@ -255,6 +255,11 @@ Grant that principal `roles/iam.workloadIdentityUser` on the service account.
 
 `store-listing/` holds the images of the Chrome Web Store listing. Upload changes to the store item by hand, because the release workflow doesn't.
 
+`pnpm store-listing` draws them again. Run it after `pnpm build` when the panel changes.
+It runs the built extension on the live example site [twig.com](https://www.twig.com) and takes a picture of each tool, so the images show the real panel.
+Every PostHog address resolves to a local mock during the run, so nothing reaches a real project.
+The data comes from `store-listing/generate/data.mjs`. Keep it made up, because the images are public.
+
 ## License
 
 [MIT](LICENSE)
