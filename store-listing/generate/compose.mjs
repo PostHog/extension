@@ -23,7 +23,6 @@ body { font-family: RoundHog, sans-serif; -webkit-font-smoothing: antialiased; p
 .bar { height: ${BAR_HEIGHT}px; background: #e4e5de; display: flex; align-items: center; gap: 8px; padding: 0 16px; border-bottom: 1px solid #d0d1c9; }
 .dot { width: 12px; height: 12px; border-radius: 50%; }
 .url { margin-left: 16px; height: 28px; width: 480px; border-radius: 14px; background: #fff; font: 400 14px -apple-system, 'Helvetica Neue', sans-serif; color: #4d4f46; display: flex; align-items: center; padding: 0 14px; }
-.extension { margin-left: auto; width: 40px; }
 .content { display: flex; }
 .site { display: block; width: ${SITE_SIZE.width}px; }
 .panel { display: block; width: ${PANEL_SIZE.width}px; border-left: 1px solid #d0d1c9; }
@@ -34,7 +33,6 @@ const browserWindow = ({ shot, scale, left, top }) => `
   <div class="bar">
     <span class="dot" style="background: #ff5f57"></span><span class="dot" style="background: #febc2e"></span><span class="dot" style="background: #28c840"></span>
     <span class="url">twig.com</span>
-    <span class="extension">${logo({ layout: 'logomark' })}</span>
   </div>
   <div class="content"><img class="site" src="${pathToFileURL(shot.site).href}"><img class="panel" src="${pathToFileURL(shot.panel).href}"></div>
 </div>`
