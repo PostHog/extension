@@ -1,4 +1,6 @@
-import { isSignedIn, sendApiRequest } from './backgroundClient'
+import { SIGN_IN_MESSAGE } from '~/messaging/backgroundMessages'
+
+import { isSignedIn, sendApiRequest, signIn } from './backgroundClient'
 
 const sendMessage = vi.hoisted(() => vi.fn())
 
@@ -36,6 +38,16 @@ describe('backgroundClient', () => {
         await vi.runAllTimersAsync()
 
         await response
+    })
+
+    test('starts a stopped background page before a sign-in, and asks to sign in once', async () => {
+        sendMessage.mockRejectedValueOnce(LOST).mockResolvedValueOnce({ signedIn: false }).mockRejectedValueOnce(LOST)
+
+        const response = expect(signIn(KEY)).rejects.toThrow(LOST)
+        await vi.runAllTimersAsync()
+
+        await response
+        expect(sendMessage.mock.calls.filter(([message]) => message.type === SIGN_IN_MESSAGE)).toHaveLength(1)
     })
 
     test('gives up when the background page never answers', async () => {

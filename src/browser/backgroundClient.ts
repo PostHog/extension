@@ -24,7 +24,11 @@ const RETRY_DELAY_MS = 100
 
 /** The same error can mean that the background stopped after it got the message, so a change isn't sent twice. */
 function canRepeat(message: Message): boolean {
-    return message.type !== API_REQUEST_MESSAGE || message.request.method === 'GET'
+    if (message.type === API_REQUEST_MESSAGE) {
+        return message.request.method === 'GET'
+    }
+
+    return message.type !== SIGN_IN_MESSAGE
 }
 
 /**
@@ -60,6 +64,9 @@ export async function isSignedIn(key: SessionKey): Promise<boolean> {
 
 /** Opens PostHog's consent screen. Call it only from a click. */
 export async function signIn(key: SessionKey): Promise<SignInResponse> {
+    // A repeated sign-in could open a second window, so a message that is safe to repeat starts the background first.
+    await isSignedIn(key)
+
     return (await send({ type: SIGN_IN_MESSAGE, key })) as SignInResponse
 }
 
