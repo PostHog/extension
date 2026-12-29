@@ -142,6 +142,12 @@ try {
     // WebDriver also shows the tab it switches to, and the panel follows the tab that shows.
     const selectWebsite = async () => await inBrowserWindow('gBrowser.selectedTab = gBrowser.tabs[0]')
 
+    // The panel saves its default host when it starts. A host saved before that would be overwritten.
+    await waitFor(
+        async () =>
+            await inPanel(async () => Boolean((await browser.storage.local.get('posthogUiHost')).posthogUiHost)),
+        'the panel saves its default host'
+    )
     await inPanel(async (uiHost) => await browser.storage.local.set({ posthogUiHost: uiHost }), postHog.origin)
     await driver.navigate().refresh()
     await selectWebsite()
@@ -239,6 +245,8 @@ try {
     assert.deepEqual(postHog.state.problems, [])
 } catch (error) {
     await screenshot('failure').catch(() => undefined)
+    const shown = await driver.executeScript('return document.body.innerText').catch(() => 'unknown')
+    console.error('The page shows:', shown)
     console.error('API requests:', postHog.state.apiRequests)
     throw error
 } finally {
