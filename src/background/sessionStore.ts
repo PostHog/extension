@@ -11,8 +11,8 @@ export interface StoredSession {
     expiresAt: number | null
 }
 
-// pinned: extension storage key, renaming it signs every project out of the toolbar
-const TOKENS_STORAGE_KEY = 'posthogToolbarTokens'
+// pinned: extension storage key, renaming it signs people out of every project
+const TOKENS_STORAGE_KEY = 'posthogTokens'
 
 export function sessionId({ uiHost, teamId }: SessionKey): string {
     return `${hostPrefix(uiHost)}${teamId}`
@@ -44,13 +44,10 @@ export async function getSession(key: SessionKey): Promise<StoredSession | null>
 }
 
 /** The projects of a host that have a session. */
-export async function listSessions(uiHost: string): Promise<{ teamId: number; expiresAt: number | null }[]> {
+export async function listSessions(uiHost: string): Promise<{ teamId: number }[]> {
     const prefix = hostPrefix(uiHost)
     return Object.entries(await readAll()).flatMap(([id, value]) => {
-        const session = asStoredSession(value)
-        return session && id.startsWith(prefix)
-            ? [{ teamId: Number(id.slice(prefix.length)), expiresAt: session.expiresAt }]
-            : []
+        return asStoredSession(value) && id.startsWith(prefix) ? [{ teamId: Number(id.slice(prefix.length)) }] : []
     })
 }
 

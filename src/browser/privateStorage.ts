@@ -1,45 +1,24 @@
-import { extensionBrowser, isChrome } from '~/browser/extensionApi'
+import { extensionBrowser } from '~/browser/extensionApi'
 
 const DATABASE_NAME = 'posthog'
 const OBJECT_STORE_NAME = 'private'
 
-let locked: Promise<void> | null = null
-
-/**
- * Keeps content scripts out of the extension's storage, which Chrome lets them read unless this is set. Firefox has no
- * such setting.
- */
-export function lockStorage(): Promise<void> {
-    // Only Chrome can lock it.
-    if (!isChrome(extensionBrowser)) {
-        return Promise.resolve()
-    }
-
-    locked ??= extensionBrowser.storage.local.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' })
-    return locked
+/** Version 0.6 kept its data in `storage.local`. Remove this once nobody updates from it. */
+export function deleteOldStorageOnUpdate(): void {
+    extensionBrowser.runtime.onInstalled.addListener(
+        () => void extensionBrowser.storage.local.remove(['posthogToolbarTokens', 'posthogUiHost'])
+    )
 }
 
 /**
- * Reads what only the extension's own pages may see. Firefox can't lock `storage.local`, so there the value is in
- * IndexedDB, which belongs to the extension's origin and which a content script can't open.
- *
- * Changing the check for Chrome here or in `writePrivate` would move the tokens and sign people out.
+ * Reads what only the extension's own pages may see. It's in IndexedDB, which belongs to the extension's origin, so a
+ * content script can't open it in any browser. Content scripts can read and change `storage.local`.
  */
 export async function readPrivate(key: string): Promise<unknown> {
-    if (isChrome(extensionBrowser)) {
-        return (await extensionBrowser.storage.local.get(key))[key]
-    }
-
     return await inObjectStore('readonly', (store) => store.get(key))
 }
 
 export async function writePrivate(key: string, value: unknown): Promise<void> {
-    if (isChrome(extensionBrowser)) {
-        await lockStorage()
-        await extensionBrowser.storage.local.set({ [key]: value })
-        return
-    }
-
     await inObjectStore('readwrite', (store) => store.put(value, key))
 }
 

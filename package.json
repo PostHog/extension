@@ -70,6 +70,7 @@
         "cssnano": "^7.0.0",
         "esbuild": "^0.28.2",
         "esbuild-sass-plugin": "^3.3.1",
+        "fake-indexeddb": "^6.2.9",
         "fflate": "^0.8.3",
         "jsdom": "^26.0.0",
         "kea-test-utils": "^0.2.4",

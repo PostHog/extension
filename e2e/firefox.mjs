@@ -2,7 +2,7 @@
 //
 //   pnpm test:e2e:firefox         builds the extension with a test OAuth client first
 //   SCREENSHOTS=<folder>          also saves a picture of each step
-//   FIREFOX_PATH=<executable>     uses this Firefox instead of the one Selenium finds or downloads
+//   FIREFOX_VERSION=<version>     downloads this Firefox instead of using the installed one
 
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -10,16 +10,19 @@ import { Builder } from 'selenium-webdriver'
 import firefox from 'selenium-webdriver/firefox.js'
 
 import { FIREFOX_ADDON_ID } from '../scripts/manifest.mjs'
-import { distDir, screenshotPath, scriptedPanel, startTest, step, waitFor } from './harness.mjs'
+import { distDir, screenshotPath, scriptedPanel, startTest, step, pointAtMockPostHog, waitFor } from './harness.mjs'
 import {
     asksAgainAfterSecond401,
     asksToConnect,
+    comparesFlag,
     explainsNoAccess,
     explainsOldPostHog,
     followsUsageDataAnswer,
     hidesTokens,
     loadsData,
     refreshesExpiredToken,
+    refusesTwoProjects,
+    savesHeatmap,
     signsIn,
     switchesProjects,
 } from './sharedSteps.mjs'
@@ -39,16 +42,15 @@ const options = new firefox.Options()
     .setPreference('network.proxy.type', 1)
     .setPreference('network.proxy.ssl', '127.0.0.1')
     .setPreference('network.proxy.ssl_port', proxy.port)
-if (process.env.FIREFOX_PATH) {
-    options.setBinary(process.env.FIREFOX_PATH)
-}
 
 const driver = await new Builder()
-    .forBrowser('firefox')
+    .forBrowser('firefox', process.env.FIREFOX_VERSION)
     .setFirefoxOptions(options)
     // Lets the test use the browser's own window, for example to click the extension's button.
     .setFirefoxService(new firefox.ServiceBuilder().addArguments('--allow-system-access'))
     .build()
+
+console.log(`Firefox ${(await driver.getCapabilities()).getBrowserVersion()}`)
 
 /** Runs a script with the browser's own privileges. */
 async function inBrowserWindow(script, ...args) {
@@ -59,6 +61,21 @@ async function inBrowserWindow(script, ...args) {
         await driver.setContext(firefox.Context.CONTENT)
     }
 }
+
+/** WebDriver's own command packs the folder into a file, and Firefox before 152 can't load content scripts from it. */
+async function installExtension(folder) {
+    await inBrowserWindow(
+        `const { AddonManager } = ChromeUtils.importESModule('resource://gre/modules/AddonManager.sys.mjs')
+         const { FileUtils } = ChromeUtils.importESModule('resource://gre/modules/FileUtils.sys.mjs')
+         return AddonManager.installTemporaryAddon(new FileUtils.File(arguments[0])).then(() => null)`,
+        folder
+    )
+}
+
+const extensionErrors = async () =>
+    await inBrowserWindow(
+        `return Services.console.getMessageArray().map(String).filter((message) => message.includes('moz-extension:'))`
+    )
 
 /** Runs a function in the panel, which has the extension's API. */
 const inPanel = async (run, ...args) => await driver.executeScript(`return (${run})(...arguments)`, ...args)
@@ -72,7 +89,7 @@ async function screenshot(name) {
 
 try {
     await driver.manage().window().setRect({ width: 500, height: 900 })
-    await driver.installAddon(distDir('firefox'), true)
+    await installExtension(distDir('firefox'))
     await driver.get(site.url)
     const website = await driver.getWindowHandle()
 
@@ -106,38 +123,36 @@ try {
     // WebDriver also shows the tab it switches to, and the panel follows the tab that shows.
     const selectWebsite = async () => await inBrowserWindow('gBrowser.selectedTab = gBrowser.tabs[0]')
 
+    const onWebsite = async (run) => {
+        await driver.switchTo().window(website)
+        await run()
+        await driver.switchTo().window(panelTab)
+        await selectWebsite()
+    }
+
     const panel = {
         ...scriptedPanel(inPanel),
         reloadPanel: async () => {
             await driver.navigate().refresh()
             await selectWebsite()
         },
-        reloadSite: async () => {
-            await driver.switchTo().window(website)
-            await driver.navigate().refresh()
-            await driver.switchTo().window(panelTab)
-            await selectWebsite()
-        },
+        reloadSite: async () => await onWebsite(async () => await driver.navigate().refresh()),
+        openSite: async (url) => await onWebsite(async () => await driver.get(url)),
         screenshot,
     }
 
-    // The panel saves its default host when it starts. A host saved before that would be overwritten.
-    await waitFor(
-        async () =>
-            await inPanel(async () => Boolean((await browser.storage.local.get('posthogUiHost')).posthogUiHost)),
-        'the panel saves its default host'
-    )
-    await inPanel(async (uiHost) => await browser.storage.local.set({ posthogUiHost: uiHost }), postHog.origin)
-    await panel.reloadPanel()
-
+    await pointAtMockPostHog(panel, postHog)
     await asksToConnect(panel, postHog)
+    await refusesTwoProjects(panel, postHog)
     await signsIn(panel, postHog, {
         consentDelayMs: CONSENT_DELAY_MS,
         waitForConnected: async () => await panel.waitForShown('toolbar-extension-mode-actions'),
     })
     await loadsData(panel)
-    await hidesTokens(inPanel, site, postHog)
+    await hidesTokens(panel, site)
     await refreshesExpiredToken(panel, postHog)
+    await savesHeatmap(panel, postHog)
+    await comparesFlag(panel, site)
 
     // Firefox asks for usage data itself, when a person installs the extension and in its settings.
     const setConsent = async (method) =>
@@ -166,6 +181,7 @@ try {
     const shown = await driver.executeScript('return document.body.innerText').catch(() => 'unknown')
     console.error('The page shows:', shown)
     console.error('API requests:', postHog.state.apiRequests)
+    console.error('Extension errors:', await extensionErrors())
     throw error
 } finally {
     await driver.quit()

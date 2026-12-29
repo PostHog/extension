@@ -11,15 +11,18 @@ import os from 'node:os'
 import path from 'node:path'
 
 import { launchWithExtension } from './chromium.mjs'
-import { distDir, screenshotPath, startTest, step } from './harness.mjs'
-import { OTHER_TEAM_ID, TEAM_ID } from './mockPostHog.mjs'
+import { distDir, screenshotPath, startTest, step, pointAtMockPostHog } from './harness.mjs'
 import {
     asksAgainAfterSecond401,
     asksToConnect,
+    comparesFlag,
     explainsNoAccess,
     explainsOldPostHog,
+    hidesTokens,
     loadsData,
     refreshesExpiredToken,
+    refusesTwoProjects,
+    savesHeatmap,
     signsIn,
     switchesProjects,
 } from './sharedSteps.mjs'
@@ -28,7 +31,7 @@ const PANEL_WIDTH = 400
 
 const { site, postHog, stop } = await startTest()
 const profileDir = fs.mkdtempSync(path.join(os.tmpdir(), 'posthog-extension-e2e-'))
-const { browser, worker, extensionId } = await launchWithExtension(profileDir, distDir('chrome'), {
+const { browser, extensionId } = await launchWithExtension(profileDir, distDir('chrome'), {
     colorScheme: process.env.COLOR_SCHEME === 'dark' ? 'dark' : 'light',
     viewport: { width: PANEL_WIDTH, height: 800 },
 })
@@ -56,8 +59,6 @@ async function screenshot(page, name) {
 }
 
 try {
-    await worker.evaluate(async (uiHost) => await chrome.storage.local.set({ posthogUiHost: uiHost }), postHog.origin)
-
     const website = await browser.newPage()
     watchLogs(website, 'website')
     await website.goto(site.url)
@@ -70,6 +71,7 @@ try {
 
     const find = (name) => page.locator(`[data-attr="${name}"]`)
     const panel = {
+        evaluate: async (run, arg) => await page.evaluate(run, arg),
         isShown: async (name) => (await find(name).count()) > 0,
         waitForShown: async (name) => await find(name).waitFor(),
         waitForText: async (text) => await page.getByText(text).first().waitFor(),
@@ -84,64 +86,29 @@ try {
             await website.bringToFront()
         },
         reloadSite: async () => await website.reload(),
+        openSite: async (url) => await website.goto(url),
         screenshot: async (name) => await screenshot(page, name),
     }
-    const storedSessions = async () =>
-        await worker.evaluate(async () => (await chrome.storage.local.get('posthogToolbarTokens')).posthogToolbarTokens)
 
+    await pointAtMockPostHog(panel, postHog)
     await asksToConnect(panel, postHog)
-
-    await step('a token for two projects is refused', async () => {
-        postHog.state.scopedTeams = [TEAM_ID, 3]
-        await panel.click('toolbar-extension-connect')
-        await panel.waitForText('one project at a time')
-        assert.equal(await storedSessions(), undefined)
-        await panel.screenshot('not-one-project')
-        postHog.state.scopedTeams = [TEAM_ID]
-    })
-
+    await refusesTwoProjects(panel, postHog)
     await signsIn(panel, postHog, {
         waitForConnected: async () => await panel.waitForShown('toolbar-extension-mode-actions'),
     })
 
-    await step('the tools start on the page, and the session is stored for the project', async () => {
+    await step('the page tools start on the page', async () => {
         await website.locator('#__POSTHOG_TOOLBAR_EXTENSION__').waitFor({ state: 'attached' })
-        assert.deepEqual(Object.keys(await storedSessions()), [`${postHog.origin}|${TEAM_ID}`])
     })
 
     await loadsData(panel)
     await screenshot(website, 'website')
 
-    // Chrome keeps the tokens in `storage.local`, and locks it for content scripts.
-    await step('no token reaches the website or the content script', async () => {
-        const [{ accessToken }] = Object.values(await storedSessions())
-        assert.ok(accessToken)
-        const visible = await worker.evaluate(async () => {
-            const [tab] = await chrome.tabs.query({ url: 'http://127.0.0.1/*' })
-            const [{ result }] = await chrome.scripting.executeScript({
-                target: { tabId: tab.id },
-                func: async () => {
-                    const stored = await chrome.storage.local.get(null).catch((error) => String(error))
-                    return JSON.stringify([stored, { ...localStorage }, { ...sessionStorage }])
-                },
-            })
-            return result
-        })
-        assert.ok(visible.includes('Error'), `the content script can read storage: ${visible}`)
-        assert.ok(!visible.includes(accessToken))
-    })
-
+    await hidesTokens(panel, site)
     await refreshesExpiredToken(panel, postHog)
 
-    // Only Chrome had a release that didn't store the connected projects.
-    await step('a person who connected with an older version stays connected', async () => {
-        const before = postHog.state.authorizeRequests.length
-        await worker.evaluate(async () => await chrome.storage.local.remove('posthogConnectedProjects'))
-        await panel.reloadPanel()
-        await panel.waitForShown('toolbar-extension-mode-actions')
-        assert.equal(postHog.state.authorizeRequests.length, before)
-    })
-
+    await savesHeatmap(panel, postHog)
+    await comparesFlag(panel, site)
     await switchesProjects(panel, postHog)
 
     await step('nothing logged an error or broke a content security policy', () => {
@@ -150,11 +117,6 @@ try {
     })
 
     await asksAgainAfterSecond401(panel, postHog)
-
-    await step('the session of the other project stays', async () => {
-        assert.deepEqual(Object.keys(await storedSessions()), [`${postHog.origin}|${OTHER_TEAM_ID}`])
-    })
-
     await explainsNoAccess(panel)
     await explainsOldPostHog(panel, postHog)
 } catch (error) {

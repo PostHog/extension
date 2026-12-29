@@ -150,7 +150,7 @@ flowchart LR
   It answers with the project, its authorized URLs, and what its plan includes. PostHog answers 404 when its version is too old for the extension, and the panel says so.
   The extension never uses your PostHog login cookie.
 - **Tokens.** Only the background worker reads tokens, and it sends them only to the PostHog host that issued them.
-  They and the PostHog host are in extension storage that content scripts can't read. Firefox has no such setting for that storage, so there they are in the extension's own IndexedDB.
+  They and the PostHog host are in the extension's own IndexedDB, which websites and content scripts can't open.
   The panel learns which projects are connected. The content script sends the worker a method, a path and a body.
   The worker answers only the tab the panel connected, on the site it connected it for, and only for the endpoints in `src/background/pageApi.ts`.
   Add an endpoint there when a tool needs a new one.
@@ -186,7 +186,7 @@ flowchart LR
 | `http://*/*`, `https://*/*` | The side panel reads the URL of the active tab and runs scripts in it when you switch tabs. The same grant calls the PostHog API, on Cloud and on a self-hosted host. |
 | `identity`                  | Opens PostHog's sign-in window and receives its answer.                                                                                                               |
 | `scripting`                 | Injects the content script and the page agent.                                                                                                                        |
-| `storage`                   | Saves the PostHog host and the OAuth tokens for each project.                                                                                                         |
+| `storage`                   | Saves the PostHog host, and which project each tab uses until the browser closes.                                                                                     |
 | `sidePanel` (Chrome)        | Shows the side panel.                                                                                                                                                 |
 
 The manifest also lists `content.css` and its fonts in `web_accessible_resources`, because the content script links them into its shadow root on the page.

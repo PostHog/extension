@@ -69,6 +69,35 @@ export async function startTest() {
     return { site, postHog, proxy, stop }
 }
 
+/** Runs in the panel. Reads a value of the extension's private storage, or replaces it. */
+async function usePrivateStorage({ key, newValue }) {
+    // Opening a database that doesn't exist yet would create it empty.
+    if (!(await indexedDB.databases()).some(({ name }) => name === 'posthog')) {
+        return null
+    }
+
+    const finish = (request) =>
+        new Promise((resolve, reject) => {
+            request.onsuccess = () => resolve(request.result)
+            request.onerror = () => reject(request.error)
+        })
+    const database = await finish(indexedDB.open('posthog'))
+    const store = database.transaction('private', 'readwrite').objectStore('private')
+    const value = await finish(newValue === undefined ? store.get(key) : store.put(newValue, key))
+    database.close()
+
+    return value ?? null
+}
+
+export const readPrivate = async (panel, key) => await panel.evaluate(usePrivateStorage, { key })
+
+/** Makes the panel use the mock of PostHog. The panel saves its default host when it starts, so this waits for that. */
+export async function pointAtMockPostHog(panel, { origin }) {
+    await waitFor(() => readPrivate(panel, 'posthogUiHost'), 'the panel saves its default host')
+    await panel.evaluate(usePrivateStorage, { key: 'posthogUiHost', newValue: origin })
+    await panel.reloadPanel()
+}
+
 /** Waits for one refresh of the token after `trigger`, and fails when more follow. */
 export async function refreshesOnce({ state }, trigger) {
     const before = state.tokenRequests.length
@@ -118,6 +147,7 @@ export function scriptedPanel(evaluate) {
         )
 
     return {
+        evaluate,
         isShown,
         waitForShown: async (name) => await waitFor(() => isShown(name), `${name} shows`),
         waitForText: async (text) =>

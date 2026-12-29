@@ -82,12 +82,13 @@ interface SharedExtensionApi {
         local: {
             get: (key: string) => Promise<Record<string, unknown>>
             set: (items: Record<string, unknown>) => Promise<void>
+            remove: (keys: string | string[]) => Promise<void>
         }
         /** The browser keeps it in memory, and content scripts can't read it by default. */
         session: {
             get: (key: string) => Promise<Record<string, unknown>>
             set: (items: Record<string, unknown>) => Promise<void>
-            remove: (key: string) => Promise<void>
+            remove: (keys: string | string[]) => Promise<void>
         }
     }
     identity: {
@@ -110,6 +111,7 @@ interface SharedExtensionApi {
             addListener: (listener: RuntimeMessageListener) => void
         }
         onConnect: ExtensionEvent<(port: ExtensionPort) => void>
+        onInstalled: ExtensionEvent<() => void>
         onMessageExternal: ExtensionEvent<ExternalMessageListener>
         getURL: (path: string) => string
     }
@@ -123,11 +125,6 @@ interface SharedExtensionApi {
 }
 
 export interface ChromeExtensionApi extends SharedExtensionApi {
-    storage: SharedExtensionApi['storage'] & {
-        local: {
-            setAccessLevel: (options: { accessLevel: 'TRUSTED_CONTEXTS' }) => Promise<void>
-        }
-    }
     sidePanel: {
         setPanelBehavior: (behavior: { openPanelOnActionClick: boolean }) => Promise<void>
         open: (options: { windowId: number }) => Promise<void>

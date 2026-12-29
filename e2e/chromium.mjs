@@ -5,7 +5,7 @@ export const CHROMIUM = process.env.CHROMIUM_PATH
     ? { executablePath: process.env.CHROMIUM_PATH }
     : { channel: 'chromium' }
 
-/** Starts Chromium with the extension, and returns its service worker and its ID too. */
+/** Starts Chromium with the extension, and returns its ID too. */
 export async function launchWithExtension(profileDir, extensionDir, { args = [], ...options }) {
     const browser = await chromium.launchPersistentContext(profileDir, {
         ...CHROMIUM,
@@ -14,5 +14,5 @@ export async function launchWithExtension(profileDir, extensionDir, { args = [],
         ...options,
     })
     const worker = browser.serviceWorkers()[0] ?? (await browser.waitForEvent('serviceworker'))
-    return { browser, worker, extensionId: new URL(worker.url()).host }
+    return { browser, extensionId: new URL(worker.url()).host }
 }

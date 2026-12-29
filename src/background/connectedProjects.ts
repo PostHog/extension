@@ -46,20 +46,10 @@ export async function saveProjectName({ uiHost, teamId }: SessionKey, name: stri
 export async function getCurrentProject(uiHost: string): Promise<SessionKey | null> {
     const sessions = await listSessions(uiHost)
     const { currentTeamId } = hostProjects(await readPrivate(PROJECTS_STORAGE_KEY), uiHost)
-    if (currentTeamId !== null) {
-        // Another project never takes the place of one whose session ended.
-        return sessions.some(({ teamId }) => teamId === currentTeamId) ? { uiHost, teamId: currentTeamId } : null
-    }
-
-    // Older versions saved sessions without the current project. The newest token is of the project used last.
-    const [latest] = sessions.toSorted((a, b) => (b.expiresAt ?? 0) - (a.expiresAt ?? 0))
-    if (!latest) {
-        return null
-    }
-
-    const key = { uiHost, teamId: latest.teamId }
-    await setCurrentProject(key)
-    return key
+    // Another project never takes the place of one whose session ended.
+    return currentTeamId !== null && sessions.some(({ teamId }) => teamId === currentTeamId)
+        ? { uiHost, teamId: currentTeamId }
+        : null
 }
 
 export async function listConnectedProjects(uiHost: string): Promise<ConnectedProject[]> {

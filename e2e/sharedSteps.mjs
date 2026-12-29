@@ -1,19 +1,25 @@
 // The steps that every browser takes. Each browser's own file has its driver, and the steps that only it needs.
 //
-// A driver has `isShown`, `waitForShown`, `waitForText`, `click`, `chooseProject`, `reloadPanel`, `reloadSite` and
-// `screenshot`. A step leaves the panel connected to the first project, unless it says otherwise.
+// A driver has `evaluate`, `isShown`, `waitForShown`, `waitForText`, `click`, `chooseProject`, `reloadPanel`,
+// `reloadSite`, `openSite` and `screenshot`. A step leaves the panel connected to the first project, unless it says otherwise.
 
 import assert from 'node:assert/strict'
 import { setTimeout as sleep } from 'node:timers/promises'
 
 import { USAGE_HOST } from './blockingProxy.mjs'
-import { refreshesOnce, step, waitFor } from './harness.mjs'
+import { readPrivate, refreshesOnce, step, waitFor } from './harness.mjs'
 import { OTHER_TEAM_ID, TEAM_ID } from './mockPostHog.mjs'
+import { IMAGE_COLOR, NARROW_PAGE_COLOR, WIDE_PAGE_COLOR } from './testSite.mjs'
 
 const TOOLS = 'toolbar-extension-mode-actions'
 const CONNECT = 'toolbar-extension-connect'
 // Long enough for posthog-js to send what it queued.
 const USAGE_SETTLE_MS = 4000
+// A capture waits for the page to settle at every width, and for every value of a flag.
+const CAPTURE_MS = 60_000
+const HEATMAP_WIDTHS = [320, 375, 425, 768, 1024, 1440, 1920]
+const NARROW_PAGE_MAX_WIDTH = 500
+const MOCK_TOKEN = /(access|refresh)-[0-9a-f]{8}-/
 
 export async function asksToConnect(panel, { state }) {
     await step('the panel asks to connect, before any request or window', async () => {
@@ -23,8 +29,22 @@ export async function asksToConnect(panel, { state }) {
     })
 }
 
+/** The projects that the extension keeps tokens for. */
+const storedProjects = async (panel) => Object.keys((await readPrivate(panel, 'posthogTokens')) ?? {})
+
+export async function refusesTwoProjects(panel, { state }) {
+    await step('a token for two projects is refused', async () => {
+        state.scopedTeams = [TEAM_ID, 3]
+        await panel.click(CONNECT)
+        await panel.waitForText('one project at a time')
+        await panel.screenshot('not-one-project')
+        assert.deepEqual(await storedProjects(panel), [])
+        state.scopedTeams = [TEAM_ID]
+    })
+}
+
 /** `waitForConnected` waits for what the browser shows next. `consentDelayMs` is how long the person takes. */
-export async function signsIn(panel, { state }, { consentDelayMs = 0, waitForConnected }) {
+export async function signsIn(panel, { state, origin }, { consentDelayMs = 0, waitForConnected }) {
     await step('a click signs in to the project the person picks', async () => {
         state.consentDelayMs = consentDelayMs
         await panel.click(CONNECT)
@@ -35,6 +55,7 @@ export async function signsIn(panel, { state }, { consentDelayMs = 0, waitForCon
         assert.ok(state.authorizeRequests.every((query) => !('team_id' in query)))
         assert.equal(state.tokenRequests.at(-1).grant_type, 'authorization_code')
         assert.equal(state.apiRequests[0], `GET /api/projects/${TEAM_ID}/extension/context/`)
+        assert.deepEqual(await storedProjects(panel), [`${origin}|${TEAM_ID}`])
     })
 }
 
@@ -48,30 +69,89 @@ export async function loadsData(panel) {
     })
 }
 
-/**
- * For a browser that can't lock `storage.local`, where the tokens are in IndexedDB. `evaluate` runs a function in the
- * panel.
- */
-export async function hidesTokens(evaluate, site, postHog) {
+/** Runs in the panel. Rounds the colors, because a JPEG changes them a little. */
+async function readPicture(base64) {
+    const bytes = Uint8Array.from(atob(base64), (character) => character.charCodeAt(0))
+    const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/jpeg' }))
+    const context = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d', { willReadFrequently: true })
+    context.drawImage(bitmap, 0, 0)
+
+    const colorAt = (x, y) =>
+        Array.from(context.getImageData(x, y, 1, 1).data.slice(0, 3), (channel) => (channel > 127 ? 255 : 0))
+    return { width: bitmap.width, topLeft: colorAt(10, 10), topRight: colorAt(bitmap.width - 10, 10) }
+}
+
+export async function savesHeatmap(panel, { state }) {
+    await step('saving a heatmap uploads the page at every width', async () => {
+        await panel.click('toolbar-extension-mode-heatmap')
+        await panel.click('toolbar-extension-heatmap-save')
+        await waitFor(() => state.savedHeatmaps.length > 0, 'the heatmap uploads', CAPTURE_MS)
+        await panel.waitForText('Heatmap saved.')
+        await panel.screenshot('saved-heatmap')
+
+        const [form] = state.savedHeatmaps
+        assert.deepEqual(form.getAll('widths'), HEATMAP_WIDTHS.map(String))
+
+        for (const [index, image] of form.getAll('images').entries()) {
+            const width = HEATMAP_WIDTHS[index]
+            const picture = await panel.evaluate(readPicture, Buffer.from(await image.arrayBuffer()).toString('base64'))
+            assert.deepEqual(picture, {
+                width,
+                topLeft: IMAGE_COLOR,
+                topRight: width <= NARROW_PAGE_MAX_WIDTH ? NARROW_PAGE_COLOR : WIDE_PAGE_COLOR,
+            })
+        }
+    })
+}
+
+export async function comparesFlag(panel, site) {
+    await step('a flag comparison shows both states and leaves no override', async () => {
+        await panel.openSite(site.urlWithPostHog)
+        await panel.click('toolbar-extension-mode-flags')
+        await panel.click('toolbar-extension-flag-compare')
+
+        const back = 'toolbar-extension-flag-comparison-back'
+        await waitFor(() => panel.isShown(back), 'the comparison ends', CAPTURE_MS)
+        await panel.screenshot('flag-comparison')
+
+        await panel.click(back)
+        const clearOverrides = '[data-attr="toolbar-extension-flags-clear-overrides"]'
+        await waitFor(
+            () =>
+                panel.evaluate(
+                    (selector) => !!document.querySelector(selector)?.matches(':disabled, [aria-disabled="true"]'),
+                    clearOverrides
+                ),
+            'no override is left'
+        )
+        await panel.openSite(site.url)
+        await panel.waitForShown(TOOLS)
+    })
+}
+
+export async function hidesTokens(panel, site) {
     await step('no token reaches the website or the content script', async () => {
-        const visible = await evaluate(async (url) => {
-            const tab = (await browser.tabs.query({})).find((candidate) => candidate.url === url)
-            const [{ result }] = await browser.scripting.executeScript({
+        const visible = await panel.evaluate(async (url) => {
+            const api = globalThis.browser ?? chrome
+            const tab = (await api.tabs.query({})).find((candidate) => candidate.url === url)
+            const [{ result }] = await api.scripting.executeScript({
                 target: { tabId: tab.id },
-                func: async () =>
-                    JSON.stringify({
-                        stored: await browser.storage.local.get(null),
+                func: async () => {
+                    const { local, session } = (globalThis.browser ?? chrome).storage
+                    const read = async (area) => await area?.get(null).catch(() => 'locked')
+                    return JSON.stringify({
+                        stored: await read(local),
+                        session: (await read(session)) ?? 'locked',
                         databases: await indexedDB.databases(),
-                        session: typeof browser.storage.session,
-                    }),
+                        pageStorage: [{ ...localStorage }, { ...sessionStorage }],
+                    })
+                },
             })
             return result
         }, site.url)
-        assert.deepEqual(JSON.parse(visible), {
-            stored: { posthogUiHost: postHog.origin },
-            databases: [],
-            session: 'undefined',
-        })
+        const { pageStorage: _, ...extensionStorage } = JSON.parse(visible)
+        assert.deepEqual(extensionStorage, { stored: {}, session: 'locked', databases: [] })
+        assert.doesNotMatch(visible, MOCK_TOKEN)
     })
 }
 
@@ -129,12 +209,13 @@ export async function switchesProjects(panel, { state }) {
     })
 }
 
-/** Leaves the panel without a project, and PostHog refusing every token. */
+/** Needs the other project connected too. Leaves the panel without a project, and PostHog refusing every token. */
 export async function asksAgainAfterSecond401(panel, postHog) {
     await step('a second 401 asks to connect again and stops', async () => {
         postHog.state.acceptsTokens = false
         await refreshesOnce(postHog, panel.reloadSite)
         await panel.waitForShown(CONNECT)
+        assert.deepEqual(await storedProjects(panel), [`${postHog.origin}|${OTHER_TEAM_ID}`])
         await panel.screenshot('disconnected')
     })
 }

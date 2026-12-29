@@ -2,9 +2,9 @@ import { listenForMessages } from './background/messageHandler'
 import { unbindTab } from './background/pageApi'
 import { extensionBrowser } from './browser/extensionApi'
 import { listenForAppMessages, openPanelFromToolbarButton } from './browser/extensionBrowser'
-import { lockStorage } from './browser/privateStorage'
+import { deleteOldStorageOnUpdate } from './browser/privateStorage'
 
-void lockStorage()
+deleteOldStorageOnUpdate()
 openPanelFromToolbarButton()
 listenForAppMessages()
 listenForMessages()

@@ -26,6 +26,7 @@ beforeEach(() => {
 describe('loadPanelContext', () => {
     test('asks for the current project with its token, and answers without the token', async () => {
         await saveSession(KEY, testSession())
+        await setCurrentProject(KEY)
         global.fetch = vi.fn(async () => Response.json(CONTEXT))
 
         await expect(loadPanelContext(KEY.uiHost)).resolves.toEqual({
@@ -64,6 +65,7 @@ describe('loadPanelContext', () => {
         ['an answer that is not JSON', () => new Response('<!doctype html>'), 'error'],
     ])('explains %s', async (_, answer, status) => {
         await saveSession(KEY, testSession())
+        await setCurrentProject(KEY)
         global.fetch = vi.fn(async (url) =>
             String(url).endsWith('/oauth/token/')
                 ? Response.json({ error: 'invalid_grant' }, { status: 400 })

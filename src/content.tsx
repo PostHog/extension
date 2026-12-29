@@ -22,7 +22,7 @@ function resetPageToolbarContext(): void {
     resetContext({
         plugins: [
             disposablesPlugin,
-            localStoragePlugin({ prefix: 'posthogToolbarExtension' }),
+            localStoragePlugin({ prefix: 'posthogExtension' }),
             windowValuesPlugin({ window }),
             formsPlugin,
             loadersPlugin,
