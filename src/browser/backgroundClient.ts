@@ -16,8 +16,38 @@ import {
 
 import { extensionBrowser } from './extensionApi'
 
-async function send(message: PanelMessage | ApiRequestMessage): Promise<unknown> {
-    const response = await extensionBrowser.runtime.sendMessage(message)
+type Message = PanelMessage | ApiRequestMessage
+
+const NO_RECEIVER_ERROR = 'Receiving end does not exist'
+const MAX_ATTEMPTS = 3
+const RETRY_DELAY_MS = 100
+
+/** The same error can mean that the background stopped after it got the message, so a change isn't sent twice. */
+function canRepeat(message: Message): boolean {
+    return message.type !== API_REQUEST_MESSAGE || message.request.method === 'GET'
+}
+
+/**
+ * Firefox stops an idle background page, and loses a message that arrives while it does. The next message starts the
+ * page again.
+ */
+async function deliver(message: Message, attempt = 1): Promise<unknown> {
+    try {
+        return await extensionBrowser.runtime.sendMessage(message)
+    } catch (error) {
+        const wasLost = error instanceof Error && error.message.includes(NO_RECEIVER_ERROR)
+        if (!wasLost || !canRepeat(message) || attempt === MAX_ATTEMPTS) {
+            throw error
+        }
+    }
+
+    await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS))
+    return await deliver(message, attempt + 1)
+}
+
+async function send(message: Message): Promise<unknown> {
+    const response = await deliver(message)
+
     if (response === undefined || response === null) {
         throw new Error('The extension did not answer')
     }

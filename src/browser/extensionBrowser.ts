@@ -108,21 +108,33 @@ export function onActiveTabChange(handler: (tab: ExtensionTab | null) => void): 
     void extensionBrowser.windows.getCurrent().then((panelWindow) => {
         panelWindowId = panelWindow.id
     })
+
+    const readActiveTab = (): void => void getActiveTab().then(handler, () => handler(null))
+
+    // Until the panel knows its window, any change can be in it, so it reads its active tab again.
     const onActivated = ({ windowId }: TabActiveInfo): void => {
-        if (windowId === panelWindowId) {
-            void getActiveTab().then(handler, () => handler(null))
+        if (panelWindowId === undefined || windowId === panelWindowId) {
+            readActiveTab()
         }
     }
+
     const onUpdated = (
         _tabId: number,
         changeInfo: TabChangeInfo,
         tab: ExtensionTab & { active?: boolean; windowId?: number }
     ): void => {
         // A reload keeps the URL but removes everything the extension added to the page.
-        if (tab.active && tab.windowId === panelWindowId && (changeInfo.url || changeInfo.status === 'complete')) {
+        if (!tab.active || !(changeInfo.url || changeInfo.status === 'complete')) {
+            return
+        }
+
+        if (panelWindowId === undefined) {
+            readActiveTab()
+        } else if (tab.windowId === panelWindowId) {
             handler(tab)
         }
     }
+
     extensionBrowser.tabs.onActivated.addListener(onActivated)
     extensionBrowser.tabs.onUpdated.addListener(onUpdated)
     return () => {

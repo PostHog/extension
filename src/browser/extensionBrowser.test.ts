@@ -3,10 +3,15 @@ import { APP_MESSAGE_OPEN_URL, APP_MESSAGE_PING } from '~/messaging/appMessages'
 const createTab = vi.fn(async () => ({ id: 2 }))
 const openSidePanel = vi.fn(async () => undefined)
 const setStorage = vi.fn(async () => undefined)
+const queryTabs = vi.fn(async () => [{ id: 5, url: 'https://example.com/' }])
+const getCurrentWindow = vi.fn(async () => ({ id: 7 }))
+const onActivated = { addListener: vi.fn(), removeListener: vi.fn() }
+const onUpdated = { addListener: vi.fn(), removeListener: vi.fn() }
 
 // `extensionBrowser.ts` reads `browser` when the module loads, so the fake goes in before the import.
 ;(globalThis as unknown as { browser: unknown }).browser = {
-    tabs: { create: createTab },
+    tabs: { create: createTab, query: queryTabs, onActivated, onUpdated },
+    windows: { getCurrent: getCurrentWindow },
     sidePanel: { open: openSidePanel },
     storage: { local: { set: setStorage } },
 }
@@ -71,5 +76,33 @@ describe('respondToAppMessage', () => {
         } finally {
             vi.useRealTimers()
         }
+    })
+})
+
+describe('onActiveTabChange', () => {
+    test.each([
+        ['a tab switch', () => onActivated.addListener.mock.lastCall?.[0]({ tabId: 5, windowId: 7 })],
+        ['a page load', () => onUpdated.addListener.mock.lastCall?.[0](5, { status: 'complete' }, { active: true })],
+    ])('reports %s that comes before the panel knows its window', async (_, change) => {
+        const { onActiveTabChange } = await import('./extensionBrowser')
+        getCurrentWindow.mockReturnValueOnce(new Promise(() => undefined))
+        const handler = vi.fn()
+
+        onActiveTabChange(handler)
+        change()
+
+        await vi.waitFor(() => expect(handler).toHaveBeenCalledWith({ id: 5, url: 'https://example.com/' }))
+    })
+
+    test('ignores a tab switch in another window', async () => {
+        const { onActiveTabChange } = await import('./extensionBrowser')
+        const handler = vi.fn()
+
+        onActiveTabChange(handler)
+        await getCurrentWindow.mock.results.at(-1)?.value
+        queryTabs.mockClear()
+        onActivated.addListener.mock.lastCall?.[0]({ tabId: 9, windowId: 8 })
+
+        expect(queryTabs).not.toHaveBeenCalled()
     })
 })

@@ -93,6 +93,11 @@ describe('experimentsTabLogic', () => {
         await expectLogic(theExperimentsLogic).toFinishAllListeners()
     })
 
+    // A save reloads the experiment list, and the next test replaces the store that reload writes to.
+    afterEach(async () => {
+        await expectLogic(theExperimentsTabLogic).toFinishAllListeners()
+    })
+
     describe('core assumptions', () => {
         it('mounts other logics', async () => {
             await expectLogic(theExperimentsTabLogic).toMount([router, experimentsLogic, toolbarConfigLogic])
@@ -377,14 +382,15 @@ describe('experimentsTabLogic', () => {
         })
 
         it('can apply changes from a variant', async () => {
+            document.body.innerHTML = '<h1>Original headline</h1>'
             await expectLogic(theExperimentsLogic, () => {
                 theExperimentsLogic.actions.getExperiments()
-            })
-                .delay(0)
-                .then(() => {
-                    theExperimentsTabLogic.actions.selectExperiment(2)
-                    theExperimentsTabLogic.actions.applyVariant('test')
-                })
+            }).toDispatchActions(['getExperimentsSuccess'])
+
+            theExperimentsTabLogic.actions.selectExperiment(2)
+            theExperimentsTabLogic.actions.applyVariant('test')
+
+            expect(document.querySelector('h1')?.innerHTML).toEqual('<b> Hello world! </b>')
         })
 
         it('puts the page back when the user leaves a previewed experiment', async () => {
