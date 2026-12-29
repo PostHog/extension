@@ -17,7 +17,8 @@
         "format": "oxfmt",
         "format:check": "oxfmt --check",
         "test": "vitest run",
-        "test:e2e": "node e2e/run.mjs",
+        "test:e2e": "pnpm test:e2e:chrome && pnpm test:e2e:firefox",
+        "test:e2e:chrome": "node e2e/chrome.mjs",
         "test:e2e:firefox": "node e2e/firefox.mjs",
         "store-listing": "node store-listing/generate/index.mjs"
     },
