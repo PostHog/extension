@@ -1,7 +1,8 @@
 name: Release
 
 # Releases the extension from Sampo changesets. A changeset on main asks for approval. The approved run commits the
-# version bump to main, builds the extension from that commit and submits it to the Chrome Web Store.
+# version bump to main, builds the extension from that commit and submits it to the Chrome Web Store and to
+# addons.mozilla.org.
 # See "Releases" in README.md.
 
 on:
@@ -387,21 +388,25 @@ jobs:
               run: pnpm build
 
             - name: Check the built version
-              id: package
               run: |
-                  zip_file="dist/posthog-toolbar-chrome-$NEW_VERSION.zip"
-                  manifest_version=$(jq -r '.version' dist/chrome/manifest.json)
-                  if [ "$manifest_version" != "$NEW_VERSION" ] || [ ! -f "$zip_file" ]; then
-                      echo "::error::The build has version $manifest_version, not $NEW_VERSION"
-                      exit 1
-                  fi
-                  echo "zip=$zip_file" >> "$GITHUB_OUTPUT"
+                  for browser in chrome firefox; do
+                      manifest_version=$(jq -r '.version' "dist/$browser/manifest.json")
+                      if [ "$manifest_version" != "$NEW_VERSION" ] ||
+                          [ ! -f "dist/posthog-toolbar-$browser-$NEW_VERSION.zip" ]; then
+                          echo "::error::The $browser build has version $manifest_version, not $NEW_VERSION"
+                          exit 1
+                      fi
+                  done
 
-            - name: Upload extension zip
+            # Mozilla's reviewers build the extension from this archive and compare the result with the package.
+            - name: Pack the source for Mozilla
+              run: git archive --format=zip --output="dist/posthog-toolbar-source-$NEW_VERSION.zip" HEAD
+
+            - name: Upload the packages
               uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
               with:
                   name: posthog-extension-${{ env.NEW_VERSION }}
-                  path: ${{ steps.package.outputs.zip }}
+                  path: dist/posthog-toolbar-*-${{ env.NEW_VERSION }}.zip
                   if-no-files-found: error
                   retention-days: 90
 
@@ -558,6 +563,61 @@ jobs:
                       --title "v$NEW_VERSION" \
                       --notes "$notes"
 
+    # The first version goes to addons.mozilla.org by hand, so this waits for a person to turn it on. See "Set up
+    # releases" in README.md. It doesn't hold back the Chrome release.
+    publish-firefox:
+        name: Publish extension to addons.mozilla.org
+        needs: [check-version-bump, build]
+        if: >-
+            !cancelled()
+            && github.repository == 'PostHog/extension'
+            && github.ref == 'refs/heads/main'
+            && vars.PUBLISH_TO_FIREFOX == 'true'
+            && needs.check-version-bump.result == 'success'
+            && needs.build.result == 'success'
+        runs-on: ubuntu-24.04
+        timeout-minutes: 30
+        # Holds the addons.mozilla.org credentials for main only.
+        environment: firefox-add-ons
+        concurrency:
+            group: release-extension-publish-firefox
+            cancel-in-progress: false
+        permissions:
+            contents: read
+        env:
+            NEW_VERSION: ${{ needs.check-version-bump.outputs.new-version }}
+        steps:
+            - name: Checkout the publishing script
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  ref: ${{ needs.check-version-bump.outputs.release-commit }}
+                  persist-credentials: false
+                  sparse-checkout: |
+                      /scripts/publish-firefox.mjs
+                      /.nvmrc
+                  sparse-checkout-cone-mode: false
+
+            - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+              with:
+                  node-version-file: .nvmrc
+
+            - name: Download the packages
+              id: packages
+              uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+              with:
+                  name: posthog-extension-${{ env.NEW_VERSION }}
+                  path: ${{ runner.temp }}/extension
+
+            - name: Submit to addons.mozilla.org
+              env:
+                  AMO_JWT_ISSUER: ${{ secrets.AMO_JWT_ISSUER }}
+                  AMO_JWT_SECRET: ${{ secrets.AMO_JWT_SECRET }}
+                  ZIP_DIR: ${{ steps.packages.outputs.download-path }}
+              run: |
+                  node scripts/publish-firefox.mjs "$NEW_VERSION" \
+                      "$ZIP_DIR/posthog-toolbar-firefox-$NEW_VERSION.zip" \
+                      "$ZIP_DIR/posthog-toolbar-source-$NEW_VERSION.zip"
+
     # A separate job, so the Slack action never runs beside the publishing credentials.
     notify-published:
         name: Notify Slack - Release Published
@@ -582,7 +642,7 @@ jobs:
     # so both results count.
     notify-publish-failed:
         name: Notify Slack - Publish Failed
-        needs: [notify-approval-needed, check-version-bump, build, publish]
+        needs: [notify-approval-needed, check-version-bump, build, publish, publish-firefox]
         if: >-
             !cancelled()
             && needs.notify-approval-needed.outputs.slack_ts != ''
@@ -590,6 +650,7 @@ jobs:
                 contains(fromJSON('["failure", "cancelled"]'), needs.check-version-bump.result)
                 || contains(fromJSON('["failure", "cancelled"]'), needs.build.result)
                 || contains(fromJSON('["failure", "cancelled"]'), needs.publish.result)
+                || contains(fromJSON('["failure", "cancelled"]'), needs.publish-firefox.result)
             )
         runs-on: ubuntu-24.04
         timeout-minutes: 5

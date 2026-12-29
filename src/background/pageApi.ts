@@ -2,14 +2,14 @@ import { extensionBrowser } from '~/browser/extensionApi'
 import type { ToolbarProject, ToolbarRouteScope } from '~/lib/toolbar/toolbarProject'
 import type { ApiRequest, ApiRequestBody, ApiResponse, TabBinding } from '~/messaging/backgroundMessages'
 
+import { lockStorage } from './privateStorage'
 import { authorizedFetch } from './session'
-import { lockStorage } from './sessionStore'
 
 const BINDING_KEY_PREFIX = 'posthogTabBinding:'
 
 const bindingKey = (tabId: number): string => `${BINDING_KEY_PREFIX}${tabId}`
 
-/** Session storage survives a restart of the service worker, and Chrome clears it when the browser closes. */
+/** Session storage survives a restart of the background worker, and the browser clears it when the browser closes. */
 export async function bindTab(binding: TabBinding): Promise<void> {
     // The panel injects the content script after this, so the script never sees storage it could read.
     await lockStorage()

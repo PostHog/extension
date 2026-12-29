@@ -52,17 +52,21 @@ You need the Node version in `.nvmrc` and [pnpm](https://pnpm.io).
 
 ```sh
 pnpm install
-pnpm dev            # rebuild dist/chrome on change
-pnpm build          # production build, and the zip for the Chrome Web Store
+pnpm dev            # rebuild dist/chrome and dist/firefox on change
+pnpm build          # production build, and the zip for each store
 pnpm typecheck
 pnpm lint
 pnpm format
 pnpm test           # unit tests
 pnpm test:e2e       # the built extension in Chromium, against a local mock of PostHog
+pnpm test:e2e:firefox  # the same in Firefox
 ```
 
 `pnpm test:e2e` needs Playwright's Chromium: `pnpm exec playwright install --no-shell chromium`.
-To use another Chromium or Chrome for Testing, set `CHROMIUM_PATH` to its executable. The test replaces `dist/chrome` with a build for the mock, so run `pnpm build` again afterwards.
+To use another Chromium or Chrome for Testing, set `CHROMIUM_PATH` to its executable.
+`pnpm test:e2e:firefox` uses the Firefox on your computer, or downloads one. To use another, set `FIREFOX_PATH` to its executable.
+
+Both tests replace `dist` with a build for the mock, so run `pnpm build` again afterwards.
 
 To load a build in Chrome:
 
@@ -72,9 +76,33 @@ To load a build in Chrome:
 
 After a rebuild, click the reload icon on the extension card, then close and open the side panel.
 
+To load a build in Firefox 140 or later:
+
+1. Open `about:debugging#/runtime/this-firefox`.
+2. Click **Load Temporary Add-on** and select `dist/firefox/manifest.json`, or the same file in the unzipped `posthog-extension-firefox` artifact.
+3. Click the extension's button to open the sidebar.
+
+Firefox removes a temporary add-on when it quits.
+
+### Build the Firefox package from source
+
+These steps give the same files as the package on addons.mozilla.org, whatever folder the source is in.
+You need Linux or macOS, and the Node version in `.nvmrc`. No other tool is needed.
+
+```sh
+npm install --global pnpm@12.27.0
+pnpm install --frozen-lockfile
+pnpm build
+```
+
+The result is `dist/firefox`, and the same files in `dist/posthog-toolbar-firefox-<version>.zip`.
+[esbuild](https://esbuild.github.io) bundles and minifies the code in `src` with the packages in `pnpm-lock.yaml`. Nothing loads code at runtime.
+
 ### Sign in with an unpacked build
 
-PostHog sends the sign-in back to `https://<extension ID>.chromiumapp.org/`, and accepts only the ID from the Chrome Web Store.
+In Firefox the add-on ID is in the manifest, so every build can sign in.
+
+In Chrome, PostHog sends the sign-in back to `https://<extension ID>.chromiumapp.org/`, and accepts only the ID from the Chrome Web Store.
 The build puts the store item's public key in `dist/chrome/manifest.json`, so an unpacked build gets that ID and can sign in.
 Chrome treats it as the same extension as the one from the store, so remove the store version first, or use another Chrome profile.
 
@@ -87,6 +115,9 @@ EXTENSION_OAUTH_CLIENT_ID=<client ID> pnpm build
 It must be a public client, without a secret, that allows the scopes in `src/background/oauth.ts` and the redirect URL above.
 
 ## How it works
+
+Both browsers run the same files. Only the manifest differs, and `scripts/manifest.mjs` holds both.
+Firefox shows the side panel as its sidebar, and runs the background worker as an event page.
 
 | Part              | Entry point         | Job                                                                       |
 | ----------------- | ------------------- | ------------------------------------------------------------------------- |
@@ -113,6 +144,7 @@ flowchart LR
 - **Sign-in.** The tools use OAuth with PKCE. **Connect** opens PostHog's consent screen with `chrome.identity`, and it opens only after a click.
   A session covers exactly one project on one PostHog host.
 - **Tokens.** Only the background worker reads tokens, and it sends them only to the PostHog host that issued them.
+  In Chrome they are in extension storage that content scripts can't read. Firefox has no such setting, so there they are in the extension's own IndexedDB.
   The panel learns whether a project is signed in. The content script sends the worker a method, a path and a body.
   The worker answers only the tab the panel connected, on the site it connected it for, and only for the endpoints in `src/background/pageApi.ts`.
   Add an endpoint there when a tool needs a new one.
@@ -149,25 +181,29 @@ flowchart LR
 | `identity`                  | Opens PostHog's sign-in window and receives its answer.                                                                                                               |
 | `scripting`                 | Injects the content script and the page agent.                                                                                                                        |
 | `storage`                   | Saves the PostHog host and the OAuth tokens for each project.                                                                                                         |
-| `sidePanel`                 | Shows the side panel.                                                                                                                                                 |
+| `sidePanel` (Chrome)        | Shows the side panel.                                                                                                                                                 |
 
 The manifest also lists `content.css` and its fonts in `web_accessible_resources`, because the content script links them into its shadow root on the page.
 
-Chrome lets you take site access back from an extension.
+Both browsers let you take site access back from an extension.
 When the extension can't reach the PostHog host, the panel asks for access to it.
 When it can't reach the site, the panel asks you to reload the page and try again.
 
 ## Data collection
 
-The Chrome Web Store asks what data the extension sends, in the item's privacy tab.
-Update the answers there when the extension starts to send new data.
+Firefox shows what the extension sends when you install it, from `data_collection_permissions` in `scripts/manifest.mjs`.
+The Chrome Web Store asks for the same facts in the item's privacy tab.
+Update both when the extension starts to send new data.
 
-| Category                   | What the extension sends                                                                                                                       | Where                     |
-| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
-| Authentication information | The PostHog session cookie, and the OAuth code, PKCE verifier and access and refresh tokens of the sign-in.                                    | Your PostHog host         |
-| Web history                | The active tab's URL, when the tools load heatmap and web vitals data for the page.                                                            | Your PostHog host         |
-| Website content            | Element selectors and text in a saved action, variant HTML in a saved experiment, and page screenshots in a saved heatmap or event screenshot. | Your PostHog host         |
-| User activity              | Usage events from the panel, such as the tools you open, with your PostHog distinct ID.                                                        | PostHog's usage analytics |
+| Category                                                                | What the extension sends                                                                                                                       | Where                     |
+| ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
+| Authentication information (`authenticationInfo`)                       | The PostHog session cookie, and the OAuth code, PKCE verifier and access and refresh tokens of the sign-in.                                    | Your PostHog host         |
+| Web history (`browsingActivity`)                                        | The active tab's URL, when the tools load heatmap and web vitals data for the page.                                                            | Your PostHog host         |
+| Website content (`websiteContent`)                                      | Element selectors and text in a saved action, variant HTML in a saved experiment, and page screenshots in a saved heatmap or event screenshot. | Your PostHog host         |
+| User activity (`technicalAndInteraction`, which Firefox makes optional) | Usage events from the panel, such as the tools you open, with your PostHog distinct ID.                                                        | PostHog's usage analytics |
+
+In Firefox, the extension sends nothing to PostHog's usage analytics until you allow it. The tools work without it.
+Change your choice in `about:addons`, under the extension's permissions. The panel follows it right away.
 
 The content script never sends usage events or logs.
 
@@ -213,6 +249,7 @@ After the pull request merges, the Release workflow (`.github/workflows/release.
 3. Builds the extension from that commit and checks that the manifest has the new version.
 4. Uploads the zip to the Chrome Web Store and submits it for review. Chrome publishes it when the review passes.
 5. Creates the `vX.Y.Z` GitHub release with the zip.
+6. Uploads the Firefox zip and the source code to addons.mozilla.org, once `PUBLISH_TO_FIREFOX` is on. Mozilla publishes it when the review passes. This step runs beside the Chrome one, and neither waits for the other.
 
 Never edit the version or the changelog by hand.
 To retry a failed release, re-run its failed jobs, or run the workflow from `main` with the version bump commit.
@@ -238,6 +275,17 @@ The Chrome Web Store API must be on in its Google Cloud project.
 The workload identity provider trusts GitHub's OIDC tokens, and should accept only this repository in the `chrome-web-store` environment.
 Grant that principal `roles/iam.workloadIdentityUser` on the service account.
 
+- **`firefox-add-ons` environment:** limit it to the `main` branch, and add these secrets from [the add-on API keys page](https://addons.mozilla.org/en-US/developers/addon/api/key/), which belong to an author of the add-on:
+
+| Secret           | Value          |
+| ---------------- | -------------- |
+| `AMO_JWT_ISSUER` | The JWT issuer |
+| `AMO_JWT_SECRET` | The JWT secret |
+
+- **First Firefox version:** a person submits it, because Mozilla asks for the listing and the license then.
+  Take the Firefox zip and the source zip from the artifact of a release run, and submit them [as a new add-on](https://addons.mozilla.org/en-US/developers/addon/submit/distribution) on this site.
+  The add-on ID in `scripts/manifest.mjs` can't change after that.
+  Then set the repository variable `PUBLISH_TO_FIREFOX` to `true`, so later releases go there too.
 - **Release app:** create a GitHub App named `Releaser (extension)`, as PostHog's [GitHub Apps guide](https://posthog.com/handbook/engineering/security/github-apps) describes.
   It needs only **Contents: Read and write**, and access to only this repository.
   Its workload federation policy accepts `release.yml` on `main`, for `push` events, in the `Release extension` environment. The app needs no private key.

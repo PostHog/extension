@@ -1,0 +1,249 @@
+// Loads the built extension in Firefox and uses it against a local mock of PostHog.
+//
+//   pnpm test:e2e:firefox         builds the extension with a test OAuth client first
+//   SCREENSHOTS=<folder>          also saves a picture of each step
+//   FIREFOX_PATH=<executable>     uses this Firefox instead of the one Selenium finds or downloads
+
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import fs from 'node:fs'
+import http from 'node:http'
+import path from 'node:path'
+import { Builder, By, until } from 'selenium-webdriver'
+import firefox from 'selenium-webdriver/firefox.js'
+
+import { startMockPostHog } from './mockPostHog.mjs'
+import { startTestSite } from './testSite.mjs'
+
+const root = path.resolve(import.meta.dirname, '..')
+const ADDON_ID = 'extension@posthog.com'
+const ADDON_UUID = '11111111-1111-4111-8111-111111111111'
+const PANEL_URL = `moz-extension://${ADDON_UUID}/panel.html`
+const USAGE_HOST = 'internal-cf.posthog.com'
+const TIMEOUT_MS = 10_000
+// Shorter than the consent screen stays open, so a background script that Firefox stops too early fails the sign-in.
+const BACKGROUND_IDLE_MS = 1000
+const CONSENT_DELAY_MS = 4000
+
+async function step(name, run) {
+    await run()
+    console.log(`✓ ${name}`)
+}
+
+/** Refuses every connection to the internet, and lists the hosts the browser asked for. */
+async function startBlockingProxy() {
+    const hosts = []
+    const server = http.createServer((_request, response) => response.writeHead(502).end())
+    server.on('connect', (request, socket) => {
+        hosts.push(request.url.split(':')[0])
+        socket.end('HTTP/1.1 502 Bad Gateway\r\n\r\n')
+    })
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+    return { port: server.address().port, hosts, stop: () => server.close() }
+}
+
+// The published OAuth client is real, so the test uses one of its own.
+execFileSync('node', ['scripts/build.mjs'], {
+    cwd: root,
+    stdio: 'inherit',
+    env: { ...process.env, EXTENSION_OAUTH_CLIENT_ID: 'https://client.example/metadata.json' },
+})
+
+const site = await startTestSite()
+const postHog = await startMockPostHog(new URL(site.url).origin)
+const proxy = await startBlockingProxy()
+
+const options = new firefox.Options()
+    .addArguments('-headless')
+    .setPreference('extensions.webextensions.uuids', JSON.stringify({ [ADDON_ID]: ADDON_UUID }))
+    .setPreference('extensions.background.idle.timeout', BACKGROUND_IDLE_MS)
+    .setPreference('network.proxy.type', 1)
+    .setPreference('network.proxy.ssl', '127.0.0.1')
+    .setPreference('network.proxy.ssl_port', proxy.port)
+if (process.env.FIREFOX_PATH) {
+    options.setBinary(process.env.FIREFOX_PATH)
+}
+const driver = await new Builder()
+    .forBrowser('firefox')
+    .setFirefoxOptions(options)
+    // Lets the test use the browser's own window, for example to click the extension's button.
+    .setFirefoxService(new firefox.ServiceBuilder().addArguments('--allow-system-access'))
+    .build()
+
+/** Runs a script with the browser's own privileges. */
+async function inBrowserWindow(script, ...args) {
+    await driver.setContext(firefox.Context.CHROME)
+    try {
+        return await driver.executeScript(script, ...args)
+    } finally {
+        await driver.setContext(firefox.Context.CONTENT)
+    }
+}
+
+const find = (name) => driver.wait(until.elementLocated(By.css(`[data-attr="${name}"]`)), TIMEOUT_MS, name)
+const findText = (text) =>
+    driver.wait(until.elementLocated(By.xpath(`//*[contains(text(), "${text}")]`)), TIMEOUT_MS, text)
+
+async function waitFor(condition, message) {
+    await driver.wait(condition, TIMEOUT_MS, message)
+}
+
+async function screenshot(name) {
+    if (process.env.SCREENSHOTS) {
+        fs.mkdirSync(process.env.SCREENSHOTS, { recursive: true })
+        fs.writeFileSync(path.join(process.env.SCREENSHOTS, `${name}.png`), await driver.takeScreenshot(), 'base64')
+    }
+}
+
+try {
+    await driver.manage().window().setRect({ width: 500, height: 900 })
+    await driver.installAddon(path.join(root, 'dist/firefox'), true)
+    await driver.get(site.url)
+    const website = await driver.getWindowHandle()
+
+    await step('a click on the extension button opens and closes the sidebar', async () => {
+        const clickButton = async () =>
+            await inBrowserWindow(
+                `const { ExtensionParent } = ChromeUtils.importESModule('resource://gre/modules/ExtensionParent.sys.mjs')
+                 const extension = ExtensionParent.GlobalManager.getExtension(arguments[0])
+                 ExtensionParent.apiManager.global.browserActionFor(extension).triggerAction(window)`,
+                ADDON_ID
+            )
+        const openSidebar = async () =>
+            await inBrowserWindow('return SidebarController.isOpen && SidebarController.currentID')
+        assert.equal(await openSidebar(), false)
+        await clickButton()
+        await waitFor(async () => String(await openSidebar()).includes('posthog'), 'the sidebar opens')
+        await clickButton()
+        await waitFor(async () => (await openSidebar()) === false, 'the sidebar closes')
+    })
+
+    // WebDriver can't reach into the sidebar, so the panel runs in a tab of the same window.
+    await inBrowserWindow(
+        'gBrowser.addTab(arguments[0], { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() })',
+        PANEL_URL
+    )
+    await waitFor(async () => (await driver.getAllWindowHandles()).length === 2, 'the panel opens')
+    const panel = (await driver.getAllWindowHandles()).find((handle) => handle !== website)
+    await driver.switchTo().window(panel)
+    await waitFor(async () => await driver.executeScript('return typeof browser !== "undefined"'), 'the panel loads')
+
+    /** Runs an async function in the panel, which has the extension's API. */
+    const inPanel = async (run, ...args) => {
+        const { result, error } = await driver.executeAsyncScript(
+            `const done = arguments[arguments.length - 1]
+             Promise.resolve((${run})(...Array.from(arguments).slice(0, -1))).then(
+                 (result) => done({ result }), (error) => done({ error: String(error) }))`,
+            ...args
+        )
+        assert.equal(error, undefined)
+        return result
+    }
+    // WebDriver also shows the tab it switches to, and the panel follows the tab that shows.
+    const selectWebsite = async () => await inBrowserWindow('gBrowser.selectedTab = gBrowser.tabs[0]')
+
+    await inPanel(async (uiHost) => await browser.storage.local.set({ posthogUiHost: uiHost }), postHog.origin)
+    await driver.navigate().refresh()
+    await selectWebsite()
+
+    await step('the panel asks to connect before it opens any window', async () => {
+        await find('toolbar-extension-connect')
+        assert.equal(postHog.state.tokenRequests.length, 0)
+        await screenshot('1-signed-out')
+    })
+
+    await step('a click signs in, also when the consent screen stays open for long', async () => {
+        postHog.state.consentDelayMs = CONSENT_DELAY_MS
+        await driver.executeScript('arguments[0].click()', await find('toolbar-extension-connect'))
+        await driver.sleep(CONSENT_DELAY_MS)
+        await find('toolbar-extension-mode-actions')
+        assert.equal(postHog.state.tokenRequests.at(-1).grant_type, 'authorization_code')
+        await screenshot('2-tools')
+    })
+
+    await step('the page tools load data through the background script', async () => {
+        await driver.executeScript('arguments[0].click()', await find('toolbar-extension-mode-actions'))
+        await findText('Clicked sign up')
+        await screenshot('3-actions')
+    })
+
+    await step('no token reaches the website or the content script', async () => {
+        const visible = await inPanel(async (url) => {
+            const tab = (await browser.tabs.query({})).find((candidate) => candidate.url === url)
+            const [{ result }] = await browser.scripting.executeScript({
+                target: { tabId: tab.id },
+                func: async () => {
+                    const databases = await indexedDB.databases()
+                    const stored = await browser.storage.local.get(null)
+                    return JSON.stringify({ stored, databases, session: typeof browser.storage.session })
+                },
+            })
+            return result
+        }, site.url)
+        assert.deepEqual(JSON.parse(visible), {
+            stored: { posthogUiHost: postHog.origin },
+            databases: [],
+            session: 'undefined',
+        })
+    })
+
+    await step('an expired token refreshes once, without a window', async () => {
+        const before = postHog.state.tokenRequests.length
+        postHog.expireTokens()
+        await driver.switchTo().window(website)
+        await driver.navigate().refresh()
+        await driver.switchTo().window(panel)
+        await selectWebsite()
+        await waitFor(() => postHog.state.tokenRequests.length > before, 'the token refreshes')
+        // Long enough for a loop to show itself.
+        await driver.sleep(1500)
+        assert.equal(postHog.state.tokenRequests.length, before + 1)
+        assert.equal(postHog.state.tokenRequests.at(-1).grant_type, 'refresh_token')
+    })
+
+    await step('usage data stays off until the person allows it, and stops when they take it back', async () => {
+        const setConsent = async (method) => {
+            await inBrowserWindow(
+                `const { ExtensionPermissions } = ChromeUtils.importESModule('resource://gre/modules/ExtensionPermissions.sys.mjs')
+                 const { ExtensionParent } = ChromeUtils.importESModule('resource://gre/modules/ExtensionParent.sys.mjs')
+                 const extension = ExtensionParent.GlobalManager.getExtension(arguments[0])
+                 return ExtensionPermissions[arguments[1]](
+                     arguments[0], { permissions: [], origins: [], data_collection: ['technicalAndInteraction'] }, extension)`,
+                ADDON_ID,
+                method
+            )
+        }
+        assert.ok(!proxy.hosts.includes(USAGE_HOST), `asked for ${proxy.hosts}`)
+
+        await setConsent('add')
+        await waitFor(() => proxy.hosts.includes(USAGE_HOST), 'usage data starts')
+
+        await setConsent('remove')
+        await driver.navigate().refresh()
+        await selectWebsite()
+        proxy.hosts.length = 0
+        await find('toolbar-extension-mode-actions')
+        await driver.sleep(1500)
+        assert.ok(!proxy.hosts.includes(USAGE_HOST), `asked for ${proxy.hosts}`)
+    })
+
+    await step('a second 401 asks to sign in again', async () => {
+        postHog.state.acceptsTokens = false
+        await driver.switchTo().window(website)
+        await driver.navigate().refresh()
+        await driver.switchTo().window(panel)
+        await selectWebsite()
+        await find('toolbar-extension-connect')
+    })
+
+    assert.deepEqual(postHog.state.problems, [])
+} catch (error) {
+    await screenshot('failure').catch(() => undefined)
+    console.error('API requests:', postHog.state.apiRequests)
+    throw error
+} finally {
+    await driver.quit()
+    postHog.stop()
+    proxy.stop()
+    site.stop()
+}

@@ -14,7 +14,7 @@ const FAILURE_MESSAGES: Record<AuthFailure, string> = {
     'other-project':
         'You chose a different project from the one this panel shows. Connect again and choose this project, or switch to the other project in the settings.',
     'unregistered-extension':
-        "This copy of the extension can't sign in, because its ID is different from the one in the Chrome Web Store.",
+        "This copy of the extension can't sign in, because its ID is different from the one in your browser's extension store.",
     'no-answer': "Couldn't start the sign-in. Close this panel, open it again, then connect.",
 }
 

@@ -17,6 +17,8 @@ const initResult = posthog.init(
         bootstrap: {
             featureFlags: {},
         },
+        // Keeps posthog-js from loading its settings, which it does right after this. The panel turns requests on.
+        loaded: (instance) => instance.set_config({ advanced_disable_flags: true }),
         // The panel loads the flags when it knows who is using it. The page tools never read them.
         advanced_disable_feature_flags_on_first_load: true,
         remote_config_refresh_interval_ms: 0,
@@ -47,6 +49,16 @@ if (!initResult) {
     throw new Error('Failed to initialize PostHog toolbar instance')
 }
 export const toolbarPosthogJS = initResult
+
+/** Until this is called with `true`, posthog-js sends nothing at all. */
+export function setUsageDataSending(allowed: boolean): void {
+    toolbarPosthogJS.set_config({ advanced_disable_flags: !allowed })
+    if (allowed) {
+        toolbarPosthogJS.opt_in_capturing()
+    } else {
+        toolbarPosthogJS.opt_out_capturing()
+    }
+}
 
 /** Capture an exception with a required toolbar context tag for filtering. */
 export function captureToolbarException(

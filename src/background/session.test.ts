@@ -1,7 +1,7 @@
 import { FakeExtension, installFakeExtension } from '~/test/fakeExtension'
 
 import { CLIENT_ID } from './oauth'
-import { PUBLISHED_REDIRECT_URI, authorizedFetch, signIn } from './session'
+import { authorizedFetch, signIn } from './session'
 import { StoredSession, getSession, saveSession } from './sessionStore'
 
 const KEY = { uiHost: 'https://us.posthog.com', teamId: 7 }
@@ -50,7 +50,7 @@ describe('signIn', () => {
         extension.identity.launchWebAuthFlow.mockImplementation(async ({ url }) => await answer(new URL(url)))
     }
     const approve = (authorizeUrl: URL): string =>
-        `${PUBLISHED_REDIRECT_URI}?code=the-code&state=${authorizeUrl.searchParams.get('state')}`
+        `${extension.identity.getRedirectURL()}?code=the-code&state=${authorizeUrl.searchParams.get('state')}`
 
     test('stores the tokens under the host and the project', async () => {
         answerConsent(approve)
@@ -82,9 +82,9 @@ describe('signIn', () => {
     })
 
     test.each<[string, (authorizeUrl: URL) => string | Promise<string>, string]>([
-        ['another state', () => `${PUBLISHED_REDIRECT_URI}?code=the-code&state=other`, 'rejected'],
+        ['another state', () => `${extension.identity.getRedirectURL()}?code=the-code&state=other`, 'rejected'],
         ['another issuer', (url) => `${approve(url)}&iss=https://example.com`, 'rejected'],
-        ['a refusal', () => `${PUBLISHED_REDIRECT_URI}?error=access_denied`, 'cancelled'],
+        ['a refusal', () => `${extension.identity.getRedirectURL()}?error=access_denied`, 'cancelled'],
         ['a closed window', () => Promise.reject(new Error('The user did not approve access.')), 'cancelled'],
         [
             'a page that fails to load',

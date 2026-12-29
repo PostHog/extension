@@ -11,10 +11,11 @@ import {
     requestHostPermission,
     setStoredUiHost,
 } from '~/browser/extensionBrowser'
+import { isUsageDataAllowed, onUsageDataConsentChange } from '~/browser/usageDataConsent'
 import type { ExtensionFeatureKey } from '~/components/panel/extensionPageTools'
 import { ToolbarProject, asToolbarProject } from '~/lib/toolbar/toolbarProject'
 import { fetchToolbarEntitlements } from '~/shared/toolbarEntitlements'
-import { toolbarPosthogJS } from '~/shared/toolbarPosthogJS'
+import { setUsageDataSending, toolbarPosthogJS } from '~/shared/toolbarPosthogJS'
 import { canonicalizeUiHost, joinWithUiHost } from '~/shared/uiHost'
 import type { ProjectSettings, SessionUser, ToolbarEntitlements } from '~/types'
 
@@ -101,6 +102,7 @@ export interface extensionPanelLogicValues {
     toolbarAccess: ToolbarAccessResult | null
     toolbarAccessLoading: boolean
     uiHost: string
+    usageDataAllowed: boolean
     user: SessionUser | null
 }
 
@@ -203,6 +205,9 @@ export interface extensionPanelLogicActions {
     setUiHost: (uiHost: string) => {
         uiHost: string
     }
+    setUsageDataAllowed: (allowed: boolean) => {
+        allowed: boolean
+    }
     switchProject: (teamId: number) => {
         teamId: number
     }
@@ -240,6 +245,7 @@ export const extensionPanelLogic = kea<extensionPanelLogicType>([
         setTab: (tabId: number | null, tabUrl: string | null) => ({ tabId, tabUrl }),
         setDataAttributes: (dataAttributes: string[]) => ({ dataAttributes }),
         setUiHost: (uiHost: string) => ({ uiHost }),
+        setUsageDataAllowed: (allowed: boolean) => ({ allowed }),
         setHostPermission: (granted: boolean) => ({ granted }),
         requestHostPermission: true,
         switchProject: (teamId: number) => ({ teamId }),
@@ -256,6 +262,7 @@ export const extensionPanelLogic = kea<extensionPanelLogicType>([
         tabUrl: [undefined as string | null | undefined, { setTab: (_, { tabUrl }) => tabUrl }],
         dataAttributes: [DEFAULT_DATA_ATTRIBUTES, { setDataAttributes: (_, { dataAttributes }) => dataAttributes }],
         uiHost: [DEFAULT_UI_HOST as string, { setUiHost: (_, { uiHost }) => uiHost }],
+        usageDataAllowed: [false, { setUsageDataAllowed: (_, { allowed }) => allowed }],
         projectSwitchFailed: [
             false,
             { setProjectSwitchFailed: (_, { failed }) => failed, switchProject: () => false, setUiHost: () => false },
@@ -390,6 +397,12 @@ export const extensionPanelLogic = kea<extensionPanelLogicType>([
         ],
     }),
     listeners(({ actions, values, cache }) => ({
+        setUsageDataAllowed: ({ allowed }) => {
+            setUsageDataSending(allowed)
+            if (allowed && values.user?.distinct_id) {
+                toolbarPosthogJS.identify(values.user.distinct_id)
+            }
+        },
         setUiHost: async ({ uiHost }) => {
             void setStoredUiHost(uiHost)
             actions.setHostPermission(await hasHostPermission(uiHost))
@@ -422,7 +435,9 @@ export const extensionPanelLogic = kea<extensionPanelLogicType>([
                 cache.lastRefresh = Date.now()
                 actions.loadSessionUser()
                 actions.loadToolbarAccess()
-                toolbarPosthogJS.reloadFeatureFlags()
+                if (values.usageDataAllowed) {
+                    toolbarPosthogJS.reloadFeatureFlags()
+                }
             }
         },
         loadSessionUserSuccess: ({ sessionUser }) => {
@@ -435,8 +450,8 @@ export const extensionPanelLogic = kea<extensionPanelLogicType>([
                 actions.loadToolbarAccess()
             }
             cache.teamId = user.team.id
-            if (user.distinct_id) {
-                // Evaluates rollout flags for this person.
+            if (user.distinct_id && values.usageDataAllowed) {
+                // Evaluates rollout flags for this person, which sends the ID to PostHog.
                 toolbarPosthogJS.identify(user.distinct_id)
             }
             actions.loadAuthorizedUrls({ organizationId: user.organization.id, projectId: user.team.project_id })
@@ -496,9 +511,15 @@ export const extensionPanelLogic = kea<extensionPanelLogicType>([
         },
     })),
     afterMount(({ actions, cache }) => {
-        toolbarPosthogJS.opt_in_capturing()
-        void getStoredUiHost().then((stored) => actions.setUiHost(canonicalizeUiHost(stored) ?? DEFAULT_UI_HOST))
-        void getActiveTab().then(
+        cache.removeUsageDataConsentListener = onUsageDataConsentChange(actions.setUsageDataAllowed)
+        // The panel reports its first state once it knows the tab and the host, so the answer comes before both.
+        const usageDataAnswer = isUsageDataAllowed().then(actions.setUsageDataAllowed, () =>
+            actions.setUsageDataAllowed(false)
+        )
+        void usageDataAnswer
+            .then(getStoredUiHost)
+            .then((stored) => actions.setUiHost(canonicalizeUiHost(stored) ?? DEFAULT_UI_HOST))
+        void usageDataAnswer.then(getActiveTab).then(
             (tab) => actions.setTab(tab?.id ?? null, tab?.url ?? null),
             () => actions.setTab(null, null)
         )
@@ -506,5 +527,6 @@ export const extensionPanelLogic = kea<extensionPanelLogicType>([
     }),
     beforeUnmount(({ cache }) => {
         cache.removeActiveTabListener?.()
+        cache.removeUsageDataConsentListener?.()
     }),
 ])

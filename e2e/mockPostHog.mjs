@@ -20,15 +20,22 @@ async function readBody(request) {
 /**
  * A local PostHog that signs in without a consent screen and answers what the panel and the page tools ask for.
  *
- * `state` changes its answers: `scopedTeams` is what a token covers, and `acceptsTokens` is false after the person
- * loses access. Pass `tls` with a key and a certificate to serve HTTPS, and `sessionAnswers` and `apiAnswers` to answer
+ * `state` changes its answers: `scopedTeams` is what a token covers, `acceptsTokens` is false after the person loses
+ * access, and `consentDelayMs` is how long they look at the consent screen. Pass `tls` with a key and a certificate to serve HTTPS, and `sessionAnswers` and `apiAnswers` to answer
  * with other data.
  */
 export async function startMockPostHog(
     websiteOrigin,
     { tls, sessionAnswers = sessionAnswersFor(websiteOrigin), apiAnswers = API_ANSWERS } = {}
 ) {
-    const state = { scopedTeams: [TEAM_ID], acceptsTokens: true, tokenRequests: [], apiRequests: [], problems: [] }
+    const state = {
+        scopedTeams: [TEAM_ID],
+        acceptsTokens: true,
+        consentDelayMs: 0,
+        tokenRequests: [],
+        apiRequests: [],
+        problems: [],
+    }
     const codes = new Map()
     const accessTokens = new Set()
     const refreshTokens = new Set()
@@ -40,7 +47,7 @@ export async function startMockPostHog(
         codes.set(code, query)
         const callback = new URL(query.redirect_uri)
         callback.search = new URLSearchParams({ code, state: query.state }).toString()
-        response.writeHead(302, { Location: callback.toString() }).end()
+        setTimeout(() => response.writeHead(302, { Location: callback.toString() }).end(), state.consentDelayMs)
     }
 
     async function issueToken(request, response) {

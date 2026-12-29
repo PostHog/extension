@@ -39,8 +39,8 @@ export interface ExtensionPanelInputs {
     authorizedUrls: string[] | 'error' | null
 }
 
-// Chrome blocks every extension from scripting the Chrome Web Store.
-const EXTENSION_STORE_HOSTNAMES = new Set(['chromewebstore.google.com', 'chrome.google.com'])
+// Browsers block every extension from scripting their own extension store.
+const EXTENSION_STORE_HOSTNAMES = new Set(['chromewebstore.google.com', 'chrome.google.com', 'addons.mozilla.org'])
 
 const LOOPBACK_HOSTNAMES = new Set(['localhost', '127.0.0.1', '[::1]'])
 

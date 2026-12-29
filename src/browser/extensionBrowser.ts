@@ -17,11 +17,21 @@ const UI_HOST_STORAGE_KEY = 'posthogUiHost'
 const CONTENT_SCRIPT_FILE = 'content.js'
 
 export function openPanelFromToolbarButton(): void {
-    void extensionBrowser.sidePanel.setPanelBehavior({ openPanelOnActionClick: true })
+    const { sidePanel, sidebarAction } = extensionBrowser
+    void sidePanel?.setPanelBehavior({ openPanelOnActionClick: true })
+    if (sidebarAction) {
+        extensionBrowser.action.onClicked.addListener(() => void sidebarAction.toggle())
+    }
 }
 
-/** Answers the PostHog app, which the manifest lets message the extension through `externally_connectable`. */
+/**
+ * Answers the PostHog app, which the manifest lets message the extension through `externally_connectable`. Firefox
+ * ignores that key and lets every other extension send these messages instead, so there nothing listens.
+ */
 export function listenForAppMessages(): void {
+    if (!extensionBrowser.sidePanel) {
+        return
+    }
     extensionBrowser.runtime.onMessageExternal.addListener((message, sender, sendResponse) => {
         const response = respondToAppMessage(message, sender)
         if (!response) {
@@ -52,7 +62,7 @@ export function respondToAppMessage(
         const windowId = sender.tab?.windowId
         // Called before any await, so Chrome can still count the click in the app as the user action it requires.
         const panelOpened =
-            windowId === undefined
+            windowId === undefined || !extensionBrowser.sidePanel
                 ? Promise.resolve(false)
                 : withTimeout(
                       extensionBrowser.sidePanel.open({ windowId }).then(

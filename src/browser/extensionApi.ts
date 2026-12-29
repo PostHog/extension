@@ -1,4 +1,4 @@
-// Chrome exposes the promise-based `chrome.*` namespace to Manifest V3 extensions.
+// Chrome exposes the promise-based `chrome.*` namespace to Manifest V3 extensions, and Firefox exposes `browser.*`.
 // Only the calls this extension makes are typed here.
 export interface ExtensionTab {
     id?: number
@@ -81,9 +81,10 @@ interface ExtensionBrowserApi {
         local: {
             get: (key: string) => Promise<Record<string, unknown>>
             set: (items: Record<string, unknown>) => Promise<void>
-            setAccessLevel: (options: { accessLevel: 'TRUSTED_CONTEXTS' }) => Promise<void>
+            /** Missing in Firefox. */
+            setAccessLevel?: (options: { accessLevel: 'TRUSTED_CONTEXTS' }) => Promise<void>
         }
-        /** Chrome keeps it in memory, and content scripts can't read it by default. */
+        /** The browser keeps it in memory, and content scripts can't read it by default. */
         session: {
             get: (key: string) => Promise<Record<string, unknown>>
             set: (items: Record<string, unknown>) => Promise<void>
@@ -116,13 +117,22 @@ interface ExtensionBrowserApi {
     permissions: {
         contains: (permissions: ExtensionPermissions) => Promise<boolean>
         request: (permissions: ExtensionPermissions) => Promise<boolean>
+        /** Only Firefox answers with `data_collection`. */
+        getAll: () => Promise<{ data_collection?: string[] }>
+        onAdded: ExtensionEvent<() => void>
+        onRemoved: ExtensionEvent<() => void>
     }
     action: {
         onClicked: ExtensionEvent<() => void>
     }
-    sidePanel: {
+    /** Missing in Firefox, which has `sidebarAction`. */
+    sidePanel?: {
         setPanelBehavior: (behavior: { openPanelOnActionClick: boolean }) => Promise<void>
         open: (options: { windowId: number }) => Promise<void>
+    }
+    /** Missing in Chrome, which has `sidePanel`. */
+    sidebarAction?: {
+        toggle: () => Promise<void>
     }
 }
 
