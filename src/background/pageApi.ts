@@ -57,6 +57,7 @@ export function resolveApiUrl(
     } catch {
         return null
     }
+
     if (!path.startsWith('/') || url.origin !== uiHost) {
         return null
     }
@@ -82,6 +83,7 @@ function toRequestInit(method: string, body: ApiRequestBody | undefined): Reques
     if (!body) {
         return { method }
     }
+
     if (body.kind === 'json') {
         return { method, headers: { 'Content-Type': 'application/json' }, body: body.json }
     }
@@ -95,6 +97,7 @@ function toRequestInit(method: string, body: ApiRequestBody | undefined): Reques
             form.append(field.name, field.value)
         }
     }
+
     // The browser sets the content type, which carries the multipart boundary.
     return { method, body: form }
 }
@@ -120,9 +123,11 @@ export async function handleApiRequest(tabId: number, origin: string, request: A
         if (result.status === 'signed-out') {
             return { kind: 'signed-out' }
         }
+
         if (result.status === 'unavailable') {
             return { kind: 'network-error' }
         }
+
         return { kind: 'response', status: result.response.status, body: await result.response.text() }
     } catch {
         return { kind: 'network-error' }

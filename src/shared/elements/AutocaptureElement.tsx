@@ -23,6 +23,7 @@ export const AutocaptureElement = memo(
         if (!rect) {
             return null
         }
+
         return (
             <div
                 style={{

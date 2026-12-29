@@ -59,10 +59,12 @@ async function parseHeatmapErrorMessage(response: Response): Promise<string> {
         if (typeof body?.detail === 'string' && body.detail.length > 0) {
             return body.detail
         }
+
         for (const value of Object.values(body ?? {})) {
             if (Array.isArray(value) && typeof value[0] === 'string') {
                 return value[0]
             }
+
             if (typeof value === 'string' && value.length > 0) {
                 return value
             }
@@ -70,6 +72,7 @@ async function parseHeatmapErrorMessage(response: Response): Promise<string> {
     } catch {
         /* empty */
     }
+
     return `Heatmap request failed (status ${response.status})`
 }
 
@@ -115,11 +118,13 @@ function isWithinBounds(
     if (!boundsFilter) {
         return true
     }
+
     // points and areas live in different coordinate spaces depending on fixedness, so a
     // point of the other kind can't be meaningfully tested against this area - exclude it
     if (point.targetFixed !== boundsFilter.areaFixed) {
         return false
     }
+
     const { bounds } = boundsFilter
     return point.x >= bounds.left && point.x <= bounds.right && point.y >= bounds.top && point.y <= bounds.bottom
 }
@@ -306,7 +311,7 @@ export type heatmapDataLogicType = MakeLogicType<
 
 export const heatmapDataLogic = kea<heatmapDataLogicType>([
     path((key) => ['lib', 'components', 'heatmap', 'heatmapDataLogic', key]),
-    props({ context: 'toolbar' } as HeatmapDataLogicProps),
+    props({ context: 'toolbar' }),
     key((props) => props.context),
     actions({
         loadHeatmap: true,
@@ -447,6 +452,7 @@ export const heatmapDataLogic = kea<heatmapDataLogicType>([
                     if (!values.href || !values.href.trim().length) {
                         return null
                     }
+
                     if (!values.heatmapFilters.enabled) {
                         return null
                     }
@@ -575,6 +581,7 @@ export const heatmapDataLogic = kea<heatmapDataLogicType>([
                 if (heatmapFilters.aggregation === 'unique_visitors') {
                     return 'visitor'
                 }
+
                 return (HEATMAP_TYPES[heatmapFilters.type ?? 'click'] ?? HEATMAP_TYPES.click).noun
             },
         ],
@@ -592,6 +599,7 @@ export const heatmapDataLogic = kea<heatmapDataLogicType>([
                 if (!heatmapElements || heatmapElements.length === 0) {
                     return 0
                 }
+
                 return Math.max(...heatmapElements.map((el: HeatmapElement) => el.y))
             },
         ],
@@ -604,6 +612,7 @@ export const heatmapDataLogic = kea<heatmapDataLogicType>([
                     const calculatedHeight = Math.ceil((maxYFromEvents + 100) / 100) * 100
                     return Math.min(Math.max(calculatedHeight, windowHeight), MAX_HEATMAP_HEIGHT)
                 }
+
                 return Math.max(DEFAULT_HEATMAP_HEIGHT, windowHeight)
             },
         ],
@@ -615,6 +624,7 @@ export const heatmapDataLogic = kea<heatmapDataLogicType>([
                 if (maxYFromEvents <= 0) {
                     return false
                 }
+
                 const calculatedHeight = Math.ceil((maxYFromEvents + 100) / 100) * 100
                 return calculatedHeight > MAX_HEATMAP_HEIGHT
             },
@@ -632,6 +642,7 @@ export const heatmapDataLogic = kea<heatmapDataLogicType>([
                 if (!heatmapBoundsFilter) {
                     return heatmapElements
                 }
+
                 return heatmapElements.filter((element) =>
                     isWithinBounds(
                         {
@@ -692,6 +703,7 @@ export const heatmapDataLogic = kea<heatmapDataLogicType>([
             if (filters.type) {
                 actions.resetHeatmapData()
             }
+
             actions.loadHeatmap()
         },
         setHref: () => {

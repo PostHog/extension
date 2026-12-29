@@ -65,11 +65,13 @@ function extractErrorDetail(body: unknown, status: number, fallback: string): st
     if (status === 401 || status === 403) {
         return 'Your session lacks permission. Connect to this project again.'
     }
+
     if (body && typeof body === 'object') {
         const obj = body as Record<string, unknown>
         if (typeof obj.detail === 'string' && obj.detail) {
             return obj.detail
         }
+
         // Surface DRF field-level errors: { name: ["..."], questions: [...] }.
         const fieldMessages: string[] = []
         for (const [key, value] of Object.entries(obj)) {
@@ -79,10 +81,12 @@ function extractErrorDetail(body: unknown, status: number, fallback: string): st
                 fieldMessages.push(`${key}: ${value}`)
             }
         }
+
         if (fieldMessages.length > 0) {
             return fieldMessages.join('; ')
         }
     }
+
     return fallback
 }
 
@@ -99,6 +103,7 @@ function emitToast(toastOnError: boolean | string, error: ToolbarApiErrorInfo): 
     if (!toastOnError) {
         return
     }
+
     const fallback = typeof toastOnError === 'string' ? toastOnError : error.detail
     toast.error({ title: extractErrorDetail(error.body, error.status, fallback) })
 }
@@ -133,6 +138,7 @@ async function request<T>(
         }
         return { ok: false, status: 401, data: null, error }
     }
+
     const pathname = pathnameForLog(url)
 
     let response: Response
@@ -197,6 +203,7 @@ async function request<T>(
 function apiGet<T = unknown>(route: ToolbarRoute, options: ToolbarApiOptions): Promise<ToolbarApiResult<T>> {
     return request<T>('GET', route, undefined, options)
 }
+
 function apiPost<T = unknown>(
     route: ToolbarRoute,
     payload: Record<string, any> | FormData | undefined,
@@ -204,6 +211,7 @@ function apiPost<T = unknown>(
 ): Promise<ToolbarApiResult<T>> {
     return request<T>('POST', route, payload, options)
 }
+
 function apiPatch<T = unknown>(
     route: ToolbarRoute,
     payload: Record<string, any> | FormData | undefined,

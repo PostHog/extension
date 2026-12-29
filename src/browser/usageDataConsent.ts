@@ -11,6 +11,7 @@ export async function isUsageDataAllowed(): Promise<boolean> {
     if (!('sidebarAction' in extensionBrowser)) {
         return true
     }
+
     const { data_collection: allowed } = await extensionBrowser.permissions.getAll()
     return allowed.includes(USAGE_DATA)
 }
@@ -20,6 +21,7 @@ export function onUsageDataConsentChange(handler: (allowed: boolean) => void): (
     if (!('sidebarAction' in extensionBrowser)) {
         return () => undefined
     }
+
     const { onAdded, onRemoved } = extensionBrowser.permissions
     const check = (): void => void isUsageDataAllowed().then(handler, () => handler(false))
     onAdded.addListener(check)

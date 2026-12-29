@@ -336,6 +336,7 @@ export const extensionPageMoreLogic = kea<extensionPageMoreLogicType>([
                         if (definition) {
                             screenshot.selectEvent(definition)
                         }
+
                         return
                     }
                     case 'upload-screenshot':

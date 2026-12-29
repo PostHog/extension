@@ -21,6 +21,7 @@ export function ExtensionExperimentEditor(): JSX.Element | null {
     if (!experimentsState || experimentsState.selectedExperimentId === null) {
         return null
     }
+
     const { selectedExperimentId, addVariantAvailable, saveResult } = experimentsState
     const isNew = selectedExperimentId === 'new'
 

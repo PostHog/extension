@@ -142,6 +142,7 @@ export const htmlElementsDisplayLogic = kea<htmlElementsDisplayLogicType>([
                                 builtSelector += ` ${selector}`
                             }
                         }
+
                         lastKey = key
                     })
 
@@ -162,6 +163,7 @@ export const htmlElementsDisplayLogic = kea<htmlElementsDisplayLogicType>([
                         selectorMatchCount = 0
                     }
                 }
+
                 return selectorMatchCount
             },
         ],

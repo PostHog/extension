@@ -20,6 +20,7 @@ export function ExtensionInspectedElement(): JSX.Element | null {
     if (!element) {
         return null
     }
+
     const { actionStep, stats, actions } = element
 
     return (

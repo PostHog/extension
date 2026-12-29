@@ -27,17 +27,17 @@ async function toRequestBody(payload: Record<string, any> | FormData | undefined
     if (!payload) {
         return undefined
     }
+
     if (!(payload instanceof FormData)) {
         return { kind: 'json', json: JSON.stringify(payload) }
     }
 
     const fields = await Promise.all(
         // A Firefox content script can't iterate what `entries()` returns.
-        [...payload].map(
-            async ([name, value]): Promise<FormField> =>
-                typeof value === 'string'
-                    ? { name, value }
-                    : { name, fileName: value.name, contentType: value.type, base64: await toBase64(value) }
+        [...payload].map(async ([name, value]): Promise<FormField> =>
+            typeof value === 'string'
+                ? { name, value }
+                : { name, fileName: value.name, contentType: value.type, base64: await toBase64(value) }
         )
     )
     return { kind: 'form', fields }
@@ -87,9 +87,11 @@ export async function toolbarFetch(
     if (result.kind === 'network-error') {
         throw new TypeError('Failed to fetch')
     }
+
     if (result.kind === 'refused') {
         return emptyResults(400)
     }
+
     if (result.kind === 'signed-out') {
         logic.actions.tokenExpired()
         return emptyResults(401)
@@ -99,6 +101,7 @@ export async function toolbarFetch(
         // The token lost access to the project, or the person did. Signing in again is the only way to tell them apart.
         logic.actions.tokenExpired()
     }
+
     return new Response(STATUSES_WITHOUT_BODY.includes(result.status) ? null : result.body, { status: result.status })
 }
 
@@ -121,6 +124,7 @@ export async function toolbarUploadMedia(file: File): Promise<{ id: string; url:
     if (response.status === 401) {
         throw new ToolbarRequestError('Authentication expired', 401)
     }
+
     if (!response.ok) {
         const errorData = await response.json().catch(() => ({}))
         throw new ToolbarRequestError(errorData.detail || `Upload failed: ${response.status}`, response.status)

@@ -15,12 +15,15 @@ export function humanFriendlyDetailedTime(date: string | null | undefined): stri
     if (parsedDate.isSame(now, 'minute')) {
         return 'Just now'
     }
+
     if (parsedDate.isSame(now, 'day')) {
         return parsedDate.format('[Today] h:mm:ss A')
     }
+
     if (parsedDate.isSame(now.subtract(1, 'day'), 'day')) {
         return parsedDate.format('[Yesterday] h:mm:ss A')
     }
+
     return parsedDate.format('MMMM DD, YYYY h:mm:ss A')
 }
 

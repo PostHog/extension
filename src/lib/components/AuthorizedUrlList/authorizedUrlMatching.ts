@@ -43,6 +43,7 @@ export const checkUrlIsAuthorized = (
                 if (authorizedUrlParsed.protocol + '//' + authorizedUrlParsed.host === urlWithoutPath) {
                     return true
                 }
+
                 // www-equivalence: same protocol and port, hostnames equal with www. stripped. The
                 // protocol and port checks keep a different service on the same hostname out.
                 return (

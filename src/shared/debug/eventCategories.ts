@@ -7,8 +7,10 @@ export function classifyEvent(e: EventType): EventCategory {
     if (e.event === '$snapshot') {
         return 'snapshot'
     }
+
     if (e.event.startsWith('$') || EVENT_NAMES.has(e.event)) {
         return 'posthog'
     }
+
     return 'custom'
 }

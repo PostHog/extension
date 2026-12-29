@@ -202,6 +202,7 @@ try {
         assert.equal(error, undefined)
         return result
     }
+
     // WebDriver also shows the tab it switches to, and the panel follows the tab that shows.
     const selectWebsite = async () => await inBrowserWindow('gBrowser.selectedTab = gBrowser.tabs[0]')
 
@@ -322,6 +323,7 @@ try {
                 method
             )
         }
+
         assert.ok(!proxy.hosts.includes(USAGE_HOST), `asked for ${proxy.hosts}`)
 
         await setConsent('add')

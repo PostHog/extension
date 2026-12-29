@@ -43,6 +43,7 @@ export function ExtensionPanelSettings(): JSX.Element {
         if (value === null) {
             return
         }
+
         setEditingCustomHost(value === CUSTOM_HOST)
         if (value !== CUSTOM_HOST && value !== uiHost) {
             setUiHost(value)

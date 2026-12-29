@@ -48,6 +48,7 @@ function populateIframe(iframe: HTMLIFrameElement): void {
         head = doc.createElement('head')
         importedHtml.insertBefore(head, importedHtml.firstChild)
     }
+
     const base = doc.createElement('base')
     base.href = document.baseURI
     head.insertBefore(base, head.firstChild)
@@ -58,10 +59,11 @@ function populateIframe(iframe: HTMLIFrameElement): void {
 }
 
 function adoptCanvasSizing(doc: Document, rules: string[]): void {
-    const view = doc.defaultView as (Window & typeof globalThis) | null
+    const view = doc.defaultView
     if (!view || rules.length === 0) {
         return
     }
+
     try {
         const sheet = new view.CSSStyleSheet()
         sheet.replaceSync(rules.join('\n'))
@@ -78,12 +80,13 @@ function copyCanvases(doc: Document): void {
         if (!live || live.width === 0 || live.height === 0) {
             return
         }
+
         cloned.setAttribute(CANVAS_SIZE_ATTR, String(index))
         sizingRules.push(
             `:where([${CANVAS_SIZE_ATTR}="${index}"]) { width: ${live.width}px; aspect-ratio: ${live.width} / ${live.height}; }`
         )
         try {
-            const clonedCanvas = cloned as HTMLCanvasElement
+            const clonedCanvas = cloned
             clonedCanvas.width = live.width
             clonedCanvas.height = live.height
             clonedCanvas.getContext('2d')?.drawImage(live, 0, 0)
@@ -96,6 +99,7 @@ function waitForResource(el: HTMLLinkElement | HTMLImageElement, isReady: boolea
     if (isReady) {
         return Promise.resolve()
     }
+
     return new Promise<void>((resolve) => {
         el.addEventListener('load', () => resolve(), { once: true })
         el.addEventListener('error', () => resolve(), { once: true })
@@ -138,6 +142,7 @@ async function waitForSettle(iframe: HTMLIFrameElement): Promise<void> {
         try {
             await doc.fonts?.ready
         } catch {}
+
         iframe.style.height = `${doc.documentElement.scrollHeight}px`
         await delay(150)
         await Promise.all(
@@ -158,6 +163,7 @@ async function captureWidth(width: number, stalledImageUrls: Set<string>): Promi
         if (!doc) {
             throw new Error('Reflow iframe document went away')
         }
+
         blankImages(doc, stalledImageUrls)
         await waitForSettle(iframe)
         collectStalledImages(doc, stalledImageUrls)
@@ -195,6 +201,7 @@ export async function captureResponsiveScreenshots(
                 error: error.message,
             })
         }
+
         attempted++
         onProgress?.(attempted, widths.length)
     }

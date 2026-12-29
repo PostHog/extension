@@ -58,6 +58,7 @@ function startSite({ flags }) {
             title.textContent = 'Find your next nest.'
         }
     }
+
     window.addEventListener('load', () => window.posthog.onFeatureFlags(applyFlags))
 }
 
@@ -77,16 +78,19 @@ function describeElements(clicks) {
             order,
         }
     }
+
     const found = clicks.map((click) => ({ ...click, element: document.querySelector(click.selector) }))
     const missing = found.filter(({ element }) => !element).map(({ selector }) => selector)
     if (missing.length) {
         throw new Error(`The site has no ${missing.join(', ')}`)
     }
+
     return found.map(({ element, autocapture, rageclick }) => {
         const elements = []
         for (let node = element; node && node !== document.documentElement; node = node.parentElement) {
             elements.push(describe(node, elements.length))
         }
+
         const box = element.getBoundingClientRect()
         return {
             autocapture,
@@ -104,6 +108,7 @@ function heatmapPoints(described) {
         seed = (seed * 16807) % 2147483647
         return seed / 2147483647
     }
+
     const spread = () => (random() + random() + random()) / 3 - 0.5
     return described.flatMap(({ autocapture, box }) =>
         Array.from({ length: 24 }, () => ({
@@ -199,6 +204,7 @@ export async function captureSite({ extensionDir, workDir, shots }) {
             await site.screenshot({ path: files[name].site })
             await panel.screenshot({ path: files[name].panel })
         }
+
         return files
     } finally {
         await browser.close()

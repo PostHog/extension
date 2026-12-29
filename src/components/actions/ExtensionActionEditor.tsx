@@ -20,6 +20,7 @@ export function ExtensionActionEditor(): JSX.Element | null {
     if (!actionsState || actionsState.selectedActionId === null) {
         return null
     }
+
     const { selectedActionId, inspectingElement, actionFormElementsChains, saveResult } = actionsState
     const steps = actionForm.steps ?? []
     const isNew = selectedActionId === 'new'

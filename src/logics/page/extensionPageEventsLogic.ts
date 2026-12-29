@@ -161,6 +161,7 @@ export const extensionPageEventsLogic = kea<extensionPageEventsLogicType>([
                 if (!open) {
                     return []
                 }
+
                 const pinnedRows = pinnedEvents.slice(0, MAX_PANEL_EVENT_ROWS).map((event) => eventRow(event, true))
                 const unpinnedRows = unpinnedEvents
                     .slice(0, MAX_PANEL_EVENT_ROWS - pinnedRows.length)

@@ -28,7 +28,7 @@ function statsRow(overrides: Partial<ElementsEventType>): ElementsEventType {
         type: '$autocapture',
         elements: [{ tag_name: 'button', attr_class: ['btn'], nth_child: 1, nth_of_type: 1, attributes: {} }],
         ...overrides,
-    } as ElementsEventType
+    }
 }
 
 describe('heatmapToolbarMenuLogic', () => {
@@ -413,6 +413,7 @@ describe('heatmapToolbarMenuLogic', () => {
                 if (automatic) {
                     currentPageLogic.actions.autoWildcardHref()
                 }
+
                 await expectLogic(heatmapDataLogic({ context: 'toolbar' }), () =>
                     logic.actions.enableHeatmap()
                 ).toMatchValues({

@@ -34,7 +34,10 @@ describe('backgroundClient', () => {
     ])('does not repeat %s', async (_, error, method) => {
         sendMessage.mockRejectedValueOnce(error).mockResolvedValue({ kind: 'network-error' })
 
-        await Promise.all([expect(sendApiRequest({ method, path: '/api/' })).rejects.toThrow(error), vi.runAllTimersAsync()])
+        await Promise.all([
+            expect(sendApiRequest({ method, path: '/api/' })).rejects.toThrow(error),
+            vi.runAllTimersAsync(),
+        ])
     })
 
     test('starts a stopped background page before a sign-in, and asks to sign in once', async () => {

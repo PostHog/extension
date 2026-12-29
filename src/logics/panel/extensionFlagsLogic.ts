@@ -291,6 +291,7 @@ export const extensionFlagsLogic = kea<extensionFlagsLogicType>([
                 if (values.mutationDisabledReason) {
                     return
                 }
+
                 sendMutation({ type: 'save-flag-payload', flagKey, draftPayload: values.draftPayloads[flagKey] ?? '' })
                 capturePageToolUsed('override-flag', { payload: true })
             },
@@ -299,6 +300,7 @@ export const extensionFlagsLogic = kea<extensionFlagsLogicType>([
                 if (flagKey && patch.flags && values.sentAtRevision === null && !patch.flags.payloadErrors[flagKey]) {
                     actions.closePayloadEditor(flagKey)
                 }
+
                 if (cache.comparisonStartedAt !== undefined && patch.flags?.comparisonError) {
                     captureFlagComparison('failed', { reason: patch.flags.comparisonError })
                     cache.comparisonStartedAt = undefined
@@ -308,6 +310,7 @@ export const extensionFlagsLogic = kea<extensionFlagsLogicType>([
                 if (values.mutationDisabledReason) {
                     return
                 }
+
                 actions.sendCommand({ tool: 'flags', command: { type: 'compare-flag', flagKey: flag.key } })
                 capturePageToolUsed('compare-flag')
                 // Only the panel that started the comparison reports how it ended.
@@ -331,6 +334,7 @@ export const extensionFlagsLogic = kea<extensionFlagsLogicType>([
                 if (values.comparingFlagKey) {
                     return
                 }
+
                 // The page loads the person's flags from PostHog before it overrides anything, so this doesn't wait.
                 actions.sendCommand({ tool: 'flags', command: { type: 'impersonate-flags', distinctId } })
                 capturePageToolUsed('impersonate-flags')

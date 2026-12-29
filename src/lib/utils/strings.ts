@@ -4,6 +4,7 @@ export function pluralize(count: number, singular: string, plural?: string, incl
     if (!plural) {
         plural = singular + 's'
     }
+
     const form = count === 1 ? singular : plural
     return includeNumber ? `${humanFriendlyNumber(count)} ${form}` : form
 }

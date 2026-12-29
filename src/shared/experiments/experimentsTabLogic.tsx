@@ -359,7 +359,7 @@ export const experimentsTabLogic = kea<experimentsTabLogicType>([
                 name: '',
                 variants: {},
                 original_html_state: {},
-            } as WebExperimentForm,
+            },
             errors: ({ name }) => ({
                 name: !name ? 'Please enter a name for this experiment' : undefined,
             }),
@@ -388,6 +388,7 @@ export const experimentsTabLogic = kea<experimentsTabLogicType>([
                     // Throwing makes the form report a failure instead of a successful submit.
                     throw new Error('Failed to save experiment')
                 }
+
                 const response = result.data
 
                 experimentsLogic.actions.updateExperiment({ experiment: response })
@@ -441,6 +442,7 @@ export const experimentsTabLogic = kea<experimentsTabLogicType>([
                 if (selectedExperimentId === 'new') {
                     return newExperiment()
                 }
+
                 return allExperiments.find((a) => a.id === selectedExperimentId) || null
             },
         ],
@@ -518,6 +520,7 @@ export const experimentsTabLogic = kea<experimentsTabLogicType>([
                     if (!selector) {
                         selector = element.id ? `#${element.id}` : elementToQuery(element, [])
                     }
+
                     if (!selector) {
                         return
                     }
@@ -594,6 +597,7 @@ export const experimentsTabLogic = kea<experimentsTabLogicType>([
                                     if (sanitizedHtml !== null) {
                                         htmlElement.innerHTML = sanitizedHtml
                                     }
+
                                     if (sanitizedCss !== null) {
                                         if (sanitizedCss) {
                                             htmlElement.setAttribute('style', sanitizedCss)
@@ -618,6 +622,7 @@ export const experimentsTabLogic = kea<experimentsTabLogicType>([
                     i++
                 }
             }
+
             actions.setExperimentFormValue('variants', values.experimentForm.variants)
         },
         addNewVariant: () => {

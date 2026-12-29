@@ -15,6 +15,7 @@ export function getStableElementId(element: HTMLElement): number {
         id = nextElementId++
         elementIdMap.set(element, id)
     }
+
     return id
 }
 
@@ -45,6 +46,7 @@ export const HeatmapOverlayElements = memo(function HeatmapOverlayElements({
                 if (!visible) {
                     return null
                 }
+
                 const elementId = getStableElementId(element)
                 return (
                     <Fragment key={`heatmap-${elementId}`}>

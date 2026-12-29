@@ -40,6 +40,7 @@ export function waitForPageToSettle(quietMs: number = SETTLE_QUIET_MS, maxMs: nu
             clearTimeout(maxTimer)
             resolve()
         }
+
         const restartQuietTimer = (): void => {
             clearTimeout(quietTimer)
             quietTimer = setTimeout(finish, quietMs)
@@ -75,6 +76,7 @@ export async function capturePage(maxMs: number = CAPTURE_MAX_MS): Promise<PageC
     if (runningCapture) {
         throw new CaptureStillRunningError()
     }
+
     const root = document.documentElement
     const width = root.clientWidth
     const height = root.scrollHeight
@@ -85,6 +87,7 @@ export async function capturePage(maxMs: number = CAPTURE_MAX_MS): Promise<PageC
             runningCapture = null
         }
     }
+
     capture.then(clearRunningCapture, clearRunningCapture)
     const blob = await withTimeout(capture, maxMs, `The page capture took longer than ${maxMs} ms`)
     return { blob, width, height }
@@ -94,6 +97,7 @@ export async function imagesMatch(first: Blob, second: Blob): Promise<boolean> {
     if (first.size !== second.size) {
         return false
     }
+
     const [a, b] = await Promise.all([first, second].map(async (blob) => new Uint8Array(await blob.arrayBuffer())))
     return a.every((byte, index) => byte === b[index])
 }

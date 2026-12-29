@@ -142,6 +142,7 @@ export function ElementOverlays(): JSX.Element {
                 if (!visible || !rect) {
                     return null
                 }
+
                 return (
                     <AutocaptureElementLabel
                         key={`label-${getStableElementId(element)}`}

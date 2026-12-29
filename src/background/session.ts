@@ -97,9 +97,11 @@ async function openAuthorizationPage(url: string): Promise<string> {
     if (!callbackUrl) {
         throw new SignInError('cancelled')
     }
+
     if (new URL(callbackUrl).searchParams.get('error') === 'access_denied') {
         throw new SignInError('cancelled')
     }
+
     return callbackUrl
 }
 
@@ -130,9 +132,11 @@ async function runRefresh(key: SessionKey, stale: StoredSession): Promise<Refres
     if (!current) {
         return { status: 'signed-out' }
     }
+
     if (current.accessToken !== stale.accessToken) {
         return { status: 'refreshed', session: current }
     }
+
     if (!current.refreshToken) {
         await replaceSession(key, current.accessToken, null)
         return { status: 'signed-out' }
@@ -146,6 +150,7 @@ async function runRefresh(key: SessionKey, stale: StoredSession): Promise<Refres
         if (!refused) {
             return { status: 'unavailable' }
         }
+
         await replaceSession(key, current.accessToken, null)
         return { status: 'signed-out' }
     }
@@ -181,6 +186,7 @@ export async function authorizedFetch(key: SessionKey, url: URL, init: RequestIn
         if (result.status !== 'refreshed') {
             return result
         }
+
         session = result.session
         refreshed = true
     }
@@ -191,6 +197,7 @@ export async function authorizedFetch(key: SessionKey, url: URL, init: RequestIn
         if (result.status !== 'refreshed') {
             return result
         }
+
         session = result.session
         response = await sendWithToken(url, init, session.accessToken)
     }
@@ -199,6 +206,7 @@ export async function authorizedFetch(key: SessionKey, url: URL, init: RequestIn
         await replaceSession(key, session.accessToken, null)
         return { status: 'signed-out' }
     }
+
     return { status: 'response', response }
 }
 

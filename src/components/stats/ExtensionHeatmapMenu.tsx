@@ -19,6 +19,7 @@ function HeatmapSaveResultMessage({ heatmap }: { heatmap: PageToolbarHeatmapStat
     if (!result || heatmap.savingHeatmap) {
         return null
     }
+
     if (result.status === 'failed') {
         return (
             <Callout tone="destructive">
@@ -28,6 +29,7 @@ function HeatmapSaveResultMessage({ heatmap }: { heatmap: PageToolbarHeatmapStat
             </Callout>
         )
     }
+
     const allWidths = result.savedWidths === result.totalWidths
 
     return (

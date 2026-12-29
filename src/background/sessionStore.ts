@@ -28,6 +28,7 @@ function asStoredSession(value: unknown): StoredSession | null {
     if (typeof session?.accessToken !== 'string' || session.clientId !== CLIENT_ID) {
         return null
     }
+
     return {
         clientId: session.clientId,
         accessToken: session.accessToken,

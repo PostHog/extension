@@ -28,9 +28,11 @@ describe('pageAgent', () => {
                         persisted = {}
                         return
                     }
+
                     if (options.flags !== undefined) {
                         persisted.$override_feature_flags = options.flags
                     }
+
                     if (options.payloads !== undefined) {
                         persisted.$override_feature_flag_payloads = options.payloads
                     }

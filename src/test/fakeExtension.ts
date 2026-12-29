@@ -43,6 +43,7 @@ function toFormData(fields: FormField[]): FormData {
             form.append(field.name, new File([atob(field.base64)], field.fileName, { type: field.contentType }))
         }
     }
+
     return form
 }
 

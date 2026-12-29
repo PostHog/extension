@@ -216,6 +216,7 @@ export const extensionExperimentsLogic = kea<extensionExperimentsLogicType>([
             if (command.type !== 'set-experiment-form') {
                 cache.formSync.flush()
             }
+
             actions.sendCommand({ tool: 'experiments', command })
         },
         setExperimentFormValue: () => cache.formSync.schedule(),
@@ -251,6 +252,7 @@ export const extensionExperimentsLogic = kea<extensionExperimentsLogicType>([
             if (!canRenameVariant(variants, variant, newKey)) {
                 return
             }
+
             actions.setExperimentFormValues({
                 variants: Object.fromEntries(
                     Object.entries(variants).map(([key, value]) => [key === variant ? newKey : key, value])
@@ -274,6 +276,7 @@ export const extensionExperimentsLogic = kea<extensionExperimentsLogicType>([
             if (!page) {
                 return
             }
+
             if (cache.formSync.adopt(page.selectedExperimentId, page.formRevision)) {
                 actions.setSaveRequested(false)
                 actions.resetExperimentForm(page.experimentForm)

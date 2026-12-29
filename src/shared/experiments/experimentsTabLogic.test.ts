@@ -66,6 +66,7 @@ const installFetchMock = (): void => {
         } as any as Response)
     )
 }
+
 describe('experimentsTabLogic', () => {
     // A new variant starts scoped to the page it was created on, which is the test page here.
     const currentPageConditions = { url: 'http://localhost/project/997', urlMatchType: 'icontains' }

@@ -35,12 +35,15 @@ function toAttributeValue(value: unknown): Record<string, unknown> {
     if (typeof value === 'string') {
         return { stringValue: value }
     }
+
     if (typeof value === 'number') {
         return Number.isInteger(value) ? { intValue: value } : { doubleValue: value }
     }
+
     if (typeof value === 'boolean') {
         return { boolValue: value }
     }
+
     return { stringValue: String(value) }
 }
 
@@ -68,6 +71,7 @@ function sendLog(level: LogLevel, context: string, message: string, properties?:
         if (!config) {
             return
         }
+
         const apiHost = config.api_host?.replace(/\/+$/, '') || ''
         const token = config.token
 

@@ -20,6 +20,7 @@ describe('vendored finder', () => {
         while (element.firstElementChild) {
             element = element.firstElementChild
         }
+
         return element
     }
 
@@ -65,6 +66,7 @@ describe('vendored finder', () => {
         for (let depth = 0; depth < 12; depth++) {
             html = `<div class="${classes.join(' ')}">${html}</div>`
         }
+
         document.body.innerHTML = html
         const target = deepestChild()
 

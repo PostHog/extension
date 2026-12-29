@@ -85,9 +85,11 @@ export function ExtensionFlagsMenu(): JSX.Element {
     if (!flagsState) {
         return <ExtensionToolLoading />
     }
+
     if (flagComparison) {
         return <ExtensionFlagComparison />
     }
+
     const { available, loading, countFlagsOverridden, impersonatedDistinctId, mutationError } = flagsState
     const submitDistinctId = (): void => {
         if (draftDistinctId.trim()) {

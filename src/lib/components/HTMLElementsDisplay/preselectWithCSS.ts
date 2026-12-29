@@ -23,6 +23,7 @@ export const parsedSelectorToSelectorString = (parsedSelector: ParsedCSSSelector
                 }
             }
         }
+
         return acc
     }, [] as string[])
 
@@ -50,6 +51,7 @@ const parseCSSSelector = (s: string): ParsedCSSSelector => {
             } else {
                 parts[processing] = current
             }
+
             current = ''
         }
     }

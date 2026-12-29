@@ -16,6 +16,7 @@ function parseVersion(version: string): SemanticVersion {
     if (!match) {
         throw new Error(`Invalid semver string: ${version}`)
     }
+
     const [, major, minor, patch] = match
     const majorInt = parseInt(major, 10)
     const minorInt = minor != null ? parseInt(minor, 10) : undefined
@@ -24,6 +25,7 @@ function parseVersion(version: string): SemanticVersion {
     if (isNaN(majorInt) || (minorInt != null && isNaN(minorInt)) || (patchInt != null && isNaN(patchInt))) {
         throw new Error(`Invalid semver string: ${version}`)
     }
+
     return { major: majorInt, minor: minorInt, patch: patchInt, extra }
 }
 
@@ -39,12 +41,15 @@ function diffVersions(a: string | SemanticVersion, b: string | SemanticVersion):
     if (pa.major !== pb.major) {
         return { kind: 'major', diff: pa.major - pb.major }
     }
+
     if (pa.minor !== pb.minor) {
         return { kind: 'minor', diff: (pa.minor ?? 0) - (pb.minor ?? 0) }
     }
+
     if (pa.patch !== pb.patch) {
         return { kind: 'patch', diff: (pa.patch ?? 0) - (pb.patch ?? 0) }
     }
+
     if (pa.extra !== pb.extra) {
         // not having an extra is treated as a higher version than having an extra
         if (pa.extra) {
@@ -56,11 +61,14 @@ function diffVersions(a: string | SemanticVersion, b: string | SemanticVersion):
 
             return { kind: 'extra', diff: -1 }
         }
+
         if (pb.extra) {
             return { kind: 'extra', diff: 1 }
         }
+
         return null
     }
+
     return null
 }
 

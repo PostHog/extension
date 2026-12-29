@@ -164,6 +164,7 @@ try {
         while (postHog.state.tokenRequests.length < expectedTokenRequests && Date.now() < deadline) {
             await panel.waitForTimeout(100)
         }
+
         // Long enough for a loop to show itself.
         await panel.waitForTimeout(1500)
         assert.equal(postHog.state.tokenRequests.length, expectedTokenRequests)
@@ -172,6 +173,7 @@ try {
     for (const [index, page] of browser.pages().entries()) {
         await screenshot(page, `failure-${index}`)
     }
+
     console.error('Console output:', logs)
     console.error('API requests:', postHog.state.apiRequests)
     throw error

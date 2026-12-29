@@ -54,6 +54,7 @@ describe('extensionPanelLogic', () => {
         if (switchedTeamId) {
             return answerSwitch(Number(switchedTeamId))
         }
+
         if (pathname === '/api/users/@me/') {
             return signedIn
                 ? Response.json({
@@ -63,12 +64,15 @@ describe('extensionPanelLogic', () => {
                   })
                 : Response.json({ detail: 'Authentication credentials were not provided.' }, { status: 401 })
         }
+
         if (pathname === '/api/user/toolbar_entitlements') {
             return Response.json({ entitlements: {} })
         }
+
         if (/^\/api\/organizations\/organization-id\/projects\/\d+\/$/.test(pathname)) {
             return Response.json({ app_urls: ['https://example.com'] })
         }
+
         return new Response(null, { status: 404 })
     }
 

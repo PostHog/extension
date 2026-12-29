@@ -151,6 +151,7 @@ async function requestTokens(uiHost: string, params: Record<string, string>): Pr
     if (!tokens) {
         throw new TokenRequestError(response.status)
     }
+
     return tokens
 }
 

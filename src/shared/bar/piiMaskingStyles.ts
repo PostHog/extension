@@ -218,9 +218,11 @@ export const generatePiiMaskingCSS = (baseColor: string, posthog: PostHog | null
             blocksEverything = config.blockSelector.trim() === '*'
             selectors.add(config.blockSelector)
         }
+
         if (typeof config.maskTextSelector === 'string') {
             selectors.add(config.maskTextSelector)
         }
+
         if (config.maskAllInputs === true) {
             selectors.add('input, textarea, select')
         } else {
@@ -234,8 +236,10 @@ export const generatePiiMaskingCSS = (baseColor: string, posthog: PostHog | null
         if (selector.trim() === '*') {
             return blocksEverything ? ALL_BLOCKED_CSS : ALL_TEXT_MASKING_CSS
         }
+
         return generatePiiMaskingCSSForSelector(selector, [color1, color2, color3, color4, color5])
     }
+
     const selectorsCss = Array.from(selectors).filter(isSafeSelector).map(cssForSelector).join('\n')
 
     return `
@@ -265,6 +269,7 @@ export const getPiiMaskingWarnings = (posthog: PostHog): string[] => {
                 "The toolbar's PII masking tool doesn't support non-string `session_recording.blockClass`. If you want to use PII masking, please set it to a string, or file a feature request at https://posthog.com/roadmap."
             )
         }
+
         if (
             posthog.config.session_recording?.maskTextClass !== undefined &&
             typeof posthog.config.session_recording?.maskTextClass !== 'string'
@@ -273,6 +278,7 @@ export const getPiiMaskingWarnings = (posthog: PostHog): string[] => {
                 "The toolbar's PII masking tool doesn't support non-string `session_recording.maskTextClass`. If you want to use PII masking, please set it to a string, or file a feature request at https://posthog.com/roadmap."
             )
         }
+
         if (
             posthog.config.session_recording?.maskTextSelector !== undefined &&
             typeof posthog.config.session_recording?.maskTextSelector !== 'string'
@@ -295,6 +301,7 @@ function styleRoots(root: Document | ShadowRoot): (Document | ShadowRoot)[] {
         if (element.hasAttribute(TOOLBAR_ROOT_ATTRIBUTE)) {
             return
         }
+
         // A cross-origin iframe has no `contentDocument`, and a screenshot can't show its content either.
         const nested = element.shadowRoot ?? (element as Partial<HTMLIFrameElement>).contentDocument
         if (nested) {
@@ -310,14 +317,17 @@ function applyStylesheetToRoot(root: Document | ShadowRoot, styleId: string, css
         existing?.remove()
         return
     }
+
     if (existing) {
         if (existing.textContent !== css) {
             existing.textContent = css
         }
+
         return
     }
+
     const parent = 'head' in root ? root.head : root
-    const styleElement = (root.ownerDocument ?? (root as Document)).createElement('style')
+    const styleElement = (root.ownerDocument ?? root).createElement('style')
     styleElement.id = styleId
     styleElement.textContent = css
     parent?.appendChild(styleElement)

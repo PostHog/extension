@@ -39,6 +39,7 @@ export function Logo({ variant, className, size, ...props }: AppLogoProps): JSX.
     if (variant) {
         return <BrandLogo variant={variant} height={height} className={className} {...props} />
     }
+
     return (
         <>
             <BrandLogo height={height} className={cn('dark:hidden', className)} {...props} />

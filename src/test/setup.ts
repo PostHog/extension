@@ -17,6 +17,7 @@ Blob.prototype.arrayBuffer ??= function (this: Blob) {
         reader.readAsArrayBuffer(this)
     })
 }
+
 window.scrollTo = () => undefined
 window.matchMedia ??= (query) =>
     ({

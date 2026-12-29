@@ -18,6 +18,7 @@ export function ExtensionExperimentEditorProvider({ children }: { children: Reac
         if (!experimentsState) {
             return null
         }
+
         return {
             variants: experimentForm.variants,
             selectedExperimentId: experimentsState.selectedExperimentId,
@@ -29,6 +30,7 @@ export function ExtensionExperimentEditorProvider({ children }: { children: Reac
                 if (!canRenameVariant(experimentForm.variants, variant, newKey)) {
                     return false
                 }
+
                 renameVariant(variant, newKey)
                 return true
             },

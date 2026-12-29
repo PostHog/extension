@@ -15,6 +15,7 @@ function getStylePropertyNames(): string[] {
     if (cachedStylePropertyNames) {
         return cachedStylePropertyNames
     }
+
     const names: string[] = []
     const style = getComputedStyle(document.documentElement)
     for (let i = 0; i < style.length; i++) {
@@ -23,6 +24,7 @@ function getStylePropertyNames(): string[] {
             names.push(name)
         }
     }
+
     cachedStylePropertyNames = names
     return names
 }

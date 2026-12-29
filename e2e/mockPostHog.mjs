@@ -14,6 +14,7 @@ async function readBytes(request) {
     for await (const chunk of request) {
         chunks.push(chunk)
     }
+
     return Buffer.concat(chunks)
 }
 
@@ -74,6 +75,7 @@ export async function startMockPostHog(
         } else {
             valid = refreshTokens.delete(params.refresh_token)
         }
+
         if (!valid) {
             response.writeHead(400, JSON_HEADERS).end(JSON.stringify({ error: 'invalid_grant' }))
             return
@@ -101,6 +103,7 @@ export async function startMockPostHog(
         if (request.headers.cookie) {
             state.problems.push(`${url.pathname} carries a cookie`)
         }
+
         if (!state.acceptsTokens || !accessTokens.has(token)) {
             response.writeHead(401, JSON_HEADERS).end('{"detail":"Invalid token."}')
             return
@@ -129,6 +132,7 @@ export async function startMockPostHog(
             response.writeHead(404, JSON_HEADERS).end('{}')
         }
     }
+
     const server = tls ? https.createServer(tls, handle) : http.createServer(handle)
     await new Promise((resolve) => server.listen(0, 'localhost', resolve))
     const { port } = server.address()

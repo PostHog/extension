@@ -502,6 +502,7 @@ export const extensionPageHeatmapLogic = kea<extensionPageHeatmapLogicType>([
                         element.scrollIntoView({ block: 'center', behavior: 'smooth' })
                         elementsLogic.actions.setSelectedElement(element)
                     }
+
                     return
                 }
                 case 'save-heatmap':

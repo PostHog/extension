@@ -39,9 +39,11 @@ export async function captureElementScreenshot(element: HTMLElement, options?: C
         if (error instanceof EmptyImageError) {
             throw error
         }
+
         if (!(error instanceof Error)) {
             throw toError(error, context)
         }
+
         // Its own errors can quote the page's URLs, such as an SVG `<use>` href that carries a signed token.
         // The new Error keeps only the original type, so neither its message nor its stack carries page content.
         throw new Error(`${context} (threw ${error.name})`)

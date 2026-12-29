@@ -77,6 +77,7 @@ describe('flagComparisonLogic', () => {
                         flagWrites.push(options.flags)
                         persisted.$override_feature_flags = options.flags === false ? undefined : options.flags
                     }
+
                     if ('payloads' in options) {
                         persisted.$override_feature_flag_payloads = options.payloads
                     }
@@ -204,6 +205,7 @@ describe('flagComparisonLogic', () => {
             releaseStalledCapture(new Blob(['late']))
             vi.useRealTimers()
         }
+
         await expectLogic(logic).toFinishAllListeners()
     })
 

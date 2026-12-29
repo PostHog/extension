@@ -192,6 +192,7 @@ export const extensionActionsLogic = kea<extensionActionsLogicType>([
             if (command.type !== 'set-action-form') {
                 cache.formSync.flush()
             }
+
             actions.sendCommand({ tool: 'actions', command })
         },
         setActionFormValue: () => cache.formSync.schedule(),
@@ -225,6 +226,7 @@ export const extensionActionsLogic = kea<extensionActionsLogicType>([
             if (!page) {
                 return
             }
+
             if (cache.formSync.adopt(page.selectedActionId, page.formRevision)) {
                 actions.setEditingSelector(null)
                 actions.setSaveRequested(false)

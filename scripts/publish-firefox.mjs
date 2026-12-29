@@ -24,6 +24,7 @@ const { AMO_JWT_ISSUER: issuer, AMO_JWT_SECRET: secret } = process.env
 if (!version || !extensionZip || !sourceZip) {
     throw new Error('Usage: node scripts/publish-firefox.mjs <version> <extension zip> <source zip>')
 }
+
 if (!issuer || !secret) {
     throw new Error('Set AMO_JWT_ISSUER and AMO_JWT_SECRET')
 }
@@ -59,9 +60,11 @@ async function callAmo(method, apiPath, body) {
     if (method === 'GET' && response.status === 404) {
         return null
     }
+
     if (!response.ok) {
         throw new Error(`addons.mozilla.org answered ${method} ${apiPath} with ${response.status}: ${text}`)
     }
+
     return JSON.parse(text)
 }
 
@@ -75,6 +78,7 @@ function fileForm(field, filePath, otherFields = {}) {
     for (const [name, value] of Object.entries(otherFields)) {
         form.append(name, value)
     }
+
     form.append(field, new File([fs.readFileSync(filePath)], path.basename(filePath), { type: 'application/zip' }))
     return form
 }
@@ -85,15 +89,18 @@ async function uploadAndValidate() {
         await sleep(VALIDATION_POLL_MS)
         upload = (await callAmo('GET', `upload/${upload.uuid}/`)) ?? upload
     }
+
     if (!upload.processed) {
         throw new Error('addons.mozilla.org did not finish the validation in time')
     }
+
     if (!upload.valid) {
         const errors = upload.validation?.messages?.filter(
             (/** @type {{ type: string }} */ { type }) => type === 'error'
         )
         throw new Error(`addons.mozilla.org refused the package: ${JSON.stringify(errors, null, 2)}`)
     }
+
     return upload.uuid
 }
 
@@ -115,4 +122,5 @@ if (submitted) {
 if (!submitted.source) {
     await callAmo('PATCH', versionPath, fileForm('source', sourceZip))
 }
+
 console.log(`Submitted version ${version} to addons.mozilla.org for review`)

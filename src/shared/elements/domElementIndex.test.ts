@@ -647,7 +647,7 @@ describe('domElementIndex', () => {
             ({ html, event, dataAttributes = [], hasShadowRoots }) => {
                 const { cleanup } = createTestDOM(html)
                 try {
-                    const pageElements = collectAllElementsDeep('*', document) as HTMLElement[]
+                    const pageElements = collectAllElementsDeep('*', document)
                     const index = buildDOMIndex(pageElements)
                     const selectorCache = new Map<string, HTMLElement[]>()
 

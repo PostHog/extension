@@ -31,10 +31,12 @@ function getElementMetaWithSelectorQuality(
     if (!element) {
         return null
     }
+
     const meta = elementMap.get(element)
     if (!meta) {
         return null
     }
+
     const actions = actionsForElementMap.get(element)
     const actionStep = elementToActionStep(meta.element, dataAttributes)
     const selectorQuality = actionStep?.selector ? checkSelectorFragilityCached(actionStep.selector) : null
@@ -68,10 +70,12 @@ const getMaxZIndex = (element: Element): number => {
             maxZIndex = Math.max(maxZIndex, parentCached)
             break
         }
+
         const zIndex = parseInt(getComputedStyle(currentElement).zIndex)
         if (!isNaN(zIndex) && zIndex > maxZIndex) {
             maxZIndex = zIndex
         }
+
         currentElement = currentElement.parentElement
     }
 
@@ -425,12 +429,13 @@ export const elementsLogic = kea<elementsLogicType>([
                     if (e.visible === false) {
                         continue
                     }
+
                     const rect = getRectForElement(e.element)
                     const inViewport =
                         rect.bottom >= -VIEWPORT_BUFFER_PX && rect.top <= windowHeight + VIEWPORT_BUFFER_PX
 
                     if (inViewport) {
-                        result.push({ ...e, rect } as ElementWithMetadata)
+                        result.push({ ...e, rect })
                     }
                 }
 
@@ -444,6 +449,7 @@ export const elementsLogic = kea<elementsLogicType>([
                 if (!inspectEnabled) {
                     return []
                 }
+
                 const inspectForExperiment =
                     experimentsTabLogic.values.buttonExperimentsVisible &&
                     experimentsTabLogic.values.inspectingElement !== null
@@ -458,13 +464,10 @@ export const elementsLogic = kea<elementsLogicType>([
             (s) => [s.allInspectElements, s.rectUpdateCounter],
             (allInspectElements: HTMLElement[]) =>
                 allInspectElements
-                    .map(
-                        (element) =>
-                            ({
-                                element,
-                                rect: getRectForElement(element),
-                            }) as ElementWithMetadata
-                    )
+                    .map((element) => ({
+                        element,
+                        rect: getRectForElement(element),
+                    }))
                     .filter((e) => e.rect && e.rect.width * e.rect.height > 0),
         ],
 
@@ -492,6 +495,7 @@ export const elementsLogic = kea<elementsLogicType>([
                     })
                     return steps
                 }
+
                 return [] as ElementWithMetadata[]
             },
         ],
@@ -549,6 +553,7 @@ export const elementsLogic = kea<elementsLogicType>([
                                     array = []
                                     actionsForElementMap.set(element, array)
                                 }
+
                                 array.push({ action, step, element, rect, index })
                             }
                         })
@@ -600,12 +605,15 @@ export const elementsLogic = kea<elementsLogicType>([
                 if (inspectElements.length > 0) {
                     return inspectElements
                 }
+
                 if (displayActionElements && selectedAction && actionElements.length > 0) {
                     return actionElements
                 }
+
                 if (displayActionElements && !selectedAction && actionsListElements.length > 0) {
                     return actionsListElements
                 }
+
                 return []
             },
         ],
@@ -647,9 +655,11 @@ export const elementsLogic = kea<elementsLogicType>([
                 if (displayActionElements && selectedAction && actionElements.length > 0) {
                     return actionElements
                 }
+
                 if (displayActionElements && !selectedAction && actionsListElements.length > 0) {
                     return actionsListElements
                 }
+
                 return []
             },
         ],
@@ -810,6 +820,7 @@ export const elementsLogic = kea<elementsLogicType>([
                     return () => clearTimeout(timeout)
                 }, 'relativePositionTimer')
             }
+
             // Add event listeners using disposables
             cache.disposables.add(() => {
                 const onClick = (): void => actions.updateRects()
@@ -838,30 +849,37 @@ export const elementsLogic = kea<elementsLogicType>([
                     if (e.keyCode !== 27) {
                         return
                     }
+
                     if (heatmapToolbarMenuLogic.values.areaSelectionActive) {
                         heatmapToolbarMenuLogic.actions.cancelAreaSelection()
                         return
                     }
+
                     if (values.hoverElement) {
                         actions.setHoverElement(null)
                     }
+
                     if (values.selectedElement) {
                         actions.setSelectedElement(null)
                         return
                     }
+
                     if (values.enabledLast === 'heatmap' && values.heatmapEnabled) {
                         heatmapToolbarMenuLogic.actions.disableHeatmap()
                         return
                     }
+
                     if (values.inspectEnabled) {
                         actions.disableInspect()
                         return
                     }
+
                     if (values.heatmapEnabled) {
                         heatmapToolbarMenuLogic.actions.disableHeatmap()
                         return
                     }
                 }
+
                 window.addEventListener('keydown', onKeyDown)
                 return () => window.removeEventListener('keydown', onKeyDown)
             }, 'keydownListener')

@@ -115,12 +115,15 @@ export const extensionAuthLogic = kea<extensionAuthLogicType>([
                 if (authenticating) {
                     return 'authenticating'
                 }
+
                 if (!currentKey || currentKey !== loadedKey) {
                     return 'loading'
                 }
+
                 if (signedIn) {
                     return 'authenticated'
                 }
+
                 return failure ? 'failed' : 'signed-out'
             },
         ],

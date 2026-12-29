@@ -89,6 +89,7 @@ function buildMultiWidthFormData(href: string, dataUrl: string, captures: WidthC
         formData.append('images', new File([blob], `heatmap-${width}.jpg`, { type: 'image/jpeg' }))
         formData.append('widths', String(width))
     }
+
     return formData
 }
 
@@ -156,6 +157,7 @@ export const heatmapCaptureLogic = kea<heatmapCaptureLogicType>([
                     if (!result.ok) {
                         throw new ToolbarRequestError(result.error.detail, result.status)
                     }
+
                     return result.data
                 },
             },
@@ -167,6 +169,7 @@ export const heatmapCaptureLogic = kea<heatmapCaptureLogicType>([
             if (!captureResult) {
                 return
             }
+
             const action = {
                 label: 'Open in PostHog',
                 onClick: () => window.open(toolbarAppUrl(urls.heatmap(captureResult.short_id)), '_blank'),

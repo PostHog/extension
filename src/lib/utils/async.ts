@@ -4,10 +4,12 @@ export function delay(ms: number, signal?: AbortSignal): Promise<void> {
             reject(new DOMException('Aborted', 'AbortError'))
             return
         }
+
         const onAbort = (): void => {
             clearTimeout(timeoutId)
             reject(new DOMException('Aborted', 'AbortError'))
         }
+
         // Remove the listener on resolve: pollForResults reuses one signal across many delay() calls
         const timeoutId = setTimeout(() => {
             signal?.removeEventListener('abort', onAbort)
@@ -123,6 +125,7 @@ export function createSliceYielder(budgetMs: number = 10): (beforeYield?: () => 
         if (performance.now() - sliceStart <= budgetMs) {
             return false
         }
+
         beforeYield?.()
         await yieldToMain()
         sliceStart = performance.now()

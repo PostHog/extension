@@ -90,13 +90,12 @@ export const webVitalsToolbarLogic = kea<webVitalsToolbarLogicType>([
                     [webVitalMetric]: value,
                 }),
                 resetLocalWebVitals: () => ({}) as WebVitalsMetrics,
-                nullifyLocalWebVitals: () =>
-                    ({
-                        LCP: null,
-                        FCP: null,
-                        CLS: null,
-                        INP: null,
-                    }) as WebVitalsMetrics,
+                nullifyLocalWebVitals: () => ({
+                    LCP: null,
+                    FCP: null,
+                    CLS: null,
+                    INP: null,
+                }),
             },
         ],
     }),
@@ -109,7 +108,7 @@ export const webVitalsToolbarLogic = kea<webVitalsToolbarLogicType>([
                     // If web vitals autocapture is disabled, we don't want to fetch the data
                     // because it's likely we won't have any data
                     if (!values.posthog?.webVitalsAutocapture?.isEnabled) {
-                        return { LCP: null, FCP: null, CLS: null, INP: null } as WebVitalsMetrics
+                        return { LCP: null, FCP: null, CLS: null, INP: null }
                     }
 
                     const result = await toolbarApi.webVitals.get<WebVitalsMetricsResponse>(
@@ -120,7 +119,7 @@ export const webVitalsToolbarLogic = kea<webVitalsToolbarLogicType>([
 
                     // The UI already handles null metrics - any failure degrades to "no data".
                     if (!result.ok) {
-                        return { LCP: null, FCP: null, CLS: null, INP: null } as WebVitalsMetrics
+                        return { LCP: null, FCP: null, CLS: null, INP: null }
                     }
 
                     const json = result.data

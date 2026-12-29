@@ -17,6 +17,7 @@ export function getCoreFilterDefinition(key: string, group: DefinitionGroup): Co
         const { description, ...definition } = DEFINITIONS[group][key]
         return { ...definition, description: description ? transformDescription(description) : undefined }
     }
+
     return getDerivedDefinition(key)
 }
 
@@ -89,6 +90,7 @@ function getSurveyResponseDefinition(suffix: string): CoreFilterDefinition {
             description: `The response value for the ${index}${ordinal} question in the survey.`,
         }
     }
+
     return {
         label: `Survey response (${suffix.slice(0, SHORT_ID_LENGTH)}…)`,
         description: `Response for survey question with ID "${suffix}".`,

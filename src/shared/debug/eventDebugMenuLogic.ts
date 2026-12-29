@@ -20,6 +20,7 @@ function tryRegexMatch(text: string, pattern: string): boolean {
             return text.toLowerCase().includes(pattern.toLowerCase())
         }
     }
+
     // Plain case-insensitive substring match
     return text.toLowerCase().includes(pattern.toLowerCase())
 }
@@ -174,6 +175,7 @@ export const eventDebugMenuLogic = kea<eventDebugMenuLogicType>([
                     if (enabled) {
                         return state.includes(eventType) ? state : [...state, eventType]
                     }
+
                     return state.filter((t) => t !== eventType)
                 },
             },
@@ -223,6 +225,7 @@ export const eventDebugMenuLogic = kea<eventDebugMenuLogicType>([
                     } else {
                         next.add(eventId)
                     }
+
                     return next
                 },
                 clearEvents: () => new Set<string>(),
@@ -246,6 +249,7 @@ export const eventDebugMenuLogic = kea<eventDebugMenuLogicType>([
                     // Show events minus anything buffered since pause
                     return events.slice(bufferedEvents.length)
                 }
+
                 return events
             },
         ],
@@ -256,6 +260,7 @@ export const eventDebugMenuLogic = kea<eventDebugMenuLogicType>([
                     if (searchText && !tryRegexMatch(e.event, searchText)) {
                         return false
                     }
+
                     return true
                 })
             },
@@ -290,6 +295,7 @@ export const eventDebugMenuLogic = kea<eventDebugMenuLogicType>([
                 if (pinnedEventIds.size === 0) {
                     return []
                 }
+
                 return activeFilteredEvents.filter((e: EventType) => e.uuid && pinnedEventIds.has(e.uuid))
             },
         ],
@@ -300,6 +306,7 @@ export const eventDebugMenuLogic = kea<eventDebugMenuLogicType>([
                 if (pinnedEventIds.size === 0) {
                     return activeFilteredEvents
                 }
+
                 return activeFilteredEvents.filter((e: EventType) => !e.uuid || !pinnedEventIds.has(e.uuid))
             },
         ],
@@ -315,6 +322,7 @@ export const eventDebugMenuLogic = kea<eventDebugMenuLogicType>([
                 if (!expandedEvent) {
                     return []
                 }
+
                 const allProperties = events.find((e) => e.uuid === expandedEvent)?.properties
                 if (!allProperties) {
                     return []
