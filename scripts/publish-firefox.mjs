@@ -30,15 +30,21 @@ if (!issuer || !secret) {
 
 /** AMO takes a short-lived token that the caller signs, a new one for each request. */
 function createToken() {
+    /** @param {object} value */
     const encode = (value) => Buffer.from(JSON.stringify(value)).toString('base64url')
     const issuedAt = Math.floor(Date.now() / 1000)
     const payload = { iss: issuer, jti: randomUUID(), iat: issuedAt, exp: issuedAt + TOKEN_LIFETIME_SECONDS }
     const content = `${encode({ alg: 'HS256', typ: 'JWT' })}.${encode(payload)}`
-    const signature = createHmac('sha256', secret).update(content).digest('base64url')
+    const signature = createHmac('sha256', String(secret)).update(content).digest('base64url')
     return `${content}.${signature}`
 }
 
-/** @returns {Promise<any>} The answer, or `null` when AMO doesn't have what the path names. */
+/**
+ * @param {'GET' | 'POST' | 'PATCH'} method
+ * @param {string} apiPath
+ * @param {object} [body]
+ * @returns {Promise<any>} The answer, or `null` when AMO doesn't have what the path names.
+ */
 async function callAmo(method, apiPath, body) {
     const isForm = body instanceof FormData
     const response = await fetch(`${AMO_URL}/api/v5/addons/${apiPath}`, {
@@ -59,6 +65,11 @@ async function callAmo(method, apiPath, body) {
     return JSON.parse(text)
 }
 
+/**
+ * @param {string} field
+ * @param {string} filePath
+ * @param {Record<string, string>} [otherFields]
+ */
 function fileForm(field, filePath, otherFields = {}) {
     const form = new FormData()
     for (const [name, value] of Object.entries(otherFields)) {
@@ -78,7 +89,9 @@ async function uploadAndValidate() {
         throw new Error('addons.mozilla.org did not finish the validation in time')
     }
     if (!upload.valid) {
-        const errors = upload.validation?.messages?.filter(({ type }) => type === 'error')
+        const errors = upload.validation?.messages?.filter(
+            (/** @type {{ type: string }} */ { type }) => type === 'error'
+        )
         throw new Error(`addons.mozilla.org refused the package: ${JSON.stringify(errors, null, 2)}`)
     }
     return upload.uuid

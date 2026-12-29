@@ -145,7 +145,7 @@ const firefoxFolderPlugin = {
 
 const contexts = await Promise.all(
     builds.map((options) =>
-        context(watch ? { ...options, plugins: [...options.plugins, firefoxFolderPlugin] } : options)
+        context(watch ? { ...options, plugins: [...(options.plugins ?? []), firefoxFolderPlugin] } : options)
     )
 )
 if (watch) {

@@ -29,9 +29,11 @@ jobs:
             - run: pnpm install --frozen-lockfile
             - run: pnpm typecheck
             - run: pnpm lint
+            - run: pnpm lint:unused
             - run: pnpm format:check
             - run: pnpm test
             - run: pnpm build
+            - run: pnpm check:package
 
             # GitHub zips the folder, so a reviewer can unzip it and load it in the browser.
             - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -46,6 +48,18 @@ jobs:
                   path: dist/firefox
                   if-no-files-found: error
                   retention-days: 14
+
+    workflows:
+        name: Check the workflows
+        runs-on: ubuntu-24.04
+        timeout-minutes: 5
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+            - run: pipx run actionlint-py==1.7.12.24
+            # Offline, because its online checks need a token.
+            - run: pipx run zizmor==1.34.0 --offline .github
 
     browser:
         name: Test in Chromium

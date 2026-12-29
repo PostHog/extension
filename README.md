@@ -56,7 +56,7 @@ pnpm dev               # rebuild dist/chrome and dist/firefox on change
 pnpm build             # production build, and the zip for each store
 pnpm typecheck
 pnpm lint
-pnpm format
+pnpm lint:fix          # fix lint and format
 pnpm test              # unit tests
 pnpm test:e2e          # the built extension in every browser, against a local mock of PostHog
 pnpm test:e2e:chrome   # only in Chromium
@@ -66,6 +66,9 @@ pnpm test:e2e:firefox  # only in Firefox
 `pnpm test:e2e:chrome` needs Playwright's Chromium: `pnpm exec playwright install --no-shell chromium`.
 To use another Chromium or Chrome for Testing, set `CHROMIUM_PATH` to its executable.
 `pnpm test:e2e:firefox` uses the Firefox on your computer, or downloads one. To use another version, set `FIREFOX_VERSION`, for example to `140.0`.
+
+`pnpm install` adds a pre-commit hook that fixes lint and format in the files you commit.
+CI also runs `pnpm lint:unused` for unused code, and `pnpm check:package` for the packages in `dist`.
 
 Both tests replace `dist` with a build for the mock, so run `pnpm build` again afterwards.
 

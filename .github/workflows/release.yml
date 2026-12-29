@@ -50,6 +50,7 @@ jobs:
                   ref: ${{ github.sha }}
                   sparse-checkout: .sampo/changesets
                   sparse-checkout-cone-mode: false
+                  persist-credentials: false
 
             - name: Check for changesets
               id: check

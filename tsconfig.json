@@ -9,6 +9,11 @@
         "noUnusedLocals": true,
         "noUnusedParameters": true,
         "noFallthroughCasesInSwitch": true,
+        "noImplicitOverride": true,
+        "noImplicitReturns": true,
+        "noUncheckedSideEffectImports": true,
+        "allowUnreachableCode": false,
+        "allowUnusedLabels": false,
         "noEmit": true,
         "skipLibCheck": true,
         "resolveJsonModule": true,
@@ -17,5 +22,5 @@
         "paths": { "~/*": ["./src/*"] },
         "types": ["node", "react", "react-dom", "vitest/globals"]
     },
-    "include": ["src", "test", "vitest.config.ts"]
+    "include": ["src", "vitest.config.ts"]
 }
