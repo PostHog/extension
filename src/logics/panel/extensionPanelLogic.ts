@@ -13,6 +13,7 @@ import {
     setStoredUiHost,
 } from '~/browser/extensionBrowser'
 import { onSessionEnd } from '~/browser/sessionEnd'
+import { type SiteAccess, getSiteAccess, requestSitePermission } from '~/browser/siteAccess'
 import { isUsageDataAllowed, onUsageDataConsentChange } from '~/browser/usageDataConsent'
 import type { ExtensionFeatureKey } from '~/components/panel/extensionPageTools'
 import { type ToolbarProject, toolbarAppPath } from '~/lib/toolbar/toolbarProject'
@@ -64,6 +65,7 @@ export interface extensionPanelLogicValues {
     projectUrl: (path: string) => string
     settingsExpanded: boolean
     settingsNeeded: boolean
+    siteAccess: SiteAccess | null
     tabId: number | null
     tabUrl: string | null | undefined
     uiHost: string
@@ -71,6 +73,9 @@ export interface extensionPanelLogicValues {
 }
 
 export interface extensionPanelLogicActions {
+    loadSiteAccess: () => {
+        value: true
+    }
     disconnectProject: (teamId: number) => {
         teamId: number
     }
@@ -105,6 +110,9 @@ export interface extensionPanelLogicActions {
     requestHostPermission: () => {
         value: true
     }
+    requestSitePermission: () => {
+        value: true
+    }
     retry: () => {
         value: true
     }
@@ -113,6 +121,9 @@ export interface extensionPanelLogicActions {
     }
     setSettingsExpanded: (expanded: boolean) => {
         expanded: boolean
+    }
+    setSiteAccess: (siteAccess: SiteAccess) => {
+        siteAccess: SiteAccess
     }
     setTab: (
         tabId: number | null,
@@ -146,7 +157,8 @@ export interface extensionPanelLogicMeta {
             tabUrl: string | null | undefined,
             uiHost: string,
             hostPermission: boolean | null,
-            panelContext: PanelContextResponse | null
+            panelContext: PanelContextResponse | null,
+            siteAccess: SiteAccess | null
         ) => ExtensionPanelState
         settingsNeeded: (panelState: ExtensionPanelState) => boolean
         openableAuthorizedUrls: (context: PanelContext | null) => string[]
@@ -168,6 +180,9 @@ export const extensionPanelLogic = kea<extensionPanelLogicType>([
         setUsageDataAllowed: (allowed: boolean) => ({ allowed }),
         setHostPermission: (granted: boolean) => ({ granted }),
         requestHostPermission: true,
+        setSiteAccess: (siteAccess: SiteAccess) => ({ siteAccess }),
+        loadSiteAccess: true,
+        requestSitePermission: true,
         switchProject: (teamId: number) => ({ teamId }),
         disconnectProject: (teamId: number) => ({ teamId }),
         openProjectPath: (path: string) => ({ path }),
@@ -214,6 +229,16 @@ export const extensionPanelLogic = kea<extensionPanelLogicType>([
         ],
     })),
     reducers({
+        siteAccess: [
+            null as SiteAccess | null,
+            {
+                setSiteAccess: (_, { siteAccess }) => siteAccess,
+                setUiHost: () => null,
+                switchProject: () => null,
+                disconnectProject: () => null,
+                retry: () => null,
+            },
+        ],
         panelContext: {
             setUiHost: () => null,
             switchProject: () => null,
@@ -259,13 +284,15 @@ export const extensionPanelLogic = kea<extensionPanelLogicType>([
             (context: PanelContext | null): ToolbarEntitlements | null => context?.entitlements ?? null,
         ],
         panelState: [
-            (s) => [s.tabUrl, s.uiHost, s.hostPermission, s.panelContext],
+            (s) => [s.tabUrl, s.uiHost, s.hostPermission, s.panelContext, s.siteAccess],
             (
                 tabUrl: string | null | undefined,
                 uiHost: string,
                 hostPermission: boolean | null,
-                panelContext: PanelContextResponse | null
-            ): ExtensionPanelState => getExtensionPanelState({ tabUrl, uiHost, hostPermission, context: panelContext }),
+                panelContext: PanelContextResponse | null,
+                siteAccess: SiteAccess | null
+            ): ExtensionPanelState =>
+                getExtensionPanelState({ tabUrl, uiHost, hostPermission, context: panelContext, siteAccess }),
         ],
         settingsNeeded: [
             (s) => [s.panelState],
@@ -295,6 +322,21 @@ export const extensionPanelLogic = kea<extensionPanelLogicType>([
             const granted = await requestHostPermission(uiHost)
             if (values.uiHost === uiHost) {
                 actions.setHostPermission(granted)
+            }
+        },
+        requestSitePermission: async () => {
+            // No await before this call either.
+            await requestSitePermission(values.siteAccess?.patterns ?? []).catch(() => undefined)
+            const tab = await getActiveTab()
+            // The browser says the tab's URL only now.
+            actions.setTab(tab?.id ?? null, tab?.url ?? null)
+            actions.loadSiteAccess()
+        },
+        loadSiteAccess: async (_, breakpoint) => {
+            if (values.context) {
+                const siteAccess = await getSiteAccess(values.context.authorizedUrls)
+                breakpoint()
+                actions.setSiteAccess(siteAccess)
             }
         },
         setHostPermission: ({ granted }) => {
@@ -329,6 +371,8 @@ export const extensionPanelLogic = kea<extensionPanelLogicType>([
                 // Evaluates rollout flags for this person, which sends the ID to PostHog.
                 toolbarPosthogJS.identify(values.context.distinctId)
             }
+
+            actions.loadSiteAccess()
         },
         switchProject: async ({ teamId }) => {
             const { uiHost } = values
@@ -355,7 +399,7 @@ export const extensionPanelLogic = kea<extensionPanelLogicType>([
         },
         openAuthorizedUrl: ({ url }) => {
             toolbarPosthogJS.capture('toolbar extension authorized url opened', { panel_state: values.panelState.kind })
-            // The side panel belongs to the window, so it stays open on the new tab and follows it.
+            // The panel follows one browser window, so it stays open and shows the new tab.
             void openTab(url)
         },
         openFeature: ({ feature, path }) => {

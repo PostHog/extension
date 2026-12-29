@@ -76,16 +76,23 @@ export async function createAuthorizationRequest(uiHost: string, redirectUri: st
     return { url: url.toString(), state, verifier, redirectUri }
 }
 
+/** Whether PostHog redirected to this URL to answer this request. */
+export function isCallbackFor(url: string, { redirectUri, state }: AuthorizationRequest): boolean {
+    const { origin, pathname, searchParams } = new URL(url)
+    return origin + pathname === redirectUri && searchParams.get('state') === state
+}
+
 /** Returns the code, or null when the callback does not answer this request. */
 export function readAuthorizationCode(
     callbackUrl: string,
-    { state, redirectUri }: AuthorizationRequest,
+    request: AuthorizationRequest,
     uiHost: string
 ): string | null {
-    const callback = new URL(callbackUrl)
-    if (callback.origin + callback.pathname !== redirectUri || callback.searchParams.get('state') !== state) {
+    if (!isCallbackFor(callbackUrl, request)) {
         return null
     }
+
+    const callback = new URL(callbackUrl)
 
     if (!isIssuerAccepted(callback.searchParams.get('iss'), uiHost) || callback.searchParams.has('error')) {
         return null

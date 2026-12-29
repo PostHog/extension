@@ -55,10 +55,16 @@ const FILES = {
 }
 
 /** A website with a strict policy, so the tools must not depend on what a site allows. */
-export async function startTestSite() {
+export async function startTestSite({ imageSources = "'self'" } = {}) {
     const server = http.createServer((request, response) => {
         const { headers, content } = FILES[request.url] ?? FILES['/']
-        response.writeHead(200, headers).end(content)
+        const policy = headers['Content-Security-Policy']
+        response
+            .writeHead(200, {
+                ...headers,
+                ...(policy && { 'Content-Security-Policy': `${policy}; img-src ${imageSources}` }),
+            })
+            .end(content)
     })
     await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
 

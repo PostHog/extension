@@ -1,4 +1,4 @@
-import { extensionBrowser } from '~/browser/extensionApi'
+import { type IdentityApi, extensionBrowser, isSafari } from '~/browser/extensionApi'
 import { announceSessionEnd } from '~/browser/sessionEnd'
 import type { SessionKey, SignInFailure } from '~/messaging/backgroundMessages'
 
@@ -14,13 +14,19 @@ import {
     singleScopedTeam,
 } from './oauth'
 import { StoredSession, getSession, replaceSession, saveSession, sessionId } from './sessionStore'
+import { type PendingSignIn, openSignInWindow } from './signInWindow'
 
 const PUBLISHED_CLIENT_ID = 'https://posthog.com/.well-known/oauth/browser-extension/client-metadata.json'
 
 // The published client allows only these. Each browser derives its own from the extension's ID in its store.
 const CHROME_REDIRECT_URI = 'https://khajokjedaapggnioajbdaoaaedaaoeg.chromiumapp.org/'
 const FIREFOX_REDIRECT_URI = 'https://0fcf7801b0630b8dd302c9836fa93039fe3bbeb9.extensions.allizom.org/'
-const PUBLISHED_REDIRECT_URIS = [CHROME_REDIRECT_URI, FIREFOX_REDIRECT_URI]
+const PUBLISHED_REDIRECT_URIS = [
+    CHROME_REDIRECT_URI,
+    FIREFOX_REDIRECT_URI,
+    // A page on posthog.com, because Safari gives extensions no redirect URL.
+    __POSTHOG_EXTENSION_SAFARI_REDIRECT_URI__,
+]
 
 // What Chrome, then Firefox, says when the sign-in page doesn't load.
 const PAGE_FAILED_MESSAGES = ['could not be loaded', 'Invalid request']
@@ -43,35 +49,57 @@ function toStoredSession(tokens: IssuedTokens): StoredSession {
     }
 }
 
+export type SignInResult = { status: 'signed-in'; teamId: number } | { status: 'failed'; reason: SignInFailure }
+
 let signInInProgress = false
 
-/** Opens PostHog's consent screen, where the person picks a project. Call it only for a click: it opens a window. */
-export async function signIn(
-    uiHost: string
-): Promise<{ status: 'signed-in'; teamId: number } | { status: 'failed'; reason: SignInFailure }> {
+/**
+ * Opens PostHog's consent screen, where the person picks a project. Call it only for a click: it opens a window.
+ * `waiting` means that `listenForSignIns` reports the result.
+ */
+export async function signIn(uiHost: string): Promise<SignInResult | { status: 'waiting' }> {
     if (signInInProgress) {
         return { status: 'failed', reason: 'cancelled' }
     }
 
     signInInProgress = true
     try {
-        return { status: 'signed-in', teamId: await requestSession(uiHost) }
+        const browser = extensionBrowser
+        const request = await createAuthorizationRequest(uiHost, getRedirectUri())
+        // Safari has no `identity`.
+        if (isSafari(browser)) {
+            const isOpen = await openSignInWindow(browser, uiHost, request)
+            return isOpen ? { status: 'waiting' } : { status: 'failed', reason: 'cancelled' }
+        }
+
+        return await finishSignIn({ uiHost, request }, await openAuthorizationPage(browser.identity, request.url))
     } catch (error) {
-        return { status: 'failed', reason: error instanceof SignInError ? error.reason : 'rejected' }
+        return toFailure(error)
     } finally {
         signInInProgress = false
     }
 }
 
-/** Signs in and returns the project the person chose. */
-async function requestSession(uiHost: string): Promise<number> {
-    const redirectUri = extensionBrowser.identity.getRedirectURL()
-    if (CLIENT_ID === PUBLISHED_CLIENT_ID && !PUBLISHED_REDIRECT_URIS.includes(redirectUri)) {
-        throw new SignInError('unregistered-extension')
+const toFailure = (error: unknown): SignInResult => ({
+    status: 'failed',
+    reason: error instanceof SignInError ? error.reason : 'rejected',
+})
+
+/** Stores the tokens for the URL that PostHog redirected to, which is undefined when the person closed the window. */
+export async function finishSignIn(signIn: PendingSignIn, callbackUrl: string | undefined): Promise<SignInResult> {
+    try {
+        return { status: 'signed-in', teamId: await redeemCallback(signIn, callbackUrl) }
+    } catch (error) {
+        return toFailure(error)
+    }
+}
+
+async function redeemCallback({ uiHost, request }: PendingSignIn, callbackUrl: string | undefined): Promise<number> {
+    if (!callbackUrl || new URL(callbackUrl).searchParams.get('error') === 'access_denied') {
+        throw new SignInError('cancelled')
     }
 
-    const request = await createAuthorizationRequest(uiHost, redirectUri)
-    const code = readAuthorizationCode(await openAuthorizationPage(request.url), request, uiHost)
+    const code = readAuthorizationCode(callbackUrl, request, uiHost)
     if (!code) {
         throw new SignInError('rejected')
     }
@@ -86,26 +114,26 @@ async function requestSession(uiHost: string): Promise<number> {
     return teamId
 }
 
-async function openAuthorizationPage(url: string): Promise<string> {
-    let callbackUrl: string | undefined
+function getRedirectUri(): string {
+    const redirectUri = isSafari(extensionBrowser)
+        ? __POSTHOG_EXTENSION_SAFARI_REDIRECT_URI__
+        : extensionBrowser.identity.getRedirectURL()
+    if (CLIENT_ID === PUBLISHED_CLIENT_ID && !PUBLISHED_REDIRECT_URIS.includes(redirectUri)) {
+        throw new SignInError('unregistered-extension')
+    }
+
+    return redirectUri
+}
+
+async function openAuthorizationPage(identity: IdentityApi, url: string): Promise<string | undefined> {
     try {
-        callbackUrl = await extensionBrowser.identity.launchWebAuthFlow({ url, interactive: true })
+        return await identity.launchWebAuthFlow({ url, interactive: true })
     } catch (error) {
         // Browsers tell the two apart only in the message.
         const pageFailed =
             error instanceof Error && PAGE_FAILED_MESSAGES.some((message) => error.message.includes(message))
         throw new SignInError(pageFailed ? 'page-unavailable' : 'cancelled')
     }
-
-    if (!callbackUrl) {
-        throw new SignInError('cancelled')
-    }
-
-    if (new URL(callbackUrl).searchParams.get('error') === 'access_denied') {
-        throw new SignInError('cancelled')
-    }
-
-    return callbackUrl
 }
 
 /** `signed-out` means the person must sign in again. `unavailable` means a later try can work. */

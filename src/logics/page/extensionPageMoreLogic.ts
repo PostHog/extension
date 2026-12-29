@@ -2,6 +2,7 @@ import { MakeLogicType, actions, afterMount, connect, kea, listeners, path, prop
 import { loaders } from 'kea-loaders'
 import type { PostHog } from 'posthog-js'
 
+import { readAsDataUrl } from '~/lib/utils/readAsDataUrl'
 import type { PagePosthogBridge } from '~/messaging/pagePosthogBridge'
 import type { PageDebugInfo, PageToolbarMoreState } from '~/messaging/pageToolbarBridge'
 import {
@@ -62,8 +63,8 @@ export interface extensionPageMoreLogicActions {
     closeModal: () => {
         value: true
     } // screenshotUploadLogic
-    openModal: (previewUrl: string) => {
-        previewUrl: string
+    openModal: (screenshot: Blob) => {
+        screenshot: Blob
     } // screenshotUploadLogic
     submitUpload: (_: any) => any // screenshotUploadLogic
     submitUploadFailure: (
@@ -306,9 +307,10 @@ export const extensionPageMoreLogic = kea<extensionPageMoreLogicType>([
             },
             setPiiMaskingEnabled: applyPiiMasking,
             setPiiMaskingColor: applyPiiMasking,
-            openModal: async ({ previewUrl }) => {
+            openModal: async ({ screenshot }) => {
                 try {
-                    actions.setScreenshotPreview(await jpegDataUrl(previewUrl, SCREENSHOT_PREVIEW_WIDTH))
+                    const imageUrl = await readAsDataUrl(screenshot)
+                    actions.setScreenshotPreview(await jpegDataUrl(imageUrl, SCREENSHOT_PREVIEW_WIDTH))
                 } catch {
                     actions.takeScreenshotFailure("Couldn't read the screenshot")
                 }

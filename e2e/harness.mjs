@@ -48,8 +48,8 @@ export function screenshotPath(name) {
 }
 
 /** Starts a website, a mock of PostHog and a proxy that blocks the internet, and builds the extension for them. */
-export async function startTest() {
-    const site = await startTestSite()
+export async function startTest(siteOptions) {
+    const site = await startTestSite(siteOptions)
     const postHog = await startMockPostHog(new URL(site.url).origin)
     const proxy = await startBlockingProxy()
 
@@ -57,7 +57,11 @@ export async function startTest() {
     execFileSync('node', ['scripts/build.mjs'], {
         cwd: root,
         stdio: 'inherit',
-        env: { ...process.env, EXTENSION_OAUTH_CLIENT_ID: 'https://client.example/metadata.json' },
+        env: {
+            ...process.env,
+            EXTENSION_OAUTH_CLIENT_ID: 'https://client.example/metadata.json',
+            EXTENSION_SAFARI_REDIRECT_URI: `${postHog.origin}/signed-in`,
+        },
     })
 
     const stop = () => {

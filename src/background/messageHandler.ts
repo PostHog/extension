@@ -22,7 +22,9 @@ import { bindTab, handleApiRequest } from './pageApi'
 import { connectProject, disconnectProject, loadPanelContext } from './panelContext'
 
 function isPanel(sender: MessageSender): boolean {
-    return sender.id === extensionBrowser.runtime.id && sender.url === extensionBrowser.runtime.getURL('panel.html')
+    // In Safari the panel's URL also carries the window it belongs to.
+    const [page] = (sender.url ?? '').split('?')
+    return sender.id === extensionBrowser.runtime.id && page === extensionBrowser.runtime.getURL('panel.html')
 }
 
 /** The site of a content script in a tab's main page, or null for any other sender. */

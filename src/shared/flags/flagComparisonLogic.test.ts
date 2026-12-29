@@ -85,9 +85,6 @@ describe('flagComparisonLogic', () => {
             },
         } as unknown as PostHog
         vi.spyOn(toolbarPosthogJS, 'capture').mockImplementation(() => undefined)
-        let urlCount = 0
-        URL.createObjectURL = vi.fn(() => `blob:capture-${urlCount++}`)
-        URL.revokeObjectURL = vi.fn()
 
         mountLogics()
     })
@@ -99,7 +96,6 @@ describe('flagComparisonLogic', () => {
             secondCapture: () => Promise.reject(new Error('Cross-origin font')),
             expectedOverrides: userOverrides,
             expectsComparison: false,
-            revokedUrls: ['blob:capture-0'],
             failureReasons: ['capture_failed'],
         },
         {
@@ -108,7 +104,6 @@ describe('flagComparisonLogic', () => {
             secondCapture: () => Promise.resolve(new Blob(['on page'])),
             expectedOverrides: undefined,
             expectsComparison: true,
-            revokedUrls: [],
             failureReasons: [],
         },
         {
@@ -120,11 +115,10 @@ describe('flagComparisonLogic', () => {
             },
             expectedOverrides: undefined,
             expectsComparison: false,
-            revokedUrls: ['blob:capture-0'],
             failureReasons: ['overrides_changed'],
         },
     ])('$outcome', async (row) => {
-        const { flagOverrides, secondCapture, expectedOverrides, expectsComparison, revokedUrls } = row
+        const { flagOverrides, secondCapture, expectedOverrides, expectsComparison } = row
         persisted.$override_feature_flags = flagOverrides
         vi.mocked(captureElementScreenshot)
             .mockResolvedValueOnce(new Blob(['off']))
@@ -136,8 +130,9 @@ describe('flagComparisonLogic', () => {
             $override_feature_flags: expectedOverrides,
             $override_feature_flag_payloads: userPayloads,
         })
-        expect(logic.values.comparison !== null).toBe(expectsComparison)
-        expect(vi.mocked(URL.revokeObjectURL).mock.calls.map(([url]) => url)).toEqual(revokedUrls)
+        expect(logic.values.comparison?.captures.map(({ url }) => url.split(':')[0]) ?? null).toEqual(
+            expectsComparison ? ['data', 'data'] : null
+        )
         expect(failureReasons()).toEqual(row.failureReasons)
     })
 

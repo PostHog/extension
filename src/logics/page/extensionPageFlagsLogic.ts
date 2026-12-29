@@ -278,7 +278,7 @@ export const extensionPageFlagsLogic = kea<extensionPageFlagsLogicType>([
             } catch {
                 actions.setComparisonError('capture_failed')
             } finally {
-                // The data URLs replace the object URLs, so this frees the page's copies.
+                // The panel has its own smaller copies now, so this frees the page's full ones.
                 flagComparisonLogic.actions.closeComparison()
             }
         },

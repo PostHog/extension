@@ -6,6 +6,8 @@ import type { ToolbarEntitlements } from '~/types'
 
 export const WAKE_MESSAGE = 'posthog-extension:wake'
 export const CONNECT_MESSAGE = 'posthog-extension:connect'
+/** From the background to every panel. */
+export const SIGN_IN_FINISHED_MESSAGE = 'posthog-extension:sign-in-finished'
 export const PANEL_CONTEXT_MESSAGE = 'posthog-extension:panel-context'
 export const SELECT_PROJECT_MESSAGE = 'posthog-extension:select-project'
 export const DISCONNECT_PROJECT_MESSAGE = 'posthog-extension:disconnect-project'
@@ -80,7 +82,15 @@ export type SignInFailure =
     /** PostHog redirects to the published extension only, and this copy has another ID. */
     | 'unregistered-extension'
 
-export type SignInResponse = { status: 'signed-in' } | { status: 'failed'; reason: SignInFailure }
+export type SignInFinished = { status: 'signed-in' } | { status: 'failed'; reason: SignInFailure }
+
+/** `waiting` means that `SignInFinishedMessage` brings the result. Only Safari needs it. */
+export type SignInResponse = SignInFinished | { status: 'waiting' }
+
+export interface SignInFinishedMessage {
+    type: typeof SIGN_IN_FINISHED_MESSAGE
+    response: SignInFinished
+}
 
 /** Chrome serializes extension messages as JSON, so files travel as base64. */
 export type FormField =

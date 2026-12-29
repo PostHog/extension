@@ -35,6 +35,12 @@ describe('handleMessage', () => {
         await expect(handleMessage(apiRequest, PAGE)).resolves.toMatchObject({ kind: 'response', status: 200 })
     })
 
+    test('knows the panel when its URL names the window it follows', async () => {
+        await expect(handleMessage({ type: WAKE_MESSAGE }, { ...PANEL, url: `${PANEL.url}?window=3` })).resolves.toBe(
+            true
+        )
+    })
+
     test('answers the panel without the tokens', async () => {
         const answer = await handleMessage({ type: PANEL_CONTEXT_MESSAGE, uiHost: KEY.uiHost }, PANEL)
 

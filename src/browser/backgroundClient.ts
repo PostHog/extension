@@ -1,4 +1,5 @@
 import { delay } from '~/lib/utils/async'
+import { asRecord } from '~/lib/utils/records'
 import {
     API_REQUEST_MESSAGE,
     ApiRequest,
@@ -11,7 +12,9 @@ import {
     PanelContextResponse,
     PanelMessage,
     SELECT_PROJECT_MESSAGE,
+    SIGN_IN_FINISHED_MESSAGE,
     SessionKey,
+    SignInFinished,
     SignInResponse,
     TabBinding,
     WAKE_MESSAGE,
@@ -68,6 +71,20 @@ export async function connect(uiHost: string): Promise<SignInResponse> {
     await send({ type: WAKE_MESSAGE })
 
     return (await send({ type: CONNECT_MESSAGE, uiHost })) as SignInResponse
+}
+
+/** Returns a function that removes the listener. */
+export function onSignInFinished(handler: (response: SignInFinished) => void): () => void {
+    const { onMessage } = extensionBrowser.runtime
+    const listener = (message: unknown): void => {
+        const { type, response } = asRecord(message)
+        if (type === SIGN_IN_FINISHED_MESSAGE) {
+            handler(response as SignInFinished)
+        }
+    }
+
+    onMessage.addListener(listener)
+    return () => onMessage.removeListener(listener)
 }
 
 /** What the panel shows for this host: the current project, and the others the person connected. */

@@ -4,7 +4,6 @@ import { PAGE_TOOLBAR_PORT } from '~/messaging/pageToolbarBridge'
 
 import {
     type ChromeExtensionApi,
-    type ExtensionPermissions,
     ExtensionPort,
     ExtensionTab,
     ExternalMessageSender,
@@ -14,26 +13,33 @@ import {
     isChrome,
     isFirefox,
 } from './extensionApi'
+import { followedWindowId, openPanelInWindow } from './panelWindow'
 import { readPrivate, writePrivate } from './privateStorage'
+import { connectOrigins } from './siteAccess'
 
 // pinned: extension storage key, renaming it resets the saved PostHog host
 const UI_HOST_STORAGE_KEY = 'posthogUiHost'
 
 const CONTENT_SCRIPT_FILE = 'content.js'
 
+/** Each browser shows the panel in another place: Chrome's side panel, Firefox's sidebar, or a window in Safari. */
 export function openPanelFromToolbarButton(): void {
-    if (isFirefox(extensionBrowser)) {
-        // Firefox has a sidebar instead of Chrome's side panel, and opens it only from a click listener.
+    if (isChrome(extensionBrowser)) {
+        void extensionBrowser.sidePanel.setPanelBehavior({ openPanelOnActionClick: true })
+    } else if (isFirefox(extensionBrowser)) {
+        // Firefox opens its sidebar only from a click listener.
         const { action, sidebarAction } = extensionBrowser
         action.onClicked.addListener(() => void sidebarAction.toggle())
     } else {
-        void extensionBrowser.sidePanel.setPanelBehavior({ openPanelOnActionClick: true })
+        // Safari has no place for a panel next to the page.
+        openPanelInWindow(extensionBrowser)
     }
 }
 
 /**
  * Answers the PostHog app, which the manifest lets message the extension through `externally_connectable`. Firefox
- * ignores that key and lets every other extension send these messages instead, so there nothing listens.
+ * ignores that key and lets every other extension send these messages instead, so there nothing listens. The app looks
+ * for the extension only by its Chrome ID, so nothing listens in Safari either.
  */
 export function listenForAppMessages(): void {
     if (!isChrome(extensionBrowser)) {
@@ -108,22 +114,22 @@ function isWebUrl(url: string): boolean {
 }
 
 export async function getActiveTab(): Promise<ExtensionTab | null> {
-    const [tab] = await extensionBrowser.tabs.query({ active: true, currentWindow: true })
+    const [tab] = await extensionBrowser.tabs.query({ active: true, windowId: await followedWindowId() })
     return tab ?? null
 }
 
 /** Returns a function that removes the listeners. */
 export function onActiveTabChange(handler: (tab: ExtensionTab | null) => void): () => void {
-    let panelWindowId: number | undefined
-    void extensionBrowser.windows.getCurrent().then((panelWindow) => {
-        panelWindowId = panelWindow.id
+    let followedId: number | undefined
+    void followedWindowId().then((id) => {
+        followedId = id
     })
 
     const readActiveTab = (): void => void getActiveTab().then(handler, () => handler(null))
 
     // Until the panel knows its window, any change can be in it, so it reads its active tab again.
     const onActivated = ({ windowId }: TabActiveInfo): void => {
-        if (panelWindowId === undefined || windowId === panelWindowId) {
+        if (followedId === undefined || windowId === followedId) {
             readActiveTab()
         }
     }
@@ -138,9 +144,9 @@ export function onActiveTabChange(handler: (tab: ExtensionTab | null) => void): 
             return
         }
 
-        if (panelWindowId === undefined) {
+        if (followedId === undefined) {
             readActiveTab()
-        } else if (tab.windowId === panelWindowId) {
+        } else if (tab.windowId === followedId) {
             handler(tab)
         }
     }
@@ -154,7 +160,7 @@ export function onActiveTabChange(handler: (tab: ExtensionTab | null) => void): 
 }
 
 export async function openTab(url: string): Promise<void> {
-    await extensionBrowser.tabs.create({ url })
+    await extensionBrowser.tabs.create({ url, windowId: await followedWindowId() })
 }
 
 /** Private, because the extension sends its tokens to this host. */
@@ -167,20 +173,14 @@ export async function setStoredUiHost(uiHost: string): Promise<void> {
     await writePrivate(UI_HOST_STORAGE_KEY, uiHost)
 }
 
-function originPattern(uiHost: string): ExtensionPermissions {
-    // A pattern without a port matches the host on every port.
-    const { protocol, hostname } = new URL(uiHost)
-    return { origins: [`${protocol}//${hostname}/*`] }
-}
-
-/** The manifest asks for every site, but the user can take access back for a site in the browser's settings. */
+/** Safari starts without access to any site, and in every browser the person can take it back. */
 export async function hasHostPermission(uiHost: string): Promise<boolean> {
-    return await extensionBrowser.permissions.contains(originPattern(uiHost))
+    return await extensionBrowser.permissions.contains({ origins: connectOrigins(uiHost) })
 }
 
 /** Must run inside the click handler: browsers show the permission prompt only for a user gesture. */
-export async function requestHostPermission(url: string): Promise<boolean> {
-    return await extensionBrowser.permissions.request(originPattern(url))
+export async function requestHostPermission(uiHost: string): Promise<boolean> {
+    return await extensionBrowser.permissions.request({ origins: connectOrigins(uiHost) })
 }
 
 const DOCUMENT_ID_KEY = '__posthogExtensionDocumentId'

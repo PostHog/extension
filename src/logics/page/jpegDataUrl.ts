@@ -1,4 +1,4 @@
-/** Draws an image into a JPEG data URL, which can cross the extension port, unlike the page's object URLs. */
+/** Draws an image into a smaller JPEG data URL, which can cross the extension port. */
 export async function jpegDataUrl(imageUrl: string, maxWidth: number): Promise<string> {
     const image = new Image()
     image.src = imageUrl

@@ -1,4 +1,5 @@
 import { extensionBrowser } from '~/browser/extensionApi'
+import { createQueue } from '~/lib/utils/async'
 
 const DATABASE_NAME = 'posthog'
 const OBJECT_STORE_NAME = 'private'
@@ -22,13 +23,11 @@ export async function writePrivate(key: string, value: unknown): Promise<void> {
     await inObjectStore('readwrite', (store) => store.put(value, key))
 }
 
-let lastUpdate: Promise<void> = Promise.resolve()
+const enqueue = createQueue()
 
 /** Updates run one after another, because two at once could undo each other. */
-export function updatePrivate(key: string, change: (value: unknown) => unknown): Promise<void> {
-    const update = lastUpdate.then(async () => await writePrivate(key, change(await readPrivate(key))))
-    lastUpdate = update.catch(() => undefined)
-    return update
+export async function updatePrivate(key: string, change: (value: unknown) => unknown): Promise<void> {
+    await enqueue(async () => await writePrivate(key, change(await readPrivate(key))))
 }
 
 async function inObjectStore<T>(mode: IDBTransactionMode, run: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {

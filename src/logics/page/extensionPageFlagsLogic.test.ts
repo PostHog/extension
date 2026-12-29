@@ -19,7 +19,7 @@ vi.mock('~/shared/flags/flagComparison', async () => ({
     ...(await vi.importActual<object>('~/shared/flags/flagComparison')),
     waitForPageToSettle: vi.fn(() => Promise.resolve()),
 }))
-vi.mock('./jpegDataUrl', () => ({ jpegDataUrl: vi.fn((url: string) => Promise.resolve(`data:${url}`)) }))
+vi.mock('./jpegDataUrl', () => ({ jpegDataUrl: vi.fn((url: string) => Promise.resolve(`small ${url}`)) }))
 
 // A comparison crosses several loaders and listeners, which a loaded CI runner can take longer than `waitFor`'s 1 s for.
 const SLOW_RUNNER_TIMEOUT_MS = 4000
@@ -45,9 +45,6 @@ describe('extensionPageFlagsLogic', () => {
         } as unknown as PostHog
         vi.spyOn(window, 'postMessage').mockImplementation(() => undefined)
         vi.mocked(captureElementScreenshot).mockReset()
-        let capture = 0
-        URL.createObjectURL = vi.fn(() => `blob:capture-${capture++}`)
-        URL.revokeObjectURL = vi.fn()
 
         initKeaTests()
         mountSignedInConfig({ posthog })
@@ -101,8 +98,8 @@ describe('extensionPageFlagsLogic', () => {
         await waitFor(() => expect(logic.values.comparison).not.toBeNull(), { timeout: SLOW_RUNNER_TIMEOUT_MS })
 
         expect(logic.values.comparison?.captures.map(({ url }) => url)).toEqual([
-            'data:blob:capture-0',
-            'data:blob:capture-1',
+            expect.stringMatching(/^small data:/),
+            expect.stringMatching(/^small data:/),
         ])
         const unloadRestores = vi
             .mocked(window.postMessage)

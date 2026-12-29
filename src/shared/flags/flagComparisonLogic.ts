@@ -1,4 +1,4 @@
-import { MakeLogicType, actions, beforeUnmount, connect, kea, listeners, path, reducers, selectors } from 'kea'
+import { MakeLogicType, actions, connect, kea, listeners, path, reducers, selectors } from 'kea'
 import { loaders } from 'kea-loaders'
 import type { PostHog } from 'posthog-js/dist/module'
 
@@ -7,6 +7,7 @@ import { toast } from '@posthog/quill'
 import { PromiseTimeoutError } from '~/lib/utils/async'
 import { permanentlyMount } from '~/lib/utils/kea-logic-builders'
 import { objectsEqual } from '~/lib/utils/objects'
+import { readAsDataUrl } from '~/lib/utils/readAsDataUrl'
 import { toolbarConfigLogic } from '~/shared/toolbarConfigLogic'
 import { toolbarPosthogJS } from '~/shared/toolbarPosthogJS'
 
@@ -26,7 +27,7 @@ import { flagsToolbarLogic } from './flagsToolbarLogic'
 export interface FlagComparisonCapture {
     value: string | boolean
     label: string
-    /** An object URL, which the logic revokes when the comparison closes. The extension sends its panel a data URL instead. */
+    /** A data URL, because in Safari the policy of a website can block an object URL. */
     url: string
     width: number
     height: number
@@ -64,10 +65,6 @@ export function comparisonFailureReason(error: unknown): FlagComparisonFailureRe
     }
 
     return 'capture_failed'
-}
-
-function revokeComparison(comparison: FlagComparison | null): void {
-    comparison?.captures.forEach((capture) => URL.revokeObjectURL(capture.url))
 }
 
 export interface flagComparisonLogicValues {
@@ -176,8 +173,6 @@ export const flagComparisonLogic = kea<flagComparisonLogicType>([
                         throw new CaptureStillRunningError()
                     }
 
-                    revokeComparison(values.comparison)
-
                     const states = comparisonStates(flag)
                     const startedAt = performance.now()
                     toolbarPosthogJS.capture('toolbar feature flag comparison started', {
@@ -223,15 +218,12 @@ export const flagComparisonLogic = kea<flagComparisonLogicType>([
                             offBlob ??= blob
                             captures.push({
                                 ...state,
-                                url: URL.createObjectURL(blob),
+                                url: await readAsDataUrl(blob),
                                 width,
                                 height,
                                 sameAsOff: await imagesMatch(offBlob, blob),
                             })
                         }
-                    } catch (error) {
-                        captures.forEach((capture) => URL.revokeObjectURL(capture.url))
-                        throw error
                     } finally {
                         cache.disposables.dispose('restoreOverridesOnPageHide')
                         restoreOverrides()
@@ -246,10 +238,7 @@ export const flagComparisonLogic = kea<flagComparisonLogicType>([
                     })
                     return { flagKey: flag.key, captures, identical }
                 },
-                closeComparison: () => {
-                    revokeComparison(values.comparison)
-                    return null
-                },
+                closeComparison: () => null,
             },
         ],
     })),
@@ -307,9 +296,6 @@ export const flagComparisonLogic = kea<flagComparisonLogicType>([
             })
         },
     })),
-    beforeUnmount(({ values }) => {
-        revokeComparison(values.comparison)
-    }),
     // A comparison writes overrides to the page for several seconds.
     // The logic stays mounted when the flags menu closes, so the `pagehide` restore stays attached
     // and `comparingFlagKey` keeps the override controls disabled until the comparison ends.

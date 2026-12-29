@@ -1,13 +1,15 @@
-import { MakeLogicType, actions, connect, kea, listeners, path, reducers } from 'kea'
+import { MakeLogicType, actions, afterMount, connect, kea, listeners, path, reducers } from 'kea'
 
-import { connect as connectProject } from '~/browser/backgroundClient'
-import type { SignInFailure, SignInResponse } from '~/messaging/backgroundMessages'
+import { connect as connectProject, onSignInFinished } from '~/browser/backgroundClient'
+import type { SignInFailure, SignInFinished } from '~/messaging/backgroundMessages'
 import { toolbarPosthogJS } from '~/shared/toolbarPosthogJS'
 
 import { extensionPanelLogic } from './extensionPanelLogic'
 
 /** `no-answer` means the background worker failed, not PostHog. */
 export type AuthFailure = SignInFailure | 'no-answer'
+
+type SignInResult = SignInFinished | { status: 'failed'; reason: 'no-answer' }
 
 export interface extensionAuthLogicValues {
     uiHost: string // extensionPanelLogic
@@ -16,6 +18,9 @@ export interface extensionAuthLogicValues {
 }
 
 export interface extensionAuthLogicActions {
+    finishSignIn: (result: SignInResult) => {
+        result: SignInResult
+    }
     disconnectProject: (teamId: number) => {
         teamId: number
     } // extensionPanelLogic
@@ -51,8 +56,9 @@ export const extensionAuthLogic = kea<extensionAuthLogicType>([
     actions({
         /** Opens a window, so it takes a click. */
         authenticate: true,
+        finishSignIn: (result: SignInResult) => ({ result }),
         authenticateSuccess: true,
-        /** Null when the person already chose another host, where the reason means nothing. */
+        /** Null when this panel didn't ask, or the person already chose another host. */
         authenticateFailure: (failure: AuthFailure | null) => ({ failure }),
     }),
     reducers({
@@ -71,22 +77,30 @@ export const extensionAuthLogic = kea<extensionAuthLogicType>([
             },
         ],
     }),
-    listeners(({ actions, values }) => ({
+    listeners(({ actions, values, cache }) => ({
         authenticate: async () => {
             const { uiHost } = values
-            const result = await connectProject(uiHost).catch(
-                (): SignInResponse | { status: 'failed'; reason: 'no-answer' } => ({
-                    status: 'failed',
-                    reason: 'no-answer',
+            cache.signInHost = uiHost
+            const result = await connectProject(uiHost).catch((): SignInResult => ({
+                status: 'failed',
+                reason: 'no-answer',
+            }))
+            if (result.status !== 'waiting') {
+                actions.finishSignIn(result)
+            }
+        },
+        finishSignIn: ({ result }) => {
+            const uiHost: string | null = cache.signInHost ?? null
+            cache.signInHost = null
+            if (uiHost !== null) {
+                // pinned: analytics event name
+                toolbarPosthogJS.capture('toolbar extension authenticated', {
+                    status: result.status === 'signed-in' ? 'success' : 'error',
+                    // Every sign-in starts with a click. Insights may still filter on this.
+                    interactive: true,
+                    error: result.status === 'failed' ? result.reason : undefined,
                 })
-            )
-            // pinned: analytics event name
-            toolbarPosthogJS.capture('toolbar extension authenticated', {
-                status: result.status === 'signed-in' ? 'success' : 'error',
-                // Every sign-in starts with a click. Insights may still filter on this.
-                interactive: true,
-                error: result.status === 'failed' ? result.reason : undefined,
-            })
+            }
 
             if (result.status === 'failed') {
                 actions.authenticateFailure(values.uiHost === uiHost ? result.reason : null)
@@ -97,4 +111,10 @@ export const extensionAuthLogic = kea<extensionAuthLogicType>([
             actions.retry()
         },
     })),
+    afterMount(({ actions, cache }) => {
+        // In Safari the result can also be for a panel that closed, so every panel looks for the new project.
+        cache.disposables.add(() => onSignInFinished(actions.finishSignIn), 'signInFinished', {
+            pauseOnPageHidden: false,
+        })
+    }),
 ])

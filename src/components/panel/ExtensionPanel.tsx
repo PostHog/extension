@@ -2,6 +2,7 @@ import { useActions, useValues } from 'kea'
 
 import { Button, Callout, CalloutActions, CalloutContent, CalloutDescription, Spinner } from '@posthog/quill'
 
+import { connectSites } from '~/browser/siteAccess'
 import { Logo } from '~/lib/brand'
 import { extensionPanelLogic } from '~/logics/panel/extensionPanelLogic'
 import type { ExtensionPanelState, UnsupportedPageReason } from '~/logics/panel/extensionPanelState'
@@ -11,6 +12,7 @@ import { ExtensionAuthorizedUrlLinks } from './ExtensionAuthorizedUrlLinks'
 import { ExtensionConnect } from './ExtensionConnect'
 import { ExtensionPageToolbarTools } from './ExtensionPageToolbarTools'
 import { ExtensionPanelSettings } from './ExtensionPanelSettings'
+import { UsageDataQuestion } from './UsageDataQuestion'
 
 const UNSUPPORTED_PAGE_MESSAGES: Record<UnsupportedPageReason, string> = {
     'browser-page': "The extension can't run on this page. Open your website to use it.",
@@ -18,9 +20,24 @@ const UNSUPPORTED_PAGE_MESSAGES: Record<UnsupportedPageReason, string> = {
     'extension-store': "Browsers don't let extensions run on this page. Open your website to use the tools.",
 }
 
+function UncoveredUrls(): JSX.Element | null {
+    const { siteAccess } = useValues(extensionPanelLogic)
+
+    return siteAccess?.uncoveredUrls.length ? (
+        <Callout tone="warning">
+            <CalloutContent>
+                <CalloutDescription>
+                    The extension can't ask for access to {siteAccess.uncoveredUrls.join(' or ')}. Add the exact address
+                    of each website to the authorized URLs in PostHog.
+                </CalloutDescription>
+            </CalloutContent>
+        </Callout>
+    ) : null
+}
+
 function ExtensionPanelBody({ panelState }: { panelState: ExtensionPanelState }): JSX.Element {
     const { uiHost, projectName } = useValues(extensionPanelLogic)
-    const { requestHostPermission, openProjectPath, retry } = useActions(extensionPanelLogic)
+    const { requestHostPermission, requestSitePermission, openProjectPath, retry } = useActions(extensionPanelLogic)
     const host = new URL(uiHost).host
 
     switch (panelState.kind) {
@@ -47,7 +64,11 @@ function ExtensionPanelBody({ panelState }: { panelState: ExtensionPanelState })
                 <Callout tone="info">
                     <CalloutContent>
                         <CalloutDescription>
-                            Allow the extension on {host}, so you can connect it to PostHog.
+                            Allow the extension on{' '}
+                            {connectSites(uiHost)
+                                .map((site) => site.host)
+                                .join(' and ')}
+                            , so you can connect it to PostHog.
                         </CalloutDescription>
                     </CalloutContent>
                     <CalloutActions>
@@ -74,6 +95,29 @@ function ExtensionPanelBody({ panelState }: { panelState: ExtensionPanelState })
                     </CalloutContent>
                 </Callout>
             )
+        case 'site-permission-needed':
+            return (
+                <>
+                    <Callout tone="info">
+                        <CalloutContent>
+                            <CalloutDescription>
+                                Allow the extension on the authorized URLs of {projectName}, so the tools can run there.
+                            </CalloutDescription>
+                        </CalloutContent>
+                        <CalloutActions>
+                            <Button
+                                variant="outline"
+                                onClick={requestSitePermission}
+                                data-attr="toolbar-extension-allow-sites"
+                            >
+                                Allow access
+                            </Button>
+                        </CalloutActions>
+                    </Callout>
+                    <UncoveredUrls />
+                    <ExtensionAuthorizedUrlLinks />
+                </>
+            )
         case 'no-toolbar-access':
             return (
                 <Callout tone="warning">
@@ -91,8 +135,9 @@ function ExtensionPanelBody({ panelState }: { panelState: ExtensionPanelState })
                     <Callout tone="warning">
                         <CalloutContent>
                             <CalloutDescription>
-                                {panelState.origin} isn't an authorized URL for {projectName}. If you own and control
-                                this website, add it to use the tools here.
+                                {panelState.origin
+                                    ? `${panelState.origin} isn't an authorized URL for ${projectName}. If you own and control this website, add it to use the tools here.`
+                                    : `The tools run only on the authorized URLs of ${projectName}. Open one of them, or add this website if you own and control it.`}
                             </CalloutDescription>
                         </CalloutContent>
                         <CalloutActions>
@@ -105,6 +150,7 @@ function ExtensionPanelBody({ panelState }: { panelState: ExtensionPanelState })
                             </Button>
                         </CalloutActions>
                     </Callout>
+                    <UncoveredUrls />
                     <ExtensionAuthorizedUrlLinks />
                 </>
             )
@@ -150,7 +196,10 @@ export function ExtensionPanel(): JSX.Element {
                 <Logo size="xs" title="PostHog" />
             </h1>
             <ExtensionPanelBody panelState={panelState} />
-            <ExtensionPanelSettings />
+            <div className="mt-auto flex flex-col gap-3">
+                {panelState.kind === 'ready' ? <UsageDataQuestion /> : null}
+                <ExtensionPanelSettings />
+            </div>
         </div>
     )
 }
