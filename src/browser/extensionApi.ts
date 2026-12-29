@@ -145,7 +145,6 @@ export interface FirefoxExtensionApi extends SharedExtensionApi {
     }
 }
 
-// Only one of the two has `sidebarAction`, so `'sidebarAction' in extensionBrowser` tells them apart.
 type ExtensionBrowserApi = ChromeExtensionApi | FirefoxExtensionApi
 
 // Previews of the panel outside the extension install a fake extension API as `browser`, because every Chrome page already
@@ -153,3 +152,8 @@ type ExtensionBrowserApi = ChromeExtensionApi | FirefoxExtensionApi
 export const extensionBrowser =
     (globalThis as unknown as { browser?: ExtensionBrowserApi }).browser ??
     (globalThis as unknown as { chrome: ExtensionBrowserApi }).chrome
+
+// Every browser runs the same bundle, so it finds out at runtime which one it's in. Search for these names to see all the
+// code that only one browser needs. Only `scripts/manifest.mjs` differs apart from that.
+export const isChrome = (browser: ExtensionBrowserApi): browser is ChromeExtensionApi => 'sidePanel' in browser
+export const isFirefox = (browser: ExtensionBrowserApi): browser is FirefoxExtensionApi => 'sidebarAction' in browser

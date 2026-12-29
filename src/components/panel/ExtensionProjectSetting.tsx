@@ -64,7 +64,7 @@ export function ExtensionProjectSetting(): JSX.Element | null {
                 <>
                     <Button
                         variant="outline"
-                        onClick={() => authenticate(true)}
+                        onClick={authenticate}
                         disabledReason={authenticating ? 'Finish connecting in the sign-in window' : null}
                         data-attr="toolbar-extension-connect-another"
                     >

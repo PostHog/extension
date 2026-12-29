@@ -1,21 +1,16 @@
 import { FakeExtension, installFakeExtension } from '~/test/fakeExtension'
 
-import { CLIENT_ID } from './oauth'
 import { authorizedFetch, signIn } from './session'
 import { StoredSession, getSession, saveSession } from './sessionStore'
+import { approvedRedirect, testSession } from './testSessions'
 
 const KEY = { uiHost: 'https://us.posthog.com', teamId: 7 }
 const TOKEN_URL = 'https://us.posthog.com/oauth/token/'
 const API_URL = new URL('https://us.posthog.com/api/projects/7/actions/')
 const HOUR_MS = 3_600_000
 
-const session = (overrides: Partial<StoredSession> = {}): StoredSession => ({
-    clientId: CLIENT_ID,
-    accessToken: 'old-access',
-    refreshToken: 'old-refresh',
-    expiresAt: Date.now() + HOUR_MS,
-    ...overrides,
-})
+const session = (overrides: Partial<StoredSession> = {}): StoredSession =>
+    testSession({ accessToken: 'old-access', expiresAt: Date.now() + HOUR_MS, ...overrides })
 
 const newTokens = (overrides: object = {}): object => ({
     access_token: 'new-access',
@@ -51,8 +46,7 @@ describe('signIn', () => {
         extension.identity.launchWebAuthFlow.mockImplementation(async ({ url }) => await answer(new URL(url)))
     }
 
-    const approve = (authorizeUrl: URL): string =>
-        `${extension.identity.getRedirectURL()}?code=the-code&state=${authorizeUrl.searchParams.get('state')}`
+    const approve = (authorizeUrl: URL): string => approvedRedirect(extension, authorizeUrl.href)
 
     test('stores the tokens under the host and the project the person picked', async () => {
         answerConsent(approve)

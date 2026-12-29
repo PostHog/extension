@@ -1,3 +1,4 @@
+import { delay } from '~/lib/utils/async'
 import {
     API_REQUEST_MESSAGE,
     ApiRequest,
@@ -46,7 +47,7 @@ async function deliver(message: Message, attempt = 1): Promise<unknown> {
         }
     }
 
-    await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS))
+    await delay(RETRY_DELAY_MS)
     return await deliver(message, attempt + 1)
 }
 

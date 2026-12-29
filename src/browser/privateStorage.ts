@@ -1,4 +1,4 @@
-import { extensionBrowser } from '~/browser/extensionApi'
+import { extensionBrowser, isChrome } from '~/browser/extensionApi'
 
 const DATABASE_NAME = 'posthog'
 const OBJECT_STORE_NAME = 'private'
@@ -10,7 +10,8 @@ let locked: Promise<void> | null = null
  * such setting.
  */
 export function lockStorage(): Promise<void> {
-    if ('sidebarAction' in extensionBrowser) {
+    // Only Chrome can lock it.
+    if (!isChrome(extensionBrowser)) {
         return Promise.resolve()
     }
 
@@ -21,9 +22,11 @@ export function lockStorage(): Promise<void> {
 /**
  * Reads what only the extension's own pages may see. Firefox can't lock `storage.local`, so there the value is in
  * IndexedDB, which belongs to the extension's origin and which a content script can't open.
+ *
+ * Changing the check for Chrome here or in `writePrivate` would move the tokens and sign people out.
  */
 export async function readPrivate(key: string): Promise<unknown> {
-    if (!('sidebarAction' in extensionBrowser)) {
+    if (isChrome(extensionBrowser)) {
         return (await extensionBrowser.storage.local.get(key))[key]
     }
 
@@ -31,7 +34,7 @@ export async function readPrivate(key: string): Promise<unknown> {
 }
 
 export async function writePrivate(key: string, value: unknown): Promise<void> {
-    if (!('sidebarAction' in extensionBrowser)) {
+    if (isChrome(extensionBrowser)) {
         await lockStorage()
         await extensionBrowser.storage.local.set({ [key]: value })
         return

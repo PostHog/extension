@@ -1,7 +1,9 @@
+import { asRecord } from '~/lib/utils/records'
 import { APP_MESSAGE_OPEN_URL, APP_MESSAGE_PING, OpenUrlResponse, PingResponse } from '~/messaging/appMessages'
 import { PAGE_TOOLBAR_PORT } from '~/messaging/pageToolbarBridge'
 
 import {
+    type ChromeExtensionApi,
     type ExtensionPermissions,
     ExtensionPort,
     ExtensionTab,
@@ -9,6 +11,8 @@ import {
     TabActiveInfo,
     TabChangeInfo,
     extensionBrowser,
+    isChrome,
+    isFirefox,
 } from './extensionApi'
 import { readPrivate, writePrivate } from './privateStorage'
 
@@ -18,13 +22,13 @@ const UI_HOST_STORAGE_KEY = 'posthogUiHost'
 const CONTENT_SCRIPT_FILE = 'content.js'
 
 export function openPanelFromToolbarButton(): void {
-    if ('sidebarAction' in extensionBrowser) {
+    if (isFirefox(extensionBrowser)) {
+        // Firefox has a sidebar instead of Chrome's side panel, and opens it only from a click listener.
         const { action, sidebarAction } = extensionBrowser
         action.onClicked.addListener(() => void sidebarAction.toggle())
-        return
+    } else {
+        void extensionBrowser.sidePanel.setPanelBehavior({ openPanelOnActionClick: true })
     }
-
-    void extensionBrowser.sidePanel.setPanelBehavior({ openPanelOnActionClick: true })
 }
 
 /**
@@ -32,12 +36,13 @@ export function openPanelFromToolbarButton(): void {
  * ignores that key and lets every other extension send these messages instead, so there nothing listens.
  */
 export function listenForAppMessages(): void {
-    if ('sidebarAction' in extensionBrowser) {
+    if (!isChrome(extensionBrowser)) {
         return
     }
 
+    const { sidePanel } = extensionBrowser
     extensionBrowser.runtime.onMessageExternal.addListener((message, sender, sendResponse) => {
-        const response = respondToAppMessage(message, sender)
+        const response = respondToAppMessage(message, sender, sidePanel)
         if (!response) {
             return false
         }
@@ -50,13 +55,10 @@ export function listenForAppMessages(): void {
 /** `undefined` for a message this version doesn't know, so it ignores what a newer app build sends. */
 export function respondToAppMessage(
     message: unknown,
-    sender: ExternalMessageSender
+    sender: ExternalMessageSender,
+    sidePanel: ChromeExtensionApi['sidePanel']
 ): Promise<PingResponse | OpenUrlResponse> | undefined {
-    if (typeof message !== 'object' || message === null) {
-        return undefined
-    }
-
-    const { type, url } = message as { type?: unknown; url?: unknown }
+    const { type, url } = asRecord(message)
     if (type === APP_MESSAGE_PING) {
         return Promise.resolve({ installed: true })
     }
@@ -70,10 +72,10 @@ export function respondToAppMessage(
         const windowId = sender.tab?.windowId
         // Called before any await, so Chrome can still count the click in the app as the user action it requires.
         const panelOpened =
-            windowId === undefined || 'sidebarAction' in extensionBrowser
+            windowId === undefined
                 ? Promise.resolve(false)
                 : withTimeout(
-                      extensionBrowser.sidePanel.open({ windowId }).then(
+                      sidePanel.open({ windowId }).then(
                           () => true,
                           () => false
                       ),

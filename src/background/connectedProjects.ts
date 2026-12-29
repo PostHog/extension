@@ -1,4 +1,5 @@
 import { readPrivate, updatePrivate } from '~/browser/privateStorage'
+import { asRecord } from '~/lib/utils/records'
 import type { ConnectedProject, SessionKey } from '~/messaging/backgroundMessages'
 
 import { listSessions } from './sessionStore'
@@ -11,9 +12,6 @@ interface HostProjects {
     currentTeamId: number | null
     names: Record<string, string>
 }
-
-const asRecord = (value: unknown): Record<string, unknown> =>
-    typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {}
 
 function hostProjects(stored: unknown, uiHost: string): HostProjects {
     const { currentTeamId, names } = asRecord(asRecord(stored)[uiHost])
@@ -36,6 +34,11 @@ export async function setCurrentProject({ uiHost, teamId }: SessionKey): Promise
 
 /** PostHog sends a name only for the project a token belongs to, so the panel keeps it for its list of projects. */
 export async function saveProjectName({ uiHost, teamId }: SessionKey, name: string): Promise<void> {
+    // The panel asks for the project often, and its name rarely changes.
+    if (hostProjects(await readPrivate(PROJECTS_STORAGE_KEY), uiHost).names[teamId] === name) {
+        return
+    }
+
     await update(uiHost, (projects) => ({ ...projects, names: { ...projects.names, [teamId]: name } }))
 }
 

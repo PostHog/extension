@@ -78,13 +78,15 @@ export function installFakeExtension(): FakeExtension {
         launchWebAuthFlow: vi.fn(async () => await Promise.reject(new Error('The user did not approve access.'))),
     }
     Object.assign(fakeChrome, {
+        // Only Chrome has it, so the extension knows that it runs in Chrome.
+        sidePanel: {},
         storage,
         identity,
         runtime: {
             id: 'extension-id',
             getURL: (path: string) => `chrome-extension://extension-id/${path}`,
             sendMessage: async (message: ApiRequestMessage) =>
-                message.type === API_REQUEST_MESSAGE ? await sendToFetch(message.request) : { signedIn: true },
+                message.type === API_REQUEST_MESSAGE ? await sendToFetch(message.request) : true,
         },
     })
     return { storage, identity }

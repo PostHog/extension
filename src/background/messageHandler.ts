@@ -1,5 +1,6 @@
 import { type MessageSender, extensionBrowser } from '~/browser/extensionApi'
 import { asToolbarProject } from '~/lib/toolbar/toolbarProject'
+import { isRecord } from '~/lib/utils/records'
 import {
     API_REQUEST_MESSAGE,
     ApiRequest,
@@ -18,10 +19,6 @@ import { canonicalizeUiHost } from '~/shared/uiHost'
 import { setCurrentProject } from './connectedProjects'
 import { bindTab, handleApiRequest } from './pageApi'
 import { connectProject, loadPanelContext } from './panelContext'
-
-type Fields = Record<string, unknown>
-
-const isRecord = (value: unknown): value is Fields => typeof value === 'object' && value !== null
 
 function isPanel(sender: MessageSender): boolean {
     return sender.id === extensionBrowser.runtime.id && sender.url === extensionBrowser.runtime.getURL('panel.html')
@@ -109,12 +106,7 @@ export function handleMessage(message: unknown, sender: MessageSender): Promise<
     return isPanel(sender) ? handlePanelMessage(message) : undefined
 }
 
-function handlePanelMessage(message: Fields): Promise<unknown> | undefined {
-    if (message.type === BIND_TAB_MESSAGE) {
-        const binding = parseBinding(message.binding)
-        return binding ? bindTab(binding).then(() => true) : undefined
-    }
-
+function handlePanelMessage(message: Record<string, unknown>): Promise<unknown> | undefined {
     switch (message.type) {
         case WAKE_MESSAGE:
             return Promise.resolve(true)
@@ -125,6 +117,10 @@ function handlePanelMessage(message: Fields): Promise<unknown> | undefined {
         case SELECT_PROJECT_MESSAGE: {
             const key = parseSessionKey(message.key)
             return key ? setCurrentProject(key).then(() => true) : undefined
+        }
+        case BIND_TAB_MESSAGE: {
+            const binding = parseBinding(message.binding)
+            return binding ? bindTab(binding).then(() => true) : undefined
         }
         default:
             return undefined

@@ -1,17 +1,12 @@
 import { installFakeExtension } from '~/test/fakeExtension'
 
-import { CLIENT_ID } from './oauth'
 import { StoredSession, getSession, replaceSession, saveSession } from './sessionStore'
+import { testSession } from './testSessions'
 
 const FIRST = { uiHost: 'https://us.posthog.com', teamId: 1 }
 const SECOND = { uiHost: 'https://us.posthog.com', teamId: 2 }
 
-const session = (accessToken: string): StoredSession => ({
-    clientId: CLIENT_ID,
-    accessToken,
-    refreshToken: null,
-    expiresAt: null,
-})
+const session = (accessToken: string): StoredSession => testSession({ accessToken })
 
 describe('sessionStore', () => {
     test('keeps both sessions when they are saved at once', async () => {

@@ -1,4 +1,4 @@
-import { MakeLogicType, actions, afterMount, beforeUnmount, kea, listeners, path, reducers, selectors } from 'kea'
+import { MakeLogicType, actions, afterMount, kea, listeners, path, reducers, selectors } from 'kea'
 import { loaders } from 'kea-loaders'
 import { subscriptions } from 'kea-subscriptions'
 
@@ -14,7 +14,7 @@ import {
 } from '~/browser/extensionBrowser'
 import { isUsageDataAllowed, onUsageDataConsentChange } from '~/browser/usageDataConsent'
 import type { ExtensionFeatureKey } from '~/components/panel/extensionPageTools'
-import type { ToolbarProject } from '~/lib/toolbar/toolbarProject'
+import { type ToolbarProject, toolbarAppPath } from '~/lib/toolbar/toolbarProject'
 import type { ConnectedProject, PanelContext, PanelContextResponse } from '~/messaging/backgroundMessages'
 import { setUsageDataSending, toolbarPosthogJS } from '~/shared/toolbarPosthogJS'
 import { canonicalizeUiHost, joinWithUiHost } from '~/shared/uiHost'
@@ -221,7 +221,7 @@ export const extensionPanelLogic = kea<extensionPanelLogicType>([
             (s) => [s.uiHost, s.project],
             (uiHost: string, project: ToolbarProject | null) =>
                 (path: string): string =>
-                    joinWithUiHost(uiHost, project ? `/project/${project.teamId}${path}` : path),
+                    joinWithUiHost(uiHost, toolbarAppPath(project, path)),
         ],
         dataAttributes: [
             (s) => [s.context],
@@ -283,12 +283,14 @@ export const extensionPanelLogic = kea<extensionPanelLogicType>([
             }
 
             if (values.hostPermission && Date.now() - (cache.lastRefresh ?? 0) > REFRESH_ON_TAB_CHANGE_MS) {
-                cache.lastRefresh = Date.now()
                 actions.loadPanelContext()
                 if (values.usageDataAllowed) {
                     toolbarPosthogJS.reloadFeatureFlags()
                 }
             }
+        },
+        loadPanelContext: () => {
+            cache.lastRefresh = Date.now()
         },
         loadPanelContextSuccess: () => {
             if (values.context?.distinctId && values.usageDataAllowed) {
@@ -340,7 +342,10 @@ export const extensionPanelLogic = kea<extensionPanelLogicType>([
         },
     })),
     afterMount(({ actions, cache }) => {
-        cache.removeUsageDataConsentListener = onUsageDataConsentChange(actions.setUsageDataAllowed)
+        // People look at their website while the panel is behind it, so the panel follows changes when it's hidden too.
+        const always = { pauseOnPageHidden: false }
+        cache.disposables.add(() => onUsageDataConsentChange(actions.setUsageDataAllowed), 'usageDataConsent', always)
+
         // The panel reports its first state once it knows the tab and the host, so the answer comes before both.
         const usageDataAnswer = isUsageDataAllowed().then(actions.setUsageDataAllowed, () =>
             actions.setUsageDataAllowed(false)
@@ -352,10 +357,10 @@ export const extensionPanelLogic = kea<extensionPanelLogicType>([
             (tab) => actions.setTab(tab?.id ?? null, tab?.url ?? null),
             () => actions.setTab(null, null)
         )
-        cache.removeActiveTabListener = onActiveTabChange((tab) => actions.setTab(tab?.id ?? null, tab?.url ?? null))
-    }),
-    beforeUnmount(({ cache }) => {
-        cache.removeActiveTabListener?.()
-        cache.removeUsageDataConsentListener?.()
+        cache.disposables.add(
+            () => onActiveTabChange((tab) => actions.setTab(tab?.id ?? null, tab?.url ?? null)),
+            'activeTab',
+            always
+        )
     }),
 ])

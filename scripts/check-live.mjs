@@ -9,8 +9,9 @@
 //
 // It asks the public addresses that browsers use, so it needs no credentials.
 
+import { FIREFOX_ADDON_ID } from './manifest.mjs'
+
 const CHROME_EXTENSION_ID = 'khajokjedaapggnioajbdaoaaedaaoeg'
-const FIREFOX_ADDON_ID = 'extension@posthog.com'
 
 const CHROME_UPDATE_URL =
     'https://clients2.google.com/service/update2/crx?response=updatecheck&acceptformat=crx3&prodversion=9999.0.0.0' +

@@ -2,8 +2,8 @@ import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import { createRequire } from 'node:module'
 import path from 'node:path'
-import { chromium } from 'playwright'
 
+import { launchWithExtension } from '../../e2e/chromium.mjs'
 import { startMockPostHog } from '../../e2e/mockPostHog.mjs'
 import { ACTIONS, CLICKS, FLAGS, SITE_ORIGIN, PANEL_CONTEXT, TEAM_ID } from './data.mjs'
 
@@ -157,25 +157,18 @@ export async function captureSite({ extensionDir, workDir, shots }) {
         apiAnswers,
     })
     mock.state.scopedTeams = [TEAM_ID]
-    const browser = await chromium.launchPersistentContext(path.join(workDir, 'profile'), {
-        ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : { channel: 'chromium' }),
-        headless: true,
+    const { browser, extensionId } = await launchWithExtension(path.join(workDir, 'profile'), extensionDir, {
         viewport: SITE_SIZE,
         deviceScaleFactor: 2,
         colorScheme: 'light',
         ignoreHTTPSErrors: true,
         args: [
-            `--disable-extensions-except=${extensionDir}`,
-            `--load-extension=${extensionDir}`,
             // Every PostHog host is the mock, so nothing here reaches a real project.
             `--host-resolver-rules=MAP *.posthog.com localhost:${mock.port}, MAP posthog.com localhost:${mock.port}`,
             '--ignore-certificate-errors',
         ],
     })
     try {
-        const worker = browser.serviceWorkers()[0] ?? (await browser.waitForEvent('serviceworker'))
-        const extensionId = new URL(worker.url()).host
-
         const site = await browser.newPage()
         await site.addInitScript({ path: posthogJs })
         await site.addInitScript(startSite, { flags: Object.fromEntries(FLAGS.map(({ key, value }) => [key, value])) })

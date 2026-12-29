@@ -1,3 +1,5 @@
+import { asRecord } from '~/lib/utils/records'
+
 /** The extension's public OAuth client. PostHog reads its name, logo and redirect URL from this document. */
 export const CLIENT_ID = __POSTHOG_EXTENSION_CLIENT_ID__
 
@@ -149,11 +151,7 @@ async function requestTokens(uiHost: string, params: Record<string, string>): Pr
 }
 
 function parseTokenResponse(data: unknown): IssuedTokens | null {
-    if (typeof data !== 'object' || data === null) {
-        return null
-    }
-
-    const { access_token, refresh_token, expires_in, scoped_teams } = data as Record<string, unknown>
+    const { access_token, refresh_token, expires_in, scoped_teams } = asRecord(data)
     if (typeof access_token !== 'string' || !access_token) {
         return null
     }

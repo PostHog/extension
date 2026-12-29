@@ -30,7 +30,7 @@ export function ExtensionConnect(): JSX.Element {
                 </CalloutDescription>
             </CalloutContent>
             <CalloutActions>
-                <Button variant="outline" onClick={() => authenticate(true)} data-attr="toolbar-extension-connect">
+                <Button variant="outline" onClick={authenticate} data-attr="toolbar-extension-connect">
                     Connect
                 </Button>
             </CalloutActions>

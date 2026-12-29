@@ -9,8 +9,8 @@ import {
 } from '~/messaging/backgroundMessages'
 
 import { handleMessage } from './messageHandler'
-import { CLIENT_ID } from './oauth'
 import { saveSession } from './sessionStore'
+import { testSession } from './testSessions'
 
 const KEY = { uiHost: 'https://us.posthog.com', teamId: 2 }
 const PANEL: MessageSender = { id: 'extension-id', url: 'chrome-extension://extension-id/panel.html' }
@@ -25,12 +25,7 @@ const bindTab = {
 describe('handleMessage', () => {
     beforeEach(async () => {
         global.fetch = vi.fn(async () => Response.json({ results: [] }))
-        await saveSession(KEY, {
-            clientId: CLIENT_ID,
-            accessToken: 'secret-access',
-            refreshToken: 'secret-refresh',
-            expiresAt: null,
-        })
+        await saveSession(KEY, testSession({ accessToken: 'secret-access', refreshToken: 'secret-refresh' }))
     })
 
     test('lets a page request the API after the panel bound its tab', async () => {

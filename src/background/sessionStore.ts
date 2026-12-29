@@ -1,4 +1,5 @@
 import { readPrivate, updatePrivate } from '~/browser/privateStorage'
+import { asRecord } from '~/lib/utils/records'
 import type { SessionKey } from '~/messaging/backgroundMessages'
 
 import { CLIENT_ID } from './oauth'
@@ -18,9 +19,6 @@ export function sessionId({ uiHost, teamId }: SessionKey): string {
 }
 
 const hostPrefix = (uiHost: string): string => `${uiHost}|`
-
-const asRecord = (value: unknown): Record<string, unknown> =>
-    typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {}
 
 async function readAll(): Promise<Record<string, unknown>> {
     return asRecord(await readPrivate(TOKENS_STORAGE_KEY))

@@ -17,7 +17,7 @@ export const STORE_PUBLIC_KEY =
 const EVERY_SITE = ['http://*/*', 'https://*/*']
 
 // Firefox derives the sign-in redirect URL from this ID, and the store never lets it change.
-const FIREFOX_ADDON_ID = 'extension@posthog.com'
+export const FIREFOX_ADDON_ID = 'extension@posthog.com'
 
 /**
  * @param {string} version
@@ -59,6 +59,7 @@ const CHROME_MANIFEST = {
     // The first release that keeps the service worker alive while the sign-in window is open, and that opens the
     // panel from the toolbar button.
     minimum_chrome_version: '116',
+    // Chrome runs the background script only in a service worker, which Firefox doesn't have for extensions.
     background: { service_worker: 'background.js' },
 }
 

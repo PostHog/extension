@@ -1,13 +1,12 @@
 import { FakeExtension, installFakeExtension } from '~/test/fakeExtension'
 
 import { getCurrentProject, setCurrentProject } from './connectedProjects'
-import { CLIENT_ID } from './oauth'
 import { connectProject, loadPanelContext } from './panelContext'
 import { getSession, saveSession } from './sessionStore'
+import { approvedRedirect, testSession } from './testSessions'
 
 const KEY = { uiHost: 'https://us.posthog.com', teamId: 7 }
 const OTHER_KEY = { ...KEY, teamId: 8 }
-const SESSION = { clientId: CLIENT_ID, accessToken: 'access', refreshToken: 'refresh', expiresAt: null }
 
 const CONTEXT = {
     user: { distinct_id: 'person' },
@@ -26,7 +25,7 @@ beforeEach(() => {
 
 describe('loadPanelContext', () => {
     test('asks for the current project with its token, and answers without the token', async () => {
-        await saveSession(KEY, SESSION)
+        await saveSession(KEY, testSession())
         global.fetch = vi.fn(async () => Response.json(CONTEXT))
 
         await expect(loadPanelContext(KEY.uiHost)).resolves.toEqual({
@@ -48,7 +47,7 @@ describe('loadPanelContext', () => {
     })
 
     test('makes no request without a connected project on the host', async () => {
-        await saveSession({ ...KEY, uiHost: 'https://eu.posthog.com' }, SESSION)
+        await saveSession({ ...KEY, uiHost: 'https://eu.posthog.com' }, testSession())
         global.fetch = vi.fn()
 
         await expect(loadPanelContext(KEY.uiHost)).resolves.toEqual({ status: 'not-connected', projects: [] })
@@ -64,7 +63,7 @@ describe('loadPanelContext', () => {
         ['an answer it does not know', () => Response.json({ ...CONTEXT, authorized_urls: null }), 'error'],
         ['an answer that is not JSON', () => new Response('<!doctype html>'), 'error'],
     ])('explains %s', async (_, answer, status) => {
-        await saveSession(KEY, SESSION)
+        await saveSession(KEY, testSession())
         global.fetch = vi.fn(async (url) =>
             String(url).endsWith('/oauth/token/')
                 ? Response.json({ error: 'invalid_grant' }, { status: 400 })
@@ -77,10 +76,7 @@ describe('loadPanelContext', () => {
 
 describe('connectProject', () => {
     function answerSignIn(contextStatus: number): void {
-        extension.identity.launchWebAuthFlow.mockImplementation(async ({ url }) => {
-            const state = new URL(url).searchParams.get('state')
-            return `${extension.identity.getRedirectURL()}?code=the-code&state=${state}`
-        })
+        extension.identity.launchWebAuthFlow.mockImplementation(async ({ url }) => approvedRedirect(extension, url))
         global.fetch = vi.fn(async (url) =>
             String(url).endsWith('/oauth/token/')
                 ? Response.json({ access_token: 'new', refresh_token: null, expires_in: 3600, scoped_teams: [8] })
@@ -89,7 +85,7 @@ describe('connectProject', () => {
     }
 
     beforeEach(async () => {
-        await saveSession(KEY, SESSION)
+        await saveSession(KEY, testSession())
         await setCurrentProject(KEY)
     })
 

@@ -16,8 +16,8 @@ export interface extensionAuthLogicValues {
 }
 
 export interface extensionAuthLogicActions {
-    authenticate: (interactive: true) => {
-        interactive: true
+    authenticate: () => {
+        value: true
     }
     authenticateFailure: (failure: AuthFailure) => {
         failure: AuthFailure
@@ -47,7 +47,7 @@ export const extensionAuthLogic = kea<extensionAuthLogicType>([
     })),
     actions({
         /** Opens a window, so it takes a click. */
-        authenticate: (interactive: true) => ({ interactive }),
+        authenticate: true,
         authenticateSuccess: true,
         authenticateFailure: (failure: AuthFailure) => ({ failure }),
     }),
@@ -67,7 +67,7 @@ export const extensionAuthLogic = kea<extensionAuthLogicType>([
         ],
     }),
     listeners(({ actions, values }) => ({
-        authenticate: async ({ interactive }) => {
+        authenticate: async () => {
             const result = await connectProject(values.uiHost).catch(
                 (): SignInResponse | { status: 'failed'; reason: 'no-answer' } => ({
                     status: 'failed',
@@ -77,7 +77,8 @@ export const extensionAuthLogic = kea<extensionAuthLogicType>([
             // pinned: analytics event name
             toolbarPosthogJS.capture('toolbar extension authenticated', {
                 status: result.status === 'signed-in' ? 'success' : 'error',
-                interactive,
+                // Every sign-in starts with a click. Insights may still filter on this.
+                interactive: true,
                 error: result.status === 'failed' ? result.reason : undefined,
             })
 

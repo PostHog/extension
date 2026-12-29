@@ -64,6 +64,12 @@ describe('extensionPanelLogic', () => {
         })
     })
 
+    it('asks only once when the tab changes right after the panel opened', async () => {
+        await expectLogic(logic, () => logic.actions.setTab(2, 'https://example.com/pricing')).toFinishAllListeners()
+
+        expect(fetchPanelContext).toHaveBeenCalledTimes(1)
+    })
+
     it('switches to another connected project', async () => {
         vi.mocked(fetchPanelContext).mockResolvedValue(connectedTo(2))
 

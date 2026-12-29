@@ -36,7 +36,7 @@ describe('extensionAuthLogic', () => {
     test('loads the project after a sign-in', async () => {
         vi.mocked(connect).mockResolvedValue({ status: 'signed-in' })
 
-        await expectLogic(logic, () => logic.actions.authenticate(true)).toFinishAllListeners()
+        await expectLogic(logic, () => logic.actions.authenticate()).toFinishAllListeners()
 
         expect(logic.values).toMatchObject({ authenticating: false, failure: null })
         expect(fetchPanelContext).toHaveBeenCalledTimes(2)
@@ -50,7 +50,7 @@ describe('extensionAuthLogic', () => {
     test('keeps the panel as it is when a sign-in fails, until the person goes on', async () => {
         vi.mocked(connect).mockResolvedValue({ status: 'failed', reason: 'no-access' })
 
-        await expectLogic(logic, () => logic.actions.authenticate(true)).toFinishAllListeners()
+        await expectLogic(logic, () => logic.actions.authenticate()).toFinishAllListeners()
 
         expect(logic.values).toMatchObject({ authenticating: false, failure: 'no-access' })
         expect(fetchPanelContext).toHaveBeenCalledTimes(1)
