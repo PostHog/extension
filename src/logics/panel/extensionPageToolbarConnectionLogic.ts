@@ -32,7 +32,6 @@ import type { SelectorMatchCounter } from '~/shared/actions/SelectorCountContext
 import type { FlagComparison } from '~/shared/flags/flagComparisonLogic'
 import { urls } from '~/shared/urls'
 
-import { extensionAuthLogic } from './extensionAuthLogic'
 import { extensionPanelLogic } from './extensionPanelLogic'
 
 export type PageToolbarConnectionStatus = 'idle' | 'connecting' | 'connected' | 'failed'
@@ -41,7 +40,6 @@ export type PageToolbarConnectionStatus = 'idle' | 'connecting' | 'connected' | 
 const MAX_REQUESTED_SELECTORS = 20
 
 export interface extensionPageToolbarConnectionLogicValues {
-    signedIn: boolean // extensionAuthLogic
     dataAttributes: string[] // extensionPanelLogic
     project: ToolbarProject | null // extensionPanelLogic
     projectUrl: (path: string) => string // extensionPanelLogic
@@ -65,16 +63,9 @@ export interface extensionPageToolbarConnectionLogicValues {
 }
 
 export interface extensionPageToolbarConnectionLogicActions {
-    sessionExpired: () => {
+    retry: () => {
         value: true
-    } // extensionAuthLogic
-    setSession: (
-        key: string,
-        signedIn: boolean
-    ) => {
-        key: string
-        signedIn: boolean
-    } // extensionAuthLogic
+    } // extensionPanelLogic
     setTab: (
         tabId: number | null,
         tabUrl: string | null
@@ -139,13 +130,8 @@ export type extensionPageToolbarConnectionLogicType = MakeLogicType<
 export const extensionPageToolbarConnectionLogic = kea<extensionPageToolbarConnectionLogicType>([
     path(['toolbar', 'extension', 'extensionPageToolbarConnectionLogic']),
     connect(() => ({
-        values: [
-            extensionPanelLogic,
-            ['tabId', 'tabUrl', 'uiHost', 'dataAttributes', 'project', 'projectUrl'],
-            extensionAuthLogic,
-            ['signedIn'],
-        ],
-        actions: [extensionPanelLogic, ['setTab'], extensionAuthLogic, ['setSession', 'sessionExpired']],
+        values: [extensionPanelLogic, ['tabId', 'tabUrl', 'uiHost', 'dataAttributes', 'project', 'projectUrl']],
+        actions: [extensionPanelLogic, ['setTab', 'retry']],
     })),
     actions({
         connectPage: true,
@@ -267,8 +253,8 @@ export const extensionPageToolbarConnectionLogic = kea<extensionPageToolbarConne
             connectPage: async (_, breakpoint) => {
                 cache.port?.disconnect()
                 cache.port = null
-                const { tabId, tabUrl, uiHost, dataAttributes, project, signedIn } = values
-                if (tabId === null || !tabUrl || !project || !signedIn) {
+                const { tabId, tabUrl, uiHost, dataAttributes, project } = values
+                if (tabId === null || !tabUrl || !project) {
                     actions.setConnectionStatus('idle')
                     return
                 }
@@ -300,7 +286,8 @@ export const extensionPageToolbarConnectionLogic = kea<extensionPageToolbarConne
                     } else if (message.type === 'flag-comparison') {
                         actions.receiveFlagComparison(message.comparison)
                     } else if (message.type === 'token-expired') {
-                        actions.sessionExpired()
+                        // The background worker already ended the session, so this asks the person to connect.
+                        actions.retry()
                     }
                 })
                 // A new document has no content script, so the port closes when the tab loads another page.
@@ -345,11 +332,6 @@ export const extensionPageToolbarConnectionLogic = kea<extensionPageToolbarConne
                 }
 
                 actions.connectPage()
-            },
-            setSession: ({ signedIn }) => {
-                if (signedIn) {
-                    actions.connectPage()
-                }
             },
             requestSelectorCount: async (_, breakpoint) => {
                 await breakpoint(50)

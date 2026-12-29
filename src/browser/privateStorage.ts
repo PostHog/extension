@@ -40,6 +40,15 @@ export async function writePrivate(key: string, value: unknown): Promise<void> {
     await inObjectStore('readwrite', (store) => store.put(value, key))
 }
 
+let lastUpdate: Promise<void> = Promise.resolve()
+
+/** Updates run one after another, because two at once could undo each other. */
+export function updatePrivate(key: string, change: (value: unknown) => unknown): Promise<void> {
+    const update = lastUpdate.then(async () => await writePrivate(key, change(await readPrivate(key))))
+    lastUpdate = update.catch(() => undefined)
+    return update
+}
+
 async function inObjectStore<T>(mode: IDBTransactionMode, run: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
     const database = await openDatabase()
 

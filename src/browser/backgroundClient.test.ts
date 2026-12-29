@@ -1,13 +1,13 @@
-import { SIGN_IN_MESSAGE } from '~/messaging/backgroundMessages'
+import { CONNECT_MESSAGE } from '~/messaging/backgroundMessages'
 
-import { isSignedIn, sendApiRequest, signIn } from './backgroundClient'
+import { connect, fetchPanelContext, sendApiRequest } from './backgroundClient'
 
 const sendMessage = vi.hoisted(() => vi.fn())
 
 vi.mock('./extensionApi', () => ({ extensionBrowser: { runtime: { sendMessage } } }))
 
 const LOST = new Error('Could not establish connection. Receiving end does not exist.')
-const KEY = { uiHost: 'https://us.posthog.com', teamId: 1 }
+const UI_HOST = 'https://us.posthog.com'
 
 describe('backgroundClient', () => {
     beforeEach(() => {
@@ -20,12 +20,12 @@ describe('backgroundClient', () => {
     })
 
     test('sends a message again when the background page was stopping', async () => {
-        sendMessage.mockRejectedValueOnce(LOST).mockResolvedValueOnce({ signedIn: true })
+        sendMessage.mockRejectedValueOnce(LOST).mockResolvedValueOnce({ status: 'not-connected' })
 
-        const signedIn = isSignedIn(KEY)
+        const context = fetchPanelContext(UI_HOST)
         await vi.runAllTimersAsync()
 
-        await expect(signedIn).resolves.toBe(true)
+        await expect(context).resolves.toEqual({ status: 'not-connected' })
     })
 
     test.each([
@@ -41,16 +41,16 @@ describe('backgroundClient', () => {
     })
 
     test('starts a stopped background page before a sign-in, and asks to sign in once', async () => {
-        sendMessage.mockRejectedValueOnce(LOST).mockResolvedValueOnce({ signedIn: false }).mockRejectedValueOnce(LOST)
+        sendMessage.mockRejectedValueOnce(LOST).mockResolvedValueOnce(true).mockRejectedValueOnce(LOST)
 
-        await Promise.all([expect(signIn(KEY)).rejects.toThrow(LOST), vi.runAllTimersAsync()])
+        await Promise.all([expect(connect(UI_HOST)).rejects.toThrow(LOST), vi.runAllTimersAsync()])
 
-        expect(sendMessage.mock.calls.filter(([message]) => message.type === SIGN_IN_MESSAGE)).toHaveLength(1)
+        expect(sendMessage.mock.calls.filter(([message]) => message.type === CONNECT_MESSAGE)).toHaveLength(1)
     })
 
     test('gives up when the background page never answers', async () => {
         sendMessage.mockRejectedValue(LOST)
 
-        await Promise.all([expect(isSignedIn(KEY)).rejects.toThrow(LOST), vi.runAllTimersAsync()])
+        await Promise.all([expect(fetchPanelContext(UI_HOST)).rejects.toThrow(LOST), vi.runAllTimersAsync()])
     })
 })

@@ -1,5 +1,5 @@
 import { extensionBrowser } from '~/browser/extensionApi'
-import type { SessionKey, SignInFailure, SignInResponse } from '~/messaging/backgroundMessages'
+import type { SessionKey, SignInFailure } from '~/messaging/backgroundMessages'
 
 import {
     CLIENT_ID,
@@ -43,16 +43,17 @@ function toStoredSession(tokens: IssuedTokens): StoredSession {
 
 let signInInProgress = false
 
-/** Opens PostHog's consent screen. Call it only for a click, because it opens a window. */
-export async function signIn(key: SessionKey): Promise<SignInResponse> {
+/** Opens PostHog's consent screen, where the person picks a project. Call it only for a click: it opens a window. */
+export async function signIn(
+    uiHost: string
+): Promise<{ status: 'signed-in'; teamId: number } | { status: 'failed'; reason: SignInFailure }> {
     if (signInInProgress) {
         return { status: 'failed', reason: 'cancelled' }
     }
 
     signInInProgress = true
     try {
-        const teamId = await requestSession(key)
-        return teamId === key.teamId ? { status: 'signed-in' } : { status: 'failed', reason: 'other-project' }
+        return { status: 'signed-in', teamId: await requestSession(uiHost) }
     } catch (error) {
         return { status: 'failed', reason: error instanceof SignInError ? error.reason : 'rejected' }
     } finally {
@@ -61,25 +62,25 @@ export async function signIn(key: SessionKey): Promise<SignInResponse> {
 }
 
 /** Signs in and returns the project the person chose. */
-async function requestSession(key: SessionKey): Promise<number> {
+async function requestSession(uiHost: string): Promise<number> {
     const redirectUri = extensionBrowser.identity.getRedirectURL()
     if (CLIENT_ID === PUBLISHED_CLIENT_ID && !PUBLISHED_REDIRECT_URIS.includes(redirectUri)) {
         throw new SignInError('unregistered-extension')
     }
 
-    const request = await createAuthorizationRequest(key, redirectUri)
-    const code = readAuthorizationCode(await openAuthorizationPage(request.url), request, key.uiHost)
+    const request = await createAuthorizationRequest(uiHost, redirectUri)
+    const code = readAuthorizationCode(await openAuthorizationPage(request.url), request, uiHost)
     if (!code) {
         throw new SignInError('rejected')
     }
 
-    const tokens = await exchangeCode(key.uiHost, code, request)
+    const tokens = await exchangeCode(uiHost, code, request)
     const teamId = singleScopedTeam(tokens)
     if (teamId === null) {
         throw new SignInError('not-one-project')
     }
 
-    await saveSession({ uiHost: key.uiHost, teamId }, toStoredSession(tokens))
+    await saveSession({ uiHost, teamId }, toStoredSession(tokens))
     return teamId
 }
 

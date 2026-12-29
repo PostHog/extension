@@ -54,31 +54,21 @@ describe('signIn', () => {
     const approve = (authorizeUrl: URL): string =>
         `${extension.identity.getRedirectURL()}?code=the-code&state=${authorizeUrl.searchParams.get('state')}`
 
-    test('stores the tokens under the host and the project', async () => {
+    test('stores the tokens under the host and the project the person picked', async () => {
         answerConsent(approve)
         mockPostHog(null, () => Response.json(newTokens()))
 
-        await expect(signIn(KEY)).resolves.toEqual({ status: 'signed-in' })
+        await expect(signIn(KEY.uiHost)).resolves.toEqual({ status: 'signed-in', teamId: 7 })
 
         await expect(getSession(KEY)).resolves.toMatchObject({ accessToken: 'new-access', refreshToken: 'new-refresh' })
         await expect(getSession({ ...KEY, uiHost: 'https://eu.posthog.com' })).resolves.toBeNull()
-    })
-
-    test('keeps the tokens of another project under that project', async () => {
-        answerConsent(approve)
-        mockPostHog(null, () => Response.json(newTokens({ scoped_teams: [8] })))
-
-        await expect(signIn(KEY)).resolves.toEqual({ status: 'failed', reason: 'other-project' })
-
-        await expect(getSession(KEY)).resolves.toBeNull()
-        await expect(getSession({ ...KEY, teamId: 8 })).resolves.toMatchObject({ accessToken: 'new-access' })
     })
 
     test.each([[[]], [[7, 8]], [undefined]])('stores nothing when the token covers the projects %j', async (teams) => {
         answerConsent(approve)
         mockPostHog(null, () => Response.json(newTokens({ scoped_teams: teams })))
 
-        await expect(signIn(KEY)).resolves.toEqual({ status: 'failed', reason: 'not-one-project' })
+        await expect(signIn(KEY.uiHost)).resolves.toEqual({ status: 'failed', reason: 'not-one-project' })
 
         expect(extension.storage.local.contents).toEqual({})
     })
@@ -97,7 +87,7 @@ describe('signIn', () => {
         answerConsent(answer)
         mockPostHog(null, () => Response.json(newTokens()))
 
-        await expect(signIn(KEY)).resolves.toEqual({ status: 'failed', reason })
+        await expect(signIn(KEY.uiHost)).resolves.toEqual({ status: 'failed', reason })
 
         expect(fetch).not.toHaveBeenCalled()
     })
@@ -105,7 +95,7 @@ describe('signIn', () => {
     test('opens no window in a copy of the extension that the client does not know', async () => {
         extension.identity.getRedirectURL.mockReturnValue('https://unpacked.chromiumapp.org/')
 
-        await expect(signIn(KEY)).resolves.toEqual({ status: 'failed', reason: 'unregistered-extension' })
+        await expect(signIn(KEY.uiHost)).resolves.toEqual({ status: 'failed', reason: 'unregistered-extension' })
 
         expect(extension.identity.launchWebAuthFlow).not.toHaveBeenCalled()
     })

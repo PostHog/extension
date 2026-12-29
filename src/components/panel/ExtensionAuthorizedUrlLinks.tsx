@@ -7,7 +7,7 @@ import { extensionPanelLogic } from '~/logics/panel/extensionPanelLogic'
 
 /** Lists the project's authorized URLs, so the user can open a page the toolbar runs on. */
 export function ExtensionAuthorizedUrlLinks(): JSX.Element | null {
-    const { openableAuthorizedUrls, user } = useValues(extensionPanelLogic)
+    const { openableAuthorizedUrls, projectName } = useValues(extensionPanelLogic)
     const { openAuthorizedUrl } = useActions(extensionPanelLogic)
 
     if (openableAuthorizedUrls.length === 0) {
@@ -17,7 +17,7 @@ export function ExtensionAuthorizedUrlLinks(): JSX.Element | null {
     return (
         <div className="flex flex-col gap-1">
             <Text size="xs" weight="semibold" variant="muted" className="m-0">
-                Authorized URLs for {user?.team.name ?? 'this project'}
+                Authorized URLs for {projectName}
             </Text>
             <ul className="flex flex-col gap-px m-0 p-0 list-none">
                 {openableAuthorizedUrls.map((url) => (

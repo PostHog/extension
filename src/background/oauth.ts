@@ -1,5 +1,3 @@
-import type { SessionKey } from '~/messaging/backgroundMessages'
-
 /** The extension's public OAuth client. PostHog reads its name, logo and redirect URL from this document. */
 export const CLIENT_ID = __POSTHOG_EXTENSION_CLIENT_ID__
 
@@ -54,10 +52,7 @@ export interface AuthorizationRequest {
     redirectUri: string
 }
 
-export async function createAuthorizationRequest(
-    { uiHost, teamId }: SessionKey,
-    redirectUri: string
-): Promise<AuthorizationRequest> {
+export async function createAuthorizationRequest(uiHost: string, redirectUri: string): Promise<AuthorizationRequest> {
     const state = randomString(STATE_BYTES)
     const verifier = randomString(VERIFIER_BYTES)
     const challenge = base64Url(
@@ -74,8 +69,6 @@ export async function createAuthorizationRequest(
         code_challenge: challenge,
         code_challenge_method: 'S256',
         required_access_level: 'project',
-        // Preselects the project the panel shows. The person can still choose another one.
-        team_id: String(teamId),
     }).toString()
 
     return { url: url.toString(), state, verifier, redirectUri }

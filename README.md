@@ -144,12 +144,14 @@ flowchart LR
     agent -- posthog-js --> page
 ```
 
-- **Checks before the tools.** The panel calls PostHog with your PostHog login cookie to find your current project, its authorized URLs, and whether you can use the toolbar.
-- **Sign-in.** The tools use OAuth with PKCE. **Connect** opens PostHog's consent screen with `chrome.identity`, and it opens only after a click.
-  A session covers exactly one project on one PostHog host.
+- **Sign-in.** The panel starts with **Connect**, which opens PostHog's consent screen with `chrome.identity`. It uses OAuth with PKCE, and opens only after a click. The person picks the project there.
+  A session covers exactly one project on one PostHog host. **Connect another project** adds one, and switching back to a connected project takes no new sign-in.
+- **Checks before the tools.** The background worker asks PostHog about the current project in one request, `GET /api/projects/<id>/extension/context/`, with the session's token.
+  It answers with the project, its authorized URLs, and what its plan includes. PostHog answers 404 when its version is too old for the extension, and the panel says so.
+  The extension never uses your PostHog login cookie.
 - **Tokens.** Only the background worker reads tokens, and it sends them only to the PostHog host that issued them.
   They and the PostHog host are in extension storage that content scripts can't read. Firefox has no such setting for that storage, so there they are in the extension's own IndexedDB.
-  The panel learns whether a project is signed in. The content script sends the worker a method, a path and a body.
+  The panel learns which projects are connected. The content script sends the worker a method, a path and a body.
   The worker answers only the tab the panel connected, on the site it connected it for, and only for the endpoints in `src/background/pageApi.ts`.
   Add an endpoint there when a tool needs a new one.
 - **Refresh.** The worker refreshes a token shortly before it expires, or after a 401. Requests that need a new token at the same time share one refresh.
@@ -201,7 +203,7 @@ Update both when the extension starts to send new data.
 
 | Category                                                                | What the extension sends                                                                                                                       | Where                     |
 | ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
-| Authentication information (`authenticationInfo`)                       | The PostHog session cookie, and the OAuth code, PKCE verifier and access and refresh tokens of the sign-in.                                    | Your PostHog host         |
+| Authentication information (`authenticationInfo`)                       | The OAuth code, PKCE verifier and access and refresh tokens of the sign-in.                                                                    | Your PostHog host         |
 | Web history (`browsingActivity`)                                        | The active tab's URL, when the tools load heatmap and web vitals data for the page.                                                            | Your PostHog host         |
 | Website content (`websiteContent`)                                      | Element selectors and text in a saved action, variant HTML in a saved experiment, and page screenshots in a saved heatmap or event screenshot. | Your PostHog host         |
 | User activity (`technicalAndInteraction`, which Firefox makes optional) | Usage events from the panel, such as the tools you open, with your PostHog distinct ID.                                                        | PostHog's usage analytics |
@@ -215,7 +217,7 @@ The content script never sends usage events or logs.
 
 Use a site in the project's authorized URLs.
 
-1. Open the panel on the site and click **Connect**. A sign-in window opens. Pick the project the panel shows and authorize it. The window closes and the tools appear.
+1. Open the panel on the site and click **Connect**. A sign-in window opens. Pick the project of the site and authorize it. The window closes and the tools appear.
 2. Click the Inspect icon and hover an element. The panel shows its selector and actions. Click the element to keep it selected.
 3. Click **Heatmap**. Check the clickmap counts, the heatmap canvas, the scroll depth type, **Filter to area**, **Load all**, and **Save to PostHog**.
 4. Reload the page. The heatmap comes back.
@@ -225,7 +227,7 @@ Use a site in the project's authorized URLs.
 8. Click the camera on a flag that changes the page. The panel shows the page before and after, and the overrides and payloads are the same as before. Compare a multivariate flag and switch variants. Reload the page during a comparison: the flag doesn't stay overridden. Compare on a page with an image from another site that doesn't send CORS headers: the comparison shows, without that image.
 9. Open a page that doesn't load posthog-js as `window.posthog`. **Flags** says that it can't override flags there.
 10. Switch to a tab with another site, then back. The panel shows the state of each tab.
-11. Switch the project in the panel. The panel asks you to connect to the new project, or uses the session you already have for it.
+11. In the panel's settings, click **Connect another project** and pick one. The panel shows it. Switch back to the first project: no sign-in window opens.
 12. Click **Events** and use the page. The events stream in. Open one, search, pause and resume, and export them.
 13. Click **Web vitals**. The project's P90 metrics show, and the page load's metrics fill in as posthog-js reports them.
 14. Click **More**. Check the debug info, open the current session recording, turn on **Hide PII on this page**, and add a screenshot to an event.

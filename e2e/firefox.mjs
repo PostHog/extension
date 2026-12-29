@@ -129,8 +129,7 @@ const extensionErrors = async () =>
     )
 
 const find = (name) => driver.wait(until.elementLocated(By.css(`[data-attr="${name}"]`)), TIMEOUT_MS, name)
-const findText = (text) =>
-    driver.wait(until.elementLocated(By.xpath(`//*[contains(text(), "${text}")]`)), TIMEOUT_MS, text)
+const findText = (text) => driver.wait(until.elementLocated(By.xpath(`//*[contains(., "${text}")]`)), TIMEOUT_MS, text)
 
 async function waitFor(condition, message, timeoutMs = TIMEOUT_MS) {
     await driver.wait(condition, timeoutMs, message)
@@ -214,7 +213,7 @@ try {
 
     await step('the panel asks to connect before it opens any window', async () => {
         await find('toolbar-extension-connect')
-        assert.equal(postHog.state.tokenRequests.length, 0)
+        assert.deepEqual([...postHog.state.authorizeRequests, ...postHog.state.apiRequests], [])
         await screenshot('1-signed-out')
     })
 
@@ -224,6 +223,7 @@ try {
         await driver.sleep(CONSENT_DELAY_MS)
         await find('toolbar-extension-mode-actions')
         assert.equal(postHog.state.tokenRequests.at(-1).grant_type, 'authorization_code')
+        assert.ok(!('team_id' in postHog.state.authorizeRequests.at(-1)))
         await screenshot('2-tools')
     })
 
@@ -345,6 +345,15 @@ try {
         await driver.switchTo().window(panel)
         await selectWebsite()
         await find('toolbar-extension-connect')
+    })
+
+    await step('a PostHog version that is too old is explained, without another sign-in', async () => {
+        postHog.state.acceptsTokens = true
+        postHog.state.hasContext = false
+        const before = postHog.state.authorizeRequests.length
+        await driver.executeScript('arguments[0].click()', await find('toolbar-extension-connect'))
+        await findText('is too old for the extension')
+        assert.equal(postHog.state.authorizeRequests.length, before + 1)
     })
 
     assert.deepEqual(postHog.state.problems, [])

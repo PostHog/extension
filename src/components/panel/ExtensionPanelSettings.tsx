@@ -5,7 +5,6 @@ import { IconChevronRight, IconGear } from '@posthog/icons'
 import {
     Button,
     Field,
-    FieldError,
     FieldLabel,
     Input,
     Select,
@@ -19,6 +18,8 @@ import {
 import { extensionPanelLogic } from '~/logics/panel/extensionPanelLogic'
 import { canonicalizeUiHost } from '~/shared/uiHost'
 
+import { ExtensionProjectSetting } from './ExtensionProjectSetting'
+
 const CLOUD_HOSTS = [
     { value: 'https://us.posthog.com', label: 'PostHog Cloud US' },
     { value: 'https://eu.posthog.com', label: 'PostHog Cloud EU' },
@@ -26,10 +27,9 @@ const CLOUD_HOSTS = [
 const CUSTOM_HOST = 'custom'
 
 export function ExtensionPanelSettings(): JSX.Element {
-    const { uiHost, user, projectSwitchFailed, settingsExpanded } = useValues(extensionPanelLogic)
-    const { setUiHost, switchProject, setSettingsExpanded } = useActions(extensionPanelLogic)
+    const { uiHost, context, settingsExpanded } = useValues(extensionPanelLogic)
+    const { setUiHost, setSettingsExpanded } = useActions(extensionPanelLogic)
     const settingsId = useId()
-    const projectId = useId()
     const hostId = useId()
     const isCloudHost = CLOUD_HOSTS.some(({ value }) => value === uiHost)
     const [editingCustomHost, setEditingCustomHost] = useState(false)
@@ -38,7 +38,6 @@ export function ExtensionPanelSettings(): JSX.Element {
     const host = new URL(uiHost).host
 
     const hosts = [...CLOUD_HOSTS, { value: CUSTOM_HOST, label: isCloudHost ? 'Self-hosted' : host }]
-    const teams = user?.organization?.teams
     const selectHost = (value: string | null): void => {
         if (value === null) {
             return
@@ -61,7 +60,7 @@ export function ExtensionPanelSettings(): JSX.Element {
             >
                 <IconGear />
                 <span className="flex-1 truncate text-left text-xs text-muted-foreground">
-                    {user ? `${user.team.name} · ${host}` : host}
+                    {context ? `${context.project.name} · ${host}` : host}
                 </span>
                 <IconChevronRight
                     className={cn(
@@ -72,35 +71,7 @@ export function ExtensionPanelSettings(): JSX.Element {
             </Button>
             {settingsExpanded ? (
                 <div id={settingsId} className="flex flex-col gap-2">
-                    {user && Array.isArray(teams) && teams.length > 0 ? (
-                        <Field>
-                            <FieldLabel htmlFor={projectId}>Project</FieldLabel>
-                            <Select<number>
-                                value={user.team.id}
-                                onValueChange={(teamId) => {
-                                    if (teamId !== null && teamId !== user.team.id) {
-                                        switchProject(teamId)
-                                    }
-                                }}
-                            >
-                                <SelectTrigger id={projectId} className="w-full" data-attr="toolbar-extension-project">
-                                    <SelectValue>
-                                        <span className="truncate">{user.team.name}</span>
-                                    </SelectValue>
-                                </SelectTrigger>
-                                <SelectContent>
-                                    {teams.map((team) => (
-                                        <SelectItem key={team.id} value={team.id}>
-                                            <span className="whitespace-normal wrap-anywhere pe-5">{team.name}</span>
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
-                            {projectSwitchFailed ? (
-                                <FieldError>Couldn't switch the project. Try again.</FieldError>
-                            ) : null}
-                        </Field>
-                    ) : null}
+                    <ExtensionProjectSetting />
                     <Field>
                         <FieldLabel htmlFor={hostId}>PostHog host</FieldLabel>
                         <Select<string>

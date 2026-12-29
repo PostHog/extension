@@ -2,6 +2,7 @@
 //
 //   pnpm test:e2e:chrome          builds the extension with a test OAuth client first
 //   SCREENSHOTS=<folder>          also saves a picture of each step
+//   COLOR_SCHEME=dark             uses the dark theme
 //   CHROMIUM_PATH=<executable>    uses this browser instead of the one Playwright installs
 
 import assert from 'node:assert/strict'
@@ -11,7 +12,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { chromium } from 'playwright'
 
-import { startMockPostHog } from './mockPostHog.mjs'
+import { OTHER_TEAM_ID, TEAM_ID, startMockPostHog } from './mockPostHog.mjs'
 import { startTestSite } from './testSite.mjs'
 
 const root = path.resolve(import.meta.dirname, '..')
@@ -38,6 +39,7 @@ const profileDir = fs.mkdtempSync(path.join(os.tmpdir(), 'posthog-extension-e2e-
 const browser = await chromium.launchPersistentContext(profileDir, {
     ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : { channel: 'chromium' }),
     headless: true,
+    colorScheme: process.env.COLOR_SCHEME === 'dark' ? 'dark' : 'light',
     viewport: { width: PANEL_WIDTH, height: 800 },
     args: [`--disable-extensions-except=${extensionDir}`, `--load-extension=${extensionDir}`],
 })
@@ -86,24 +88,27 @@ try {
 
     await step('the panel asks to connect before it opens any window', async () => {
         await connect.waitFor()
-        assert.equal(postHog.state.tokenRequests.length, 0)
-        await screenshot(panel, '1-signed-out')
+        assert.deepEqual([...postHog.state.authorizeRequests, ...postHog.state.apiRequests], [])
+        await screenshot(panel, '1-not-connected')
     })
 
     await step('a token for two projects is refused', async () => {
-        postHog.state.scopedTeams = [2, 3]
+        postHog.state.scopedTeams = [TEAM_ID, 3]
         await connect.click()
         await panel.getByText('one project at a time').waitFor()
         assert.equal(await storedSessions(), undefined)
         await screenshot(panel, '2-not-one-project')
-        postHog.state.scopedTeams = [2]
+        postHog.state.scopedTeams = [TEAM_ID]
     })
 
     await step('a click signs in, and the tools start on the page', async () => {
         await connect.click()
         await tools.first().waitFor()
         await website.locator('#__POSTHOG_TOOLBAR_EXTENSION__').waitFor({ state: 'attached' })
-        assert.deepEqual(Object.keys(await storedSessions()), [`${postHog.origin}|2`])
+        assert.deepEqual(Object.keys(await storedSessions()), [`${postHog.origin}|${TEAM_ID}`])
+        // The person picks the project on the consent screen.
+        assert.ok(postHog.state.authorizeRequests.every((query) => !('team_id' in query)))
+        assert.equal(postHog.state.apiRequests[0], `GET /api/projects/${TEAM_ID}/extension/context/`)
         await screenshot(panel, '3-tools')
     })
 
@@ -144,6 +149,33 @@ try {
         assert.equal(postHog.state.tokenRequests.at(-1).grant_type, 'refresh_token')
     })
 
+    await step('a person who connected with an older version stays connected', async () => {
+        const before = postHog.state.authorizeRequests.length
+        await worker.evaluate(async () => await chrome.storage.local.remove('posthogConnectedProjects'))
+        await panel.reload()
+        await website.bringToFront()
+        await tools.first().waitFor()
+        assert.equal(postHog.state.authorizeRequests.length, before)
+    })
+
+    await step('another project takes one sign-in, and going back takes none', async () => {
+        await panel.locator(byDataAttr('toolbar-extension-settings-toggle')).click()
+        await screenshot(panel, '5-settings')
+        const signIns = postHog.state.authorizeRequests.length
+
+        postHog.state.scopedTeams = [OTHER_TEAM_ID]
+        await panel.locator(byDataAttr('toolbar-extension-connect-another')).click()
+        await panel.getByText(`Project ${OTHER_TEAM_ID} · `).waitFor()
+        await tools.first().waitFor()
+
+        await panel.locator(byDataAttr('toolbar-extension-project')).click()
+        await screenshot(panel, '6-projects')
+        await panel.getByRole('option', { name: 'Example site' }).click()
+        await panel.getByText('Example site · ').waitFor()
+        await tools.first().waitFor()
+        assert.equal(postHog.state.authorizeRequests.length, signIns + 1)
+    })
+
     await step('nothing logged an error or broke a content security policy', () => {
         assert.deepEqual(postHog.state.problems, [])
         assert.deepEqual(logs, [])
@@ -155,8 +187,29 @@ try {
         await website.reload()
         await connect.waitFor()
         await postHogSettles(before + 1)
-        assert.deepEqual(await storedSessions(), {})
-        await screenshot(panel, '5-signed-out-again')
+        assert.deepEqual(Object.keys(await storedSessions()), [`${postHog.origin}|${OTHER_TEAM_ID}`])
+        await screenshot(panel, '7-disconnected')
+    })
+
+    await step('no access in the chosen project is explained', async () => {
+        await connect.click()
+        await panel.getByText("You don't have access to the extension in that project").waitFor()
+        await screenshot(panel, '8-no-access')
+    })
+
+    await step('a PostHog version that is too old is explained, without another sign-in', async () => {
+        postHog.state.acceptsTokens = true
+        postHog.state.hasContext = false
+        const before = postHog.state.authorizeRequests.length
+        await connect.click()
+        await panel.getByText('is too old for the extension').waitFor()
+        await screenshot(panel, '9-old-posthog')
+
+        await panel.reload()
+        await website.bringToFront()
+        await panel.getByText('is too old for the extension').waitFor()
+        assert.equal(await connect.count(), 0)
+        assert.equal(postHog.state.authorizeRequests.length, before + 1)
     })
 
     async function postHogSettles(expectedTokenRequests) {

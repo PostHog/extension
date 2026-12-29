@@ -1,4 +1,4 @@
-import { readPrivate, writePrivate } from '~/browser/privateStorage'
+import { readPrivate, updatePrivate } from '~/browser/privateStorage'
 import type { SessionKey } from '~/messaging/backgroundMessages'
 
 import { CLIENT_ID } from './oauth'
@@ -14,12 +14,16 @@ export interface StoredSession {
 const TOKENS_STORAGE_KEY = 'posthogToolbarTokens'
 
 export function sessionId({ uiHost, teamId }: SessionKey): string {
-    return `${uiHost}|${teamId}`
+    return `${hostPrefix(uiHost)}${teamId}`
 }
 
+const hostPrefix = (uiHost: string): string => `${uiHost}|`
+
+const asRecord = (value: unknown): Record<string, unknown> =>
+    typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {}
+
 async function readAll(): Promise<Record<string, unknown>> {
-    const sessions = await readPrivate(TOKENS_STORAGE_KEY)
-    return typeof sessions === 'object' && sessions !== null ? (sessions as Record<string, unknown>) : {}
+    return asRecord(await readPrivate(TOKENS_STORAGE_KEY))
 }
 
 /** Tokens that another OAuth client issued can't be refreshed with this one, so they count as signed out. */
@@ -41,19 +45,25 @@ export async function getSession(key: SessionKey): Promise<StoredSession | null>
     return asStoredSession((await readAll())[sessionId(key)])
 }
 
-let lastWrite: Promise<void> = Promise.resolve()
+/** The projects of a host that have a session. */
+export async function listSessions(uiHost: string): Promise<{ teamId: number; expiresAt: number | null }[]> {
+    const prefix = hostPrefix(uiHost)
+    return Object.entries(await readAll()).flatMap(([id, value]) => {
+        const session = asStoredSession(value)
+        return session && id.startsWith(prefix)
+            ? [{ teamId: Number(id.slice(prefix.length)), expiresAt: session.expiresAt }]
+            : []
+    })
+}
 
-/** Every session shares one storage item, so writes run one after another to not undo each other. */
-function update(change: (sessions: Record<string, unknown>) => void): Promise<void> {
-    const write = lastWrite.then(async () => {
+async function update(change: (sessions: Record<string, unknown>) => void): Promise<void> {
+    await updatePrivate(TOKENS_STORAGE_KEY, (stored) => {
         const sessions = Object.fromEntries(
-            Object.entries(await readAll()).filter(([, value]) => asStoredSession(value))
+            Object.entries(asRecord(stored)).filter(([, value]) => asStoredSession(value))
         )
         change(sessions)
-        await writePrivate(TOKENS_STORAGE_KEY, sessions)
+        return sessions
     })
-    lastWrite = write.catch(() => undefined)
-    return write
 }
 
 export async function saveSession(key: SessionKey, session: StoredSession): Promise<void> {
@@ -79,11 +89,5 @@ export async function replaceSession(
         } else {
             delete sessions[id]
         }
-    })
-}
-
-export async function deleteSession(key: SessionKey): Promise<void> {
-    await update((sessions) => {
-        delete sessions[sessionId(key)]
     })
 }
