@@ -245,15 +245,18 @@ Use `minor` or `major` instead of `patch` when it fits, and commit the new file 
 After the pull request merges, the Release workflow (`.github/workflows/release.yml`):
 
 1. Posts in the approvals channel on Slack, and waits for a reviewer of the `Release extension` environment to approve the run.
-2. Commits the version bump to `main` with the release app. The commit adds the changesets to the changelog and deletes them.
-3. Builds the extension from that commit and checks that the manifest has the new version.
-4. Uploads the zip to the Chrome Web Store and submits it for review. Chrome publishes it when the review passes.
-5. Creates the `vX.Y.Z` GitHub release with the zip.
-6. Uploads the Firefox zip and the source code to addons.mozilla.org, once `PUBLISH_TO_FIREFOX` is on. Mozilla publishes it when the review passes. This step runs beside the Chrome one, and neither waits for the other.
+2. Checks that the last version is live in every store, and stops before it changes anything when it isn't. Re-run the failed job once the version is live.
+3. Commits the version bump to `main` with the release app. The commit adds the changesets to the changelog and deletes them.
+4. Builds the extension from that commit and checks that the manifest has the new version.
+5. Submits that build to the Chrome Web Store and, once `PUBLISH_TO_FIREFOX` is on, to addons.mozilla.org at the same time. Each store publishes it when its own review passes, so one can be live before the other.
+6. Creates the `vX.Y.Z` GitHub release with the Chrome zip.
 
 Never edit the version or the changelog by hand.
 To retry a failed release, re-run its failed jobs, or run the workflow from `main` with the version bump commit.
-If the failed run already uploaded the zip, also check `skip_upload`, because the store doesn't take the same version twice.
+A retry is safe at any point: it skips a store that already has the version, and continues where the failed run stopped.
+Check `skip_upload` only when the Chrome job fails because it can't upload a version that the store already has.
+
+When a store rejects a version, it never goes live there. Set the repository variable `NEVER_LIVE_VERSION` to that version, so the release that fixes it can go out. It has no effect on later versions.
 
 ### Set up releases
 

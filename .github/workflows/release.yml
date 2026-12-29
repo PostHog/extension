@@ -144,6 +144,26 @@ jobs:
                       echo "No extension changesets remain; skipping release preparation"
                   fi
 
+            # Before the version bump, so a release that has to wait uses up no version and keeps its changesets.
+            - name: Check that the last release is live in every store
+              id: check-live
+              if: steps.recheck-changesets.outputs.has-changesets == 'true'
+              env:
+                  PUBLISH_TO_FIREFOX: ${{ vars.PUBLISH_TO_FIREFOX }}
+                  NEVER_LIVE_VERSION: ${{ vars.NEVER_LIVE_VERSION }}
+              run: node scripts/check-live.mjs "$(jq -r '.version' package.json)"
+
+            - name: Notify Slack - Last release not live
+              if: failure() && steps.check-live.outcome == 'failure' && needs.notify-approval-needed.outputs.slack_ts != ''
+              continue-on-error: true
+              uses: posthog/.github/.github/actions/slack-thread-reply@03565438486849ac0d19543de36c248a27d32a2f
+              with:
+                  slack_bot_token: ${{ secrets.SLACK_CLIENT_LIBRARIES_BOT_TOKEN }}
+                  slack_channel_id: ${{ vars.SLACK_APPROVALS_CLIENT_LIBRARIES_CHANNEL_ID }}
+                  thread_ts: ${{ needs.notify-approval-needed.outputs.slack_ts }}
+                  message: 'Not released, because the last version is not live in every store yet. When it is, <https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}|re-run the failed job>.'
+                  emoji_reaction: hourglass_flowing_sand
+
             - name: Notify Slack - Approved
               if: steps.recheck-changesets.outputs.has-changesets == 'true' && needs.notify-approval-needed.outputs.slack_ts != ''
               uses: posthog/.github/.github/actions/slack-thread-reply@03565438486849ac0d19543de36c248a27d32a2f
@@ -248,7 +268,7 @@ jobs:
                   GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
 
             - name: Notify Slack - Failed
-              if: failure() && needs.notify-approval-needed.outputs.slack_ts != ''
+              if: failure() && steps.check-live.outcome != 'failure' && needs.notify-approval-needed.outputs.slack_ts != ''
               continue-on-error: true
               uses: posthog/.github/.github/actions/slack-thread-reply@03565438486849ac0d19543de36c248a27d32a2f
               with:
@@ -520,8 +540,16 @@ jobs:
                   if [ "$SKIP_UPLOAD" = 'true' ]; then
                       echo "Submitting the version already uploaded to the store"
                   else
-                      upload=$(cws -X POST -T "$ZIP_FILE" "$api/upload/v2/$CWS_ITEM:upload")
-                      upload_state=$(printf '%s' "$upload" | jq -r '.uploadState')
+                      # The store refuses a second upload of a version. The checks above found no newer version and no
+                      # review of this one, so an earlier run uploaded it and only has to submit it.
+                      if upload=$(cws -X POST -T "$ZIP_FILE" "$api/upload/v2/$CWS_ITEM:upload"); then
+                          upload_state=$(printf '%s' "$upload" | jq -r '.uploadState')
+                      elif grep -qE 'PKG_INVALID_VERSION_NUMBER|larger version' "$response"; then
+                          echo "The store already has the package of $NEW_VERSION"
+                          upload_state=SUCCEEDED
+                      else
+                          exit 1
+                      fi
                       for _ in $(seq 1 30); do
                           case "$upload_state" in
                               IN_PROGRESS | UPLOAD_IN_PROGRESS)

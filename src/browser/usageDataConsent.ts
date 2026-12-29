@@ -8,12 +8,18 @@ const USAGE_DATA = 'technicalAndInteraction'
  * has no such permission, and its store lists what the extension sends.
  */
 export async function isUsageDataAllowed(): Promise<boolean> {
+    if (!('sidebarAction' in extensionBrowser)) {
+        return true
+    }
     const { data_collection: allowed } = await extensionBrowser.permissions.getAll()
-    return allowed === undefined || allowed.includes(USAGE_DATA)
+    return allowed.includes(USAGE_DATA)
 }
 
 /** Returns a function that removes the listeners. */
 export function onUsageDataConsentChange(handler: (allowed: boolean) => void): () => void {
+    if (!('sidebarAction' in extensionBrowser)) {
+        return () => undefined
+    }
     const { onAdded, onRemoved } = extensionBrowser.permissions
     const check = (): void => void isUsageDataAllowed().then(handler, () => handler(false))
     onAdded.addListener(check)

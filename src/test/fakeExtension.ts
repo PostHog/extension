@@ -79,11 +79,6 @@ export function installFakeExtension(): FakeExtension {
     Object.assign(fakeChrome, {
         storage,
         identity,
-        permissions: {
-            getAll: async () => ({}),
-            onAdded: { addListener: () => undefined, removeListener: () => undefined },
-            onRemoved: { addListener: () => undefined, removeListener: () => undefined },
-        },
         runtime: {
             id: 'extension-id',
             getURL: (path: string) => `chrome-extension://extension-id/${path}`,

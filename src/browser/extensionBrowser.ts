@@ -17,11 +17,12 @@ const UI_HOST_STORAGE_KEY = 'posthogUiHost'
 const CONTENT_SCRIPT_FILE = 'content.js'
 
 export function openPanelFromToolbarButton(): void {
-    const { sidePanel, sidebarAction } = extensionBrowser
-    void sidePanel?.setPanelBehavior({ openPanelOnActionClick: true })
-    if (sidebarAction) {
-        extensionBrowser.action.onClicked.addListener(() => void sidebarAction.toggle())
+    if ('sidebarAction' in extensionBrowser) {
+        const { action, sidebarAction } = extensionBrowser
+        action.onClicked.addListener(() => void sidebarAction.toggle())
+        return
     }
+    void extensionBrowser.sidePanel.setPanelBehavior({ openPanelOnActionClick: true })
 }
 
 /**
@@ -29,7 +30,7 @@ export function openPanelFromToolbarButton(): void {
  * ignores that key and lets every other extension send these messages instead, so there nothing listens.
  */
 export function listenForAppMessages(): void {
-    if (!extensionBrowser.sidePanel) {
+    if ('sidebarAction' in extensionBrowser) {
         return
     }
     extensionBrowser.runtime.onMessageExternal.addListener((message, sender, sendResponse) => {
@@ -62,7 +63,7 @@ export function respondToAppMessage(
         const windowId = sender.tab?.windowId
         // Called before any await, so Chrome can still count the click in the app as the user action it requires.
         const panelOpened =
-            windowId === undefined || !extensionBrowser.sidePanel
+            windowId === undefined || 'sidebarAction' in extensionBrowser
                 ? Promise.resolve(false)
                 : withTimeout(
                       extensionBrowser.sidePanel.open({ windowId }).then(

@@ -5,9 +5,15 @@ const OBJECT_STORE_NAME = 'private'
 
 let locked: Promise<void> | null = null
 
-/** Keeps content scripts out of the extension's storage, which Chrome lets them read unless this is set. */
+/**
+ * Keeps content scripts out of the extension's storage, which Chrome lets them read unless this is set. Firefox has no
+ * such setting.
+ */
 export function lockStorage(): Promise<void> {
-    locked ??= extensionBrowser.storage.local.setAccessLevel?.({ accessLevel: 'TRUSTED_CONTEXTS' }) ?? Promise.resolve()
+    if ('sidebarAction' in extensionBrowser) {
+        return Promise.resolve()
+    }
+    locked ??= extensionBrowser.storage.local.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' })
     return locked
 }
 
@@ -16,23 +22,19 @@ export function lockStorage(): Promise<void> {
  * IndexedDB, which belongs to the extension's origin and which a content script can't open.
  */
 export async function readPrivate(key: string): Promise<unknown> {
-    if (canLockStorage()) {
+    if (!('sidebarAction' in extensionBrowser)) {
         return (await extensionBrowser.storage.local.get(key))[key]
     }
     return await inObjectStore('readonly', (store) => store.get(key))
 }
 
 export async function writePrivate(key: string, value: unknown): Promise<void> {
-    if (canLockStorage()) {
+    if (!('sidebarAction' in extensionBrowser)) {
         await lockStorage()
         await extensionBrowser.storage.local.set({ [key]: value })
         return
     }
     await inObjectStore('readwrite', (store) => store.put(value, key))
-}
-
-function canLockStorage(): boolean {
-    return extensionBrowser.storage.local.setAccessLevel !== undefined
 }
 
 async function inObjectStore<T>(mode: IDBTransactionMode, run: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
