@@ -1,5 +1,11 @@
 # @posthog/extension
 
+## 0.6.1
+
+### Patch changes
+
+- [4a6956f](https://github.com/PostHog/extension/commit/4a6956fb5c3c82d14333ddccf1d6a8f80232f678) The extension's description and the messages in the side panel no longer call it the toolbar.
+
 ## 0.6.0
 
 ### Minor changes
