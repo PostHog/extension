@@ -88,7 +88,7 @@ const AREA_TARGET_SELECTOR = [
 ].join(', ')
 
 export function resolveAreaTarget(target: HTMLElement): HTMLElement {
-    return (target.closest(AREA_TARGET_SELECTOR) as HTMLElement | null) ?? target
+    return target.closest<HTMLElement>(AREA_TARGET_SELECTOR) ?? target
 }
 
 // area candidates smaller than this are noise - tiny elements stay reachable via the
@@ -245,7 +245,7 @@ function findElementBySelector(selector: string | null): HTMLElement | null {
         return null
     }
     try {
-        return document.querySelector(selector) as HTMLElement | null
+        return document.querySelector<HTMLElement>(selector)
     } catch {
         // toolbar-derived selectors are not guaranteed to be valid querySelector input
         return null

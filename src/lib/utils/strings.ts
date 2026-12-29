@@ -7,7 +7,3 @@ export function pluralize(count: number, singular: string, plural?: string, incl
     const form = count === 1 ? singular : plural
     return includeNumber ? `${humanFriendlyNumber(count)} ${form}` : form
 }
-
-export function toString(input?: any): string {
-    return input?.toString() || ''
-}

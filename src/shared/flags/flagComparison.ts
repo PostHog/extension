@@ -29,7 +29,6 @@ function isToolbarMutation(mutation: MutationRecord): boolean {
 export function waitForPageToSettle(quietMs: number = SETTLE_QUIET_MS, maxMs: number = SETTLE_MAX_MS): Promise<void> {
     return new Promise((resolve) => {
         let quietTimer: ReturnType<typeof setTimeout> | undefined
-        let maxTimer: ReturnType<typeof setTimeout> | undefined
         const observer = new MutationObserver((mutations) => {
             if (mutations.some((mutation) => !isToolbarMutation(mutation))) {
                 restartQuietTimer()
@@ -52,7 +51,7 @@ export function waitForPageToSettle(quietMs: number = SETTLE_QUIET_MS, maxMs: nu
             attributes: true,
             characterData: true,
         })
-        maxTimer = setTimeout(finish, maxMs)
+        const maxTimer = setTimeout(finish, maxMs)
         restartQuietTimer()
     })
 }

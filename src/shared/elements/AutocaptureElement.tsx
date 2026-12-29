@@ -6,7 +6,7 @@ import { EMPTY_STYLE, rectEqual } from '~/shared/utils'
 
 interface AutocaptureElementProps {
     rect?: ElementRect
-    style: Record<string, any>
+    style?: Record<string, any>
     onClick: (event: React.MouseEvent) => void
     onMouseOver: (event: React.MouseEvent) => void
     onMouseOut: (event: React.MouseEvent) => void

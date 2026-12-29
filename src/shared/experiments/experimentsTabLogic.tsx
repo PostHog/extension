@@ -527,7 +527,7 @@ export const experimentsTabLogic = kea<experimentsTabLogicType>([
                     if (previousSelector) {
                         const originalHtmlState = values.experimentForm.original_html_state?.[previousSelector]
                         if (originalHtmlState) {
-                            const previousElement = document.querySelector(previousSelector) as HTMLElement | null
+                            const previousElement = document.querySelector<HTMLElement>(previousSelector)
                             // Captured from the live DOM, so scripts and event handlers that the page
                             // had in this element are not restored.
                             if (previousElement) {
@@ -624,7 +624,7 @@ export const experimentsTabLogic = kea<experimentsTabLogicType>([
             if (values.experimentForm) {
                 const nextVariantName = `test-${Object.keys(values.experimentForm.variants || {}).length - 1}`
 
-                if (values.experimentForm.variants == undefined) {
+                if (values.experimentForm.variants == null) {
                     values.experimentForm.variants = {}
                 }
 
@@ -644,7 +644,7 @@ export const experimentsTabLogic = kea<experimentsTabLogicType>([
             if (values.experimentForm.variants) {
                 const webVariant = values.experimentForm.variants[variant]
                 if (webVariant) {
-                    if (webVariant.transforms == undefined) {
+                    if (webVariant.transforms == null) {
                         webVariant.transforms = []
                     }
 

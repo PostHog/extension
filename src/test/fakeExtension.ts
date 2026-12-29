@@ -13,7 +13,7 @@ const TEST_UI_HOST = 'http://localhost'
 
 type StorageArea = ReturnType<typeof fakeStorageArea>
 
-export function fakeStorageArea(): {
+function fakeStorageArea(): {
     contents: Record<string, unknown>
     get: (key: string) => Promise<Record<string, unknown>>
     set: (items: Record<string, unknown>) => Promise<void>

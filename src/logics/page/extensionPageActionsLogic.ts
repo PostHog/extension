@@ -184,6 +184,9 @@ export const extensionPageActionsLogic = kea<extensionPageActionsLogicType>([
                 case 'inspect-for-action-step':
                     actionsTabLogic.actions.inspectForElementWithIndex(command.index)
                     return
+                case 'new-action':
+                    // extensionPageToolbarLogic handles it, because it also switches the mode.
+                    return
                 case 'save-action':
                     actions.setSaveResult(null)
                     actionsTabLogic.actions.submitActionForm()

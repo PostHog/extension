@@ -23,7 +23,7 @@ function createTestDOM(html: string): { container: HTMLElement; cleanup: () => v
 }
 
 function getAllElements(container: HTMLElement): HTMLElement[] {
-    return Array.from(container.querySelectorAll('*')) as HTMLElement[]
+    return Array.from(container.querySelectorAll<HTMLElement>('*'))
 }
 
 describe('domElementIndex', () => {

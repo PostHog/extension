@@ -4,7 +4,7 @@ import type { SessionKey } from '~/messaging/backgroundMessages'
 export const CLIENT_ID = __POSTHOG_EXTENSION_CLIENT_ID__
 
 /** `:write` includes `:read`. */
-export const SCOPES = [
+const SCOPES = [
     'user:read',
     'action:write',
     'feature_flag:read',
@@ -100,7 +100,7 @@ export function readAuthorizationCode(
 }
 
 /** PostHog may leave the issuer out. When it names one, it must be the host the sign-in started on. */
-export function isIssuerAccepted(issuer: string | null, uiHost: string): boolean {
+function isIssuerAccepted(issuer: string | null, uiHost: string): boolean {
     if (issuer === null) {
         return true
     }

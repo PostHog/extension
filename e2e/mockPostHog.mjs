@@ -45,7 +45,6 @@ export async function startMockPostHog(
     const codes = new Map()
     const accessTokens = new Set()
     const refreshTokens = new Set()
-    let origin
 
     function authorize(url, response) {
         const query = Object.fromEntries(url.searchParams)
@@ -133,7 +132,7 @@ export async function startMockPostHog(
     const server = tls ? https.createServer(tls, handle) : http.createServer(handle)
     await new Promise((resolve) => server.listen(0, 'localhost', resolve))
     const { port } = server.address()
-    origin = `${tls ? 'https' : 'http'}://localhost:${port}`
+    const origin = `${tls ? 'https' : 'http'}://localhost:${port}`
 
     return { origin, port, state, expireTokens: () => accessTokens.clear(), stop: () => server.close() }
 }

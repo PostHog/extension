@@ -91,7 +91,7 @@ function computeElementQuery(element: HTMLElement, dataAttributes: string[]): st
         const escapedSelector = `[${CSS.escape(name)}="${CSS.escape(value)}"]`
         const unescapedSelector = `[${name}="${value}"]`
 
-        if (querySelectorAllDeep(escapedSelector).length == 1) {
+        if (querySelectorAllDeep(escapedSelector).length === 1) {
             // if we return the _valid_ escaped CSS,
             // the action matching in PostHog might not match it
             // because it's not really CSS matching
@@ -391,6 +391,8 @@ export function getBoxColors(color: 'blue' | 'red' | 'green', hover = false, opa
             outline: `hsla(4, 90%, 58%, 0.5) solid 1px`,
         }
     }
+
+    return undefined
 }
 
 export function actionStepToActionStepFormItem(

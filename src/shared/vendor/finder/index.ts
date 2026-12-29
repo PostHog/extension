@@ -355,7 +355,7 @@ function fallback(input: Element, rootDocument: Element | Document): Knot[] | un
         const tagName = current.tagName.toLowerCase()
         const index = indexOf(current, tagName)
         if (index === undefined) {
-            return
+            return undefined
         }
         path.push({
             name: nthOfType(tagName, index),
@@ -368,6 +368,7 @@ function fallback(input: Element, rootDocument: Element | Document): Knot[] | un
     if (unique(path, rootDocument)) {
         return path
     }
+    return undefined
 }
 
 function nthChild(tagName: string, index: number): string {

@@ -126,6 +126,8 @@ export const htmlElementsDisplayLogic = kea<htmlElementsDisplayLogicType>([
                 let lastKey = -2
                 let builtSelector = ''
 
+                // Without a comparator the keys sort as text, so 10 comes before 2.
+                // oxlint-disable-next-line typescript/require-array-sort-compare
                 Object.keys(parsedSelectors)
                     .map((k) => Number.parseInt(k))
                     .sort()
