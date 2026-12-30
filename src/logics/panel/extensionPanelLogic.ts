@@ -12,6 +12,7 @@ import {
     requestHostPermission,
     setStoredUiHost,
 } from '~/browser/extensionBrowser'
+import { onSessionEnd } from '~/browser/sessionEnd'
 import { isUsageDataAllowed, onUsageDataConsentChange } from '~/browser/usageDataConsent'
 import type { ExtensionFeatureKey } from '~/components/panel/extensionPageTools'
 import { type ToolbarProject, toolbarAppPath } from '~/lib/toolbar/toolbarProject'
@@ -382,7 +383,7 @@ export const extensionPanelLogic = kea<extensionPanelLogicType>([
             })
         },
     })),
-    afterMount(({ actions, cache }) => {
+    afterMount(({ actions, values, cache }) => {
         // People look at their website while the panel is behind it, so the panel follows changes when it's hidden too.
         const always = { pauseOnPageHidden: false }
         cache.disposables.add(() => onUsageDataConsentChange(actions.setUsageDataAllowed), 'usageDataConsent', always)
@@ -401,6 +402,16 @@ export const extensionPanelLogic = kea<extensionPanelLogicType>([
         cache.disposables.add(
             () => onActiveTabChange((tab) => actions.setTab(tab?.id ?? null, tab?.url ?? null)),
             'activeTab',
+            always
+        )
+        cache.disposables.add(
+            () =>
+                onSessionEnd(({ uiHost, teamId }) => {
+                    if (uiHost === values.uiHost && teamId === values.project?.teamId) {
+                        actions.retry()
+                    }
+                }),
+            'sessionEnd',
             always
         )
     }),

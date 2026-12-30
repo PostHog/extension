@@ -84,3 +84,16 @@ test('a panel still gets updates when an earlier one closed without the page hea
 
     await vi.waitFor(() => expect(panel.postMessage).toHaveBeenCalledWith(expect.objectContaining({ type: 'patch' })))
 })
+
+test('a panel gets the state when the start before it was for a panel that has closed', async () => {
+    const earlier = connectPanel()
+    earlier.postMessage.mockImplementation(() => {
+        throw new Error('Attempt to postMessage on disconnected port')
+    })
+    const panel = connectPanel()
+
+    void earlier.start(1).catch(() => undefined)
+    await panel.start(1)
+
+    expect(panel.postMessage).toHaveBeenCalledWith(expect.objectContaining({ type: 'state' }))
+})

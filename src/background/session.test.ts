@@ -1,3 +1,5 @@
+import { announceSessionEnd, onSessionEnd } from '~/browser/sessionEnd'
+import type { SessionKey } from '~/messaging/backgroundMessages'
 import { FakeExtension, installFakeExtension } from '~/test/fakeExtension'
 
 import { authorizedFetch, signIn } from './session'
@@ -5,6 +7,7 @@ import { StoredSession, getSession, saveSession } from './sessionStore'
 import { approvedRedirect, testSession } from './testSessions'
 
 const KEY = { uiHost: 'https://us.posthog.com', teamId: 7 }
+const OTHER_KEY = { ...KEY, teamId: 8 }
 const TOKEN_URL = 'https://us.posthog.com/oauth/token/'
 const API_URL = new URL('https://us.posthog.com/api/projects/7/actions/')
 const HOUR_MS = 3_600_000
@@ -143,6 +146,27 @@ describe('authorizedFetch', () => {
         expect(requestsTo(TOKEN_URL)).toBe(1)
         expect(requestsTo(API_URL.href)).toBe(2)
         await expect(getSession(KEY)).resolves.toBeNull()
+    })
+
+    // The page that sent the request can be gone, so only this tells the panels.
+    test.each<[string, string | null, () => Response, SessionKey[]]>([
+        ['PostHog refuses the new token too', null, () => Response.json(newTokens()), [KEY]],
+        ['PostHog refuses the refresh', null, () => Response.json({ error: 'invalid_grant' }, { status: 400 }), [KEY]],
+        ['PostHog is down', null, () => new Response('', { status: 503 }), []],
+        ['the new token works', 'new-access', () => Response.json(newTokens()), []],
+    ])('tells the panels about an ended session when %s', async (_, validToken, answerToken, ended) => {
+        const handler = vi.fn()
+        const stop = onSessionEnd(handler)
+        await saveSession(KEY, session())
+        mockPostHog(validToken, answerToken)
+
+        await authorizedFetch(KEY, API_URL, { method: 'GET' })
+        announceSessionEnd(OTHER_KEY)
+
+        // The channel keeps the order, so this one comes after any other.
+        await vi.waitFor(() => expect(handler).toHaveBeenCalledWith(OTHER_KEY))
+        expect(handler.mock.calls.flat()).toEqual([...ended, OTHER_KEY])
+        stop()
     })
 
     test.each<[string, () => Response, string, boolean]>([

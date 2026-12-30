@@ -2,6 +2,7 @@ import { expectLogic } from 'kea-test-utils'
 
 import { disconnectProject, fetchPanelContext, selectProject } from '~/browser/backgroundClient'
 import { hasHostPermission } from '~/browser/extensionBrowser'
+import { announceSessionEnd } from '~/browser/sessionEnd'
 import type { PanelContextResponse } from '~/messaging/backgroundMessages'
 import { toolbarPosthogJS } from '~/shared/toolbarPosthogJS'
 import { initKeaTests } from '~/test/initKeaTests'
@@ -158,6 +159,18 @@ describe('extensionPanelLogic', () => {
 
         expect(disconnectProject).toHaveBeenCalledWith({ uiHost: 'https://us.posthog.com', teamId: 1 })
         expect(logic.values.panelState).toEqual({ kind: 'not-connected' })
+    })
+
+    it('asks to connect again when PostHog refuses the session of the project it shows', async () => {
+        const { uiHost } = logic.values
+        vi.mocked(fetchPanelContext).mockClear()
+        vi.mocked(fetchPanelContext).mockResolvedValue({ status: 'not-connected', currentTeamId: null, projects: [] })
+
+        announceSessionEnd({ uiHost, teamId: 2 })
+        announceSessionEnd({ uiHost, teamId: 1 })
+
+        await vi.waitFor(() => expect(logic.values.panelState).toEqual({ kind: 'not-connected' }))
+        expect(fetchPanelContext).toHaveBeenCalledTimes(1)
     })
 
     it('shows an error when the background script does not answer', async () => {

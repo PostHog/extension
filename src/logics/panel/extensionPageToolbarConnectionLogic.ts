@@ -71,9 +71,6 @@ export interface extensionPageToolbarConnectionLogicValues {
 }
 
 export interface extensionPageToolbarConnectionLogicActions {
-    retry: () => {
-        value: true
-    } // extensionPanelLogic
     setTab: (
         tabId: number | null,
         tabUrl: string | null
@@ -140,7 +137,7 @@ export const extensionPageToolbarConnectionLogic = kea<extensionPageToolbarConne
     path(['toolbar', 'extension', 'extensionPageToolbarConnectionLogic']),
     connect(() => ({
         values: [extensionPanelLogic, ['tabId', 'tabUrl', 'uiHost', 'dataAttributes', 'project', 'projectUrl']],
-        actions: [extensionPanelLogic, ['setTab', 'retry']],
+        actions: [extensionPanelLogic, ['setTab']],
     })),
     actions({
         connectPage: true,
@@ -313,9 +310,6 @@ export const extensionPageToolbarConnectionLogic = kea<extensionPageToolbarConne
                         actions.receiveScreenshotPreview(message.dataUrl)
                     } else if (message.type === 'flag-comparison') {
                         actions.receiveFlagComparison(message.comparison)
-                    } else if (message.type === 'token-expired') {
-                        // The background worker already ended the session, so this asks the person to connect.
-                        actions.retry()
                     }
                 })
                 // The port closes when the tab loads another page, unless the browser keeps the old one to go back to.

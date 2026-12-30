@@ -1,4 +1,5 @@
 import { extensionBrowser } from '~/browser/extensionApi'
+import { announceSessionEnd } from '~/browser/sessionEnd'
 import type { SessionKey, SignInFailure } from '~/messaging/backgroundMessages'
 
 import {
@@ -140,7 +141,7 @@ async function runRefresh(key: SessionKey, stale: StoredSession): Promise<Refres
     }
 
     if (!current.refreshToken) {
-        await replaceSession(key, current.accessToken, null)
+        await dropRefusedSession(key, current)
         return { status: 'signed-out' }
     }
 
@@ -153,18 +154,23 @@ async function runRefresh(key: SessionKey, stale: StoredSession): Promise<Refres
             return { status: 'unavailable' }
         }
 
-        await replaceSession(key, current.accessToken, null)
+        await dropRefusedSession(key, current)
         return { status: 'signed-out' }
     }
 
     if (tokens.scopedTeams && singleScopedTeam(tokens) !== key.teamId) {
-        await replaceSession(key, current.accessToken, null)
+        await dropRefusedSession(key, current)
         return { status: 'signed-out' }
     }
 
     const session = toStoredSession({ ...tokens, refreshToken: tokens.refreshToken ?? current.refreshToken })
     await replaceSession(key, current.accessToken, session)
     return { status: 'refreshed', session }
+}
+
+async function dropRefusedSession(key: SessionKey, { accessToken }: StoredSession): Promise<void> {
+    await replaceSession(key, accessToken, null)
+    announceSessionEnd(key)
 }
 
 /** Signs out of the project. The tokens leave the extension first, so it works without a connection too. */
@@ -230,7 +236,7 @@ export async function authorizedFetch(
     }
 
     if (response.status === 401) {
-        await replaceSession(key, session.accessToken, null)
+        await dropRefusedSession(key, session)
         return { status: 'signed-out' }
     }
 

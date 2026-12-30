@@ -297,8 +297,6 @@ export type PageToolbarMessage =
     | { type: 'state'; state: PageToolbarState }
     /** The slices that changed since the last message. The rest keep their earlier value. */
     | { type: 'patch'; patch: Partial<PageToolbarState> }
-    /** PostHog no longer accepts the session. */
-    | { type: 'token-expired' }
     | { type: 'screenshot-preview'; dataUrl: string }
     | { type: 'flag-comparison'; comparison: FlagComparison | null }
 

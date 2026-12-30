@@ -51,7 +51,6 @@ export class PageToolbarHost {
     private lastState: PageToolbarState | null = null
     private lastScreenshotPreview: string | null = null
     private lastFlagComparison: FlagComparison | null = null
-    private wasAuthenticated = false
     private postTimeout: ReturnType<typeof setTimeout> | null = null
     private idleTimeout: ReturnType<typeof setTimeout> | null = null
     private starting: Promise<void> | null = null
@@ -111,6 +110,8 @@ export class PageToolbarHost {
         mode?: PageToolbarMode
     ): void {
         this.starting = (this.starting ?? Promise.resolve())
+            // A start that failed must not stop the ones after it.
+            .catch(() => undefined)
             .then(() => this.start(session, href))
             .then(() => {
                 if (mode && mode !== 'none') {
@@ -156,7 +157,6 @@ export class PageToolbarHost {
             this.resetLogics()
         }
 
-        this.wasAuthenticated = true
         extensionPageToolbarLogic.actions.handleCommand({ tool: 'session', command: { type: 'set-href', href } })
         this.renderOverlays()
     }
@@ -229,15 +229,15 @@ export class PageToolbarHost {
 
         const state = getPageToolbarState()
         this.lastState = state
-        port.postMessage({ type: 'state', state } satisfies PageToolbarMessage)
+        this.post(port, { type: 'state', state })
         const preview = this.screenshotPreview()
         if (preview) {
-            port.postMessage({ type: 'screenshot-preview', dataUrl: preview } satisfies PageToolbarMessage)
+            this.post(port, { type: 'screenshot-preview', dataUrl: preview })
         }
 
         const comparison = this.flagComparison()
         if (comparison) {
-            port.postMessage({ type: 'flag-comparison', comparison } satisfies PageToolbarMessage)
+            this.post(port, { type: 'flag-comparison', comparison })
         }
     }
 
@@ -246,12 +246,6 @@ export class PageToolbarHost {
             return
         }
 
-        const { isAuthenticated } = toolbarConfigLogic.values
-        if (this.wasAuthenticated && !isAuthenticated) {
-            this.broadcast({ type: 'token-expired' })
-        }
-
-        this.wasAuthenticated = isAuthenticated
         const state = getPageToolbarState()
         const previous = this.lastState
         this.lastState = state
@@ -289,12 +283,16 @@ export class PageToolbarHost {
 
     private broadcast(message: PageToolbarMessage): void {
         for (const port of this.ports) {
-            try {
-                port.postMessage(message)
-            } catch {
-                // It closed while the browser kept this page to go back to, and a page doesn't hear about that.
-                this.ports.delete(port)
-            }
+            this.post(port, message)
+        }
+    }
+
+    private post(port: ExtensionPort, message: PageToolbarMessage): void {
+        try {
+            port.postMessage(message)
+        } catch {
+            // It closed while the browser kept this page to go back to, and a page doesn't hear about that.
+            this.ports.delete(port)
         }
     }
 }
