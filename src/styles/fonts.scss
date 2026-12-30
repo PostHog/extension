@@ -42,8 +42,7 @@
 // @posthog/brand cuts each RoundHog face into subsets by script, with unicode-ranges that don't
 // overlap. A page downloads only the subsets for the characters it shows, never the full face:
 // Latin text loads about 50 KB per face instead of about 120 KB, and a Cyrillic or Greek name adds
-// 10-15 KB. The ranges are copied from the package's roundHogFaces[].subsets, and
-// fonts.test.ts fails if a @posthog/brand upgrade changes them.
+// 10-15 KB. The ranges are copied from the package's roundHogFaces[].subsets.
 $roundhog-faces: (
     'RoundHog' normal 400,
     'RoundHog-Italic' italic 400,
