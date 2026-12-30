@@ -2,7 +2,7 @@ import { MakeLogicType, actions, afterMount, kea, listeners, path, reducers, sel
 import { loaders } from 'kea-loaders'
 import { subscriptions } from 'kea-subscriptions'
 
-import { fetchPanelContext, selectProject } from '~/browser/backgroundClient'
+import { disconnectProject, fetchPanelContext, selectProject } from '~/browser/backgroundClient'
 import {
     getActiveTab,
     getStoredUiHost,
@@ -49,6 +49,8 @@ const OPEN_SETTINGS_IN: ExtensionPanelState['kind'][] = [
 export interface extensionPanelLogicValues {
     connectedProjects: ConnectedProject[]
     context: PanelContext | null
+    contextResets: number
+    currentTeamId: number | null
     dataAttributes: string[]
     entitlements: ToolbarEntitlements | null
     hostPermission: boolean | null
@@ -68,6 +70,9 @@ export interface extensionPanelLogicValues {
 }
 
 export interface extensionPanelLogicActions {
+    disconnectProject: (teamId: number) => {
+        teamId: number
+    }
     loadPanelContext: () => any
     loadPanelContextFailure: (
         error: string,
@@ -129,6 +134,7 @@ export interface extensionPanelLogicActions {
 export interface extensionPanelLogicMeta {
     __keaTypeGenInternalSelectorTypes: {
         connectedProjects: (panelContext: PanelContextResponse | null) => ConnectedProject[]
+        currentTeamId: (panelContext: PanelContextResponse | null) => number | null
         context: (panelContext: PanelContextResponse | null) => PanelContext | null
         project: (context: PanelContext | null) => ToolbarProject | null
         projectName: (context: PanelContext | null) => string
@@ -162,6 +168,7 @@ export const extensionPanelLogic = kea<extensionPanelLogicType>([
         setHostPermission: (granted: boolean) => ({ granted }),
         requestHostPermission: true,
         switchProject: (teamId: number) => ({ teamId }),
+        disconnectProject: (teamId: number) => ({ teamId }),
         openProjectPath: (path: string) => ({ path }),
         openAuthorizedUrl: (url: string) => ({ url }),
         openFeature: (feature: ExtensionFeatureKey, path: string) => ({ feature, path }),
@@ -177,31 +184,50 @@ export const extensionPanelLogic = kea<extensionPanelLogicType>([
             null as boolean | null,
             { setUiHost: () => null, setHostPermission: (_, { granted }) => granted },
         ],
+        contextResets: [
+            0,
+            {
+                setUiHost: (resets) => resets + 1,
+                switchProject: (resets) => resets + 1,
+                disconnectProject: (resets) => resets + 1,
+            },
+        ],
         settingsExpanded: [false, { setSettingsExpanded: (_, { expanded }) => expanded }],
     }),
     loaders(({ values }) => ({
         panelContext: [
             null as PanelContextResponse | null,
             {
-                loadPanelContext: async (_, breakpoint): Promise<PanelContextResponse> => {
+                loadPanelContext: async (_, breakpoint): Promise<PanelContextResponse | null> => {
+                    const { contextResets } = values
                     const response = await fetchPanelContext(values.uiHost).catch((): PanelContextResponse => ({
                         status: 'error',
+                        currentTeamId: null,
                         projects: [],
                     }))
-                    // A later request can be for another host or project.
                     breakpoint()
-                    return response
+                    // Another host or project can come before the request for it, or without one.
+                    return contextResets === values.contextResets ? response : values.panelContext
                 },
             },
         ],
     })),
     reducers({
-        panelContext: { setUiHost: () => null, switchProject: () => null, retry: () => null },
+        panelContext: {
+            setUiHost: () => null,
+            switchProject: () => null,
+            disconnectProject: () => null,
+            retry: () => null,
+        },
     }),
     selectors({
         connectedProjects: [
             (s) => [s.panelContext],
             (panelContext: PanelContextResponse | null): ConnectedProject[] => panelContext?.projects ?? [],
+        ],
+        currentTeamId: [
+            (s) => [s.panelContext],
+            (panelContext: PanelContextResponse | null): number | null => panelContext?.currentTeamId ?? null,
         ],
         context: [
             (s) => [s.panelContext],
@@ -256,14 +282,19 @@ export const extensionPanelLogic = kea<extensionPanelLogicType>([
                 toolbarPosthogJS.identify(values.context.distinctId)
             }
         },
-        setUiHost: async ({ uiHost }) => {
+        setUiHost: async ({ uiHost }, breakpoint) => {
             void setStoredUiHost(uiHost)
-            actions.setHostPermission(await hasHostPermission(uiHost))
+            const granted = await hasHostPermission(uiHost)
+            breakpoint()
+            actions.setHostPermission(granted)
         },
         requestHostPermission: async () => {
             // No await before this call: the prompt needs the click's user gesture.
-            const granted = await requestHostPermission(values.uiHost)
-            actions.setHostPermission(granted)
+            const { uiHost } = values
+            const granted = await requestHostPermission(uiHost)
+            if (values.uiHost === uiHost) {
+                actions.setHostPermission(granted)
+            }
         },
         setHostPermission: ({ granted }) => {
             if (granted) {
@@ -306,6 +337,16 @@ export const extensionPanelLogic = kea<extensionPanelLogicType>([
             }
 
             toolbarPosthogJS.capture('toolbar extension project switched')
+            actions.loadPanelContext()
+        },
+        disconnectProject: async ({ teamId }) => {
+            const { uiHost } = values
+            await disconnectProject({ uiHost, teamId }).catch(() => undefined)
+            if (values.uiHost !== uiHost) {
+                return
+            }
+
+            toolbarPosthogJS.capture('toolbar extension project disconnected')
             actions.loadPanelContext()
         },
         openProjectPath: ({ path }) => {

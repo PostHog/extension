@@ -10,6 +10,7 @@ import {
     reducers,
     selectors,
 } from 'kea'
+import { subscriptions } from 'kea-subscriptions'
 
 import { bindTab } from '~/browser/backgroundClient'
 import type { ExtensionPort } from '~/browser/extensionApi'
@@ -58,6 +59,7 @@ export interface extensionPageToolbarConnectionLogicValues {
     selectedExperimentId: number | 'new' | null
     selectorCounter: Pick<SelectorMatchCounter, 'count'>
     wantedMode: PageToolbarMode
+    projectKey: string | null
     webVitals: PageToolbarWebVitalsState | null
     wildcardHrefDraft: string | null
 }
@@ -110,6 +112,7 @@ export interface extensionPageToolbarConnectionLogicActions {
 
 export interface extensionPageToolbarConnectionLogicMeta {
     __keaTypeGenInternalSelectorTypes: {
+        projectKey: (uiHost: string, project: ToolbarProject | null) => string | null
         mode: (pageToolbarState: PageToolbarState | null, wantedMode: PageToolbarMode) => PageToolbarMode
         inspect: (pageToolbarState: PageToolbarState | null) => PageToolbarInspectState | null
         heatmap: (pageToolbarState: PageToolbarState | null) => PageToolbarHeatmapState | null
@@ -200,6 +203,11 @@ export const extensionPageToolbarConnectionLogic = kea<extensionPageToolbarConne
         ],
     }),
     selectors({
+        // Every answer from PostHog makes a new project object, so this tells the projects apart.
+        projectKey: [
+            (s) => [s.uiHost, s.project],
+            (uiHost: string, project: ToolbarProject | null): string | null => project && `${uiHost}|${project.teamId}`,
+        ],
         mode: [
             (s) => [s.pageToolbarState, s.wantedMode],
             (pageToolbarState: PageToolbarState | null, wantedMode: PageToolbarMode): PageToolbarMode =>
@@ -342,6 +350,14 @@ export const extensionPageToolbarConnectionLogic = kea<extensionPageToolbarConne
             },
         }
     }),
+    subscriptions(({ actions }) => ({
+        // The project can change while the tools show, because every panel shows the project that was picked last.
+        projectKey: (projectKey: string | null, previous: string | null | undefined) => {
+            if (previous !== undefined && projectKey !== previous) {
+                actions.connectPage()
+            }
+        },
+    })),
     afterMount(({ actions }) => actions.connectPage()),
     beforeUnmount(({ cache }) => {
         cache.port?.disconnect()

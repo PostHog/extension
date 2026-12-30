@@ -129,10 +129,15 @@ export async function refreshTokens(uiHost: string, refreshToken: string): Promi
     })
 }
 
-async function requestTokens(uiHost: string, params: Record<string, string>): Promise<IssuedTokens> {
-    const response = await fetch(new URL('/oauth/token/', uiHost), {
+/** PostHog revokes the access tokens of a refresh token with it. */
+export async function revokeToken(uiHost: string, token: string): Promise<void> {
+    await post(uiHost, '/oauth/revoke/', { client_id: CLIENT_ID, token })
+}
+
+async function post(uiHost: string, path: string, params: Record<string, string>): Promise<Response> {
+    return await fetch(new URL(path, uiHost), {
         method: 'POST',
-        // A redirect would send the code or the refresh token to a host that did not issue it.
+        // A redirect would send the code or the token to a host that did not issue it.
         redirect: 'error',
         credentials: 'omit',
         cache: 'no-store',
@@ -140,7 +145,10 @@ async function requestTokens(uiHost: string, params: Record<string, string>): Pr
         body: new URLSearchParams(params).toString(),
         signal: AbortSignal.timeout(TOKEN_REQUEST_TIMEOUT_MS),
     })
+}
 
+async function requestTokens(uiHost: string, params: Record<string, string>): Promise<IssuedTokens> {
+    const response = await post(uiHost, '/oauth/token/', params)
     const data: unknown = await response.json().catch(() => null)
     const tokens = response.ok ? parseTokenResponse(data) : null
     if (!tokens) {

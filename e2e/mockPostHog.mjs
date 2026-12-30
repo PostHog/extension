@@ -28,7 +28,7 @@ async function readForm(request) {
  * A local PostHog that signs in without a consent screen and answers what the panel and the page tools ask for.
  *
  * `state` changes its answers: `scopedTeams` is what the next sign-in covers, `acceptsTokens` is false after the person
- * loses access, `hasContext` is false for a PostHog version that is too old for the extension, and `consentDelayMs` is
+ * loses access, `deniedPath` is an API path they may not use, `hasContext` is false for a PostHog version that is too old for the extension, and `consentDelayMs` is
  * how long they look at the consent screen. Pass `tls` with a key and a certificate to serve HTTPS, and `context` and
  * `apiAnswers` to answer with other data.
  */
@@ -39,10 +39,12 @@ export async function startMockPostHog(
     const state = {
         scopedTeams: [TEAM_ID],
         acceptsTokens: true,
+        deniedPath: null,
         hasContext: true,
         consentDelayMs: 0,
         authorizeRequests: [],
         tokenRequests: [],
+        revokedTokens: [],
         apiRequests: [],
         savedHeatmaps: [],
         problems: [],
@@ -104,6 +106,13 @@ export async function startMockPostHog(
         )
     }
 
+    async function revokeToken(request, response) {
+        const { token } = Object.fromEntries(new URLSearchParams((await readBytes(request)).toString()))
+        state.revokedTokens.push(token)
+        refreshTokens.delete(token)
+        response.writeHead(200).end()
+    }
+
     async function answerApi(request, url, response) {
         const token = request.headers.authorization?.replace(/^Bearer /, '')
         state.apiRequests.push(`${request.method} ${url.pathname}`)
@@ -119,6 +128,11 @@ export async function startMockPostHog(
         const [, id, path] = url.pathname.match(/^\/api\/projects\/(\d+)\/(.*)$/)
         if (path === 'extension/context/') {
             answerContext(Number(id), accessTokens.get(token), response)
+            return
+        }
+
+        if (path === state.deniedPath) {
+            response.writeHead(403, JSON_HEADERS).end('{"detail":"You do not have access."}')
             return
         }
 
@@ -148,6 +162,8 @@ export async function startMockPostHog(
             authorize(url, response)
         } else if (url.pathname === '/oauth/token/') {
             void issueToken(request, response)
+        } else if (url.pathname === '/oauth/revoke/') {
+            void revokeToken(request, response)
         } else if (url.pathname.startsWith('/api/projects/')) {
             void answerApi(request, url, response)
         } else {

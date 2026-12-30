@@ -3,6 +3,7 @@ import {
     API_REQUEST_MESSAGE,
     BIND_TAB_MESSAGE,
     CONNECT_MESSAGE,
+    DISCONNECT_PROJECT_MESSAGE,
     PANEL_CONTEXT_MESSAGE,
     SELECT_PROJECT_MESSAGE,
     WAKE_MESSAGE,
@@ -46,6 +47,7 @@ describe('handleMessage', () => {
         { type: CONNECT_MESSAGE, uiHost: KEY.uiHost },
         { type: PANEL_CONTEXT_MESSAGE, uiHost: KEY.uiHost },
         { type: SELECT_PROJECT_MESSAGE, key: KEY },
+        { type: DISCONNECT_PROJECT_MESSAGE, key: KEY },
         bindTab,
     ])('ignores $type from a page', (message) => {
         expect(handleMessage(message, PAGE)).toBeUndefined()

@@ -6,8 +6,14 @@ import type {
     SignInResponse,
 } from '~/messaging/backgroundMessages'
 
-import { getCurrentProject, listConnectedProjects, saveProjectName, setCurrentProject } from './connectedProjects'
-import { authorizedFetch, signIn } from './session'
+import {
+    forgetProject,
+    getCurrentProject,
+    listConnectedProjects,
+    saveProjectName,
+    setCurrentProject,
+} from './connectedProjects'
+import { authorizedFetch, endSession, signIn } from './session'
 
 const REQUEST_TIMEOUT_MS = 5000
 
@@ -35,13 +41,21 @@ export async function connectProject(uiHost: string): Promise<SignInResponse> {
 export async function loadPanelContext(uiHost: string): Promise<PanelContextResponse> {
     const key = await getCurrentProject(uiHost)
     const result: PanelContextResult = key ? await requestContext(key) : { status: 'not-connected' }
-    return { ...result, projects: await listConnectedProjects(uiHost) }
+    // The session can end during the request.
+    const current = await getCurrentProject(uiHost)
+    return { ...result, currentTeamId: current?.teamId ?? null, projects: await listConnectedProjects(uiHost) }
+}
+
+/** Deletes the project's tokens here and in PostHog. */
+export async function disconnectProject(key: SessionKey): Promise<void> {
+    await endSession(key)
+    await forgetProject(key)
 }
 
 async function requestContext(key: SessionKey): Promise<PanelContextResult> {
     try {
         const url = new URL(`/api/projects/${key.teamId}/extension/context/`, key.uiHost)
-        const result = await authorizedFetch(key, url, { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) })
+        const result = await authorizedFetch(key, url, {}, REQUEST_TIMEOUT_MS)
         if (result.status !== 'response') {
             return { status: result.status === 'signed-out' ? 'not-connected' : 'error' }
         }

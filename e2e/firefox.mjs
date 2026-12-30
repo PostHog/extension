@@ -15,6 +15,8 @@ import {
     asksAgainAfterSecond401,
     asksToConnect,
     comparesFlag,
+    disconnects,
+    explainsDeniedRequest,
     explainsNoAccess,
     explainsOldPostHog,
     followsUsageDataAnswer,
@@ -25,6 +27,7 @@ import {
     savesHeatmap,
     signsIn,
     switchesProjects,
+    worksAfterBack,
 } from './sharedSteps.mjs'
 
 const ADDON_UUID = '11111111-1111-4111-8111-111111111111'
@@ -138,6 +141,7 @@ try {
         },
         reloadSite: async () => await onWebsite(async () => await driver.navigate().refresh()),
         openSite: async (url) => await onWebsite(async () => await driver.get(url)),
+        goBack: async () => await onWebsite(async () => await driver.navigate().back()),
         screenshot,
     }
 
@@ -153,6 +157,8 @@ try {
     await refreshesExpiredToken(panel, postHog)
     await savesHeatmap(panel, postHog)
     await comparesFlag(panel, site)
+    await worksAfterBack(panel, site)
+    await explainsDeniedRequest(panel, postHog)
 
     // Firefox asks for usage data itself, when a person installs the extension and in its settings.
     const setConsent = async (method) =>
@@ -171,6 +177,7 @@ try {
     })
 
     await switchesProjects(panel, postHog)
+    await disconnects(panel, postHog)
     await asksAgainAfterSecond401(panel, postHog)
     await explainsNoAccess(panel)
     await explainsOldPostHog(panel, postHog)

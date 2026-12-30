@@ -42,6 +42,13 @@ export async function saveProjectName({ uiHost, teamId }: SessionKey, name: stri
     await update(uiHost, (projects) => ({ ...projects, names: { ...projects.names, [teamId]: name } }))
 }
 
+export async function forgetProject({ uiHost, teamId }: SessionKey): Promise<void> {
+    await update(uiHost, ({ currentTeamId, names: { [teamId]: _, ...names } }) => ({
+        currentTeamId: currentTeamId === teamId ? null : currentTeamId,
+        names,
+    }))
+}
+
 /** The project the panel shows, or null when the person has to connect. */
 export async function getCurrentProject(uiHost: string): Promise<SessionKey | null> {
     const sessions = await listSessions(uiHost)

@@ -9,6 +9,7 @@ import {
     exchangeCode,
     readAuthorizationCode,
     refreshTokens,
+    revokeToken,
     singleScopedTeam,
 } from './oauth'
 import { StoredSession, getSession, replaceSession, saveSession, sessionId } from './sessionStore'
@@ -166,6 +167,19 @@ async function runRefresh(key: SessionKey, stale: StoredSession): Promise<Refres
     return { status: 'refreshed', session }
 }
 
+/** Signs out of the project. The tokens leave the extension first, so it works without a connection too. */
+export async function endSession(key: SessionKey): Promise<void> {
+    // A refresh would bring tokens that nobody revokes.
+    await refreshes.get(sessionId(key))
+    const session = await getSession(key)
+    if (!session) {
+        return
+    }
+
+    await replaceSession(key, session.accessToken, null)
+    await revokeToken(key.uiHost, session.refreshToken ?? session.accessToken).catch(() => undefined)
+}
+
 export type AuthorizedFetchResult =
     | { status: 'response'; response: Response }
     | { status: 'signed-out' }
@@ -175,7 +189,19 @@ export type AuthorizedFetchResult =
  * Sends a request with the session's token, and once more with a new token after a 401. PostHog also answers 401 when
  * the person lost access to the project. A refresh doesn't bring that back, so a second 401 ends the session.
  */
-export async function authorizedFetch(key: SessionKey, url: URL, init: RequestInit): Promise<AuthorizedFetchResult> {
+export async function authorizedFetch(
+    key: SessionKey,
+    url: URL,
+    init: RequestInit,
+    /** For each request on its own, so a slow refresh leaves the next request its full time. */
+    timeoutMs?: number
+): Promise<AuthorizedFetchResult> {
+    const send = async (accessToken: string): Promise<Response> =>
+        await sendWithToken(
+            url,
+            timeoutMs === undefined ? init : { ...init, signal: AbortSignal.timeout(timeoutMs) },
+            accessToken
+        )
     let session = await getSession(key)
     if (!session) {
         return { status: 'signed-out' }
@@ -192,7 +218,7 @@ export async function authorizedFetch(key: SessionKey, url: URL, init: RequestIn
         refreshed = true
     }
 
-    let response = await sendWithToken(url, init, session.accessToken)
+    let response = await send(session.accessToken)
     if (response.status === 401 && !refreshed) {
         const result = await refresh(key, session)
         if (result.status !== 'refreshed') {
@@ -200,7 +226,7 @@ export async function authorizedFetch(key: SessionKey, url: URL, init: RequestIn
         }
 
         session = result.session
-        response = await sendWithToken(url, init, session.accessToken)
+        response = await send(session.accessToken)
     }
 
     if (response.status === 401) {

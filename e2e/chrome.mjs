@@ -16,6 +16,8 @@ import {
     asksAgainAfterSecond401,
     asksToConnect,
     comparesFlag,
+    disconnects,
+    explainsDeniedRequest,
     explainsNoAccess,
     explainsOldPostHog,
     hidesTokens,
@@ -25,6 +27,7 @@ import {
     savesHeatmap,
     signsIn,
     switchesProjects,
+    worksAfterBack,
 } from './sharedSteps.mjs'
 
 const PANEL_WIDTH = 400
@@ -34,18 +37,25 @@ const profileDir = fs.mkdtempSync(path.join(os.tmpdir(), 'posthog-extension-e2e-
 const { browser, extensionId } = await launchWithExtension(profileDir, distDir('chrome'), {
     colorScheme: process.env.COLOR_SCHEME === 'dark' ? 'dark' : 'light',
     viewport: { width: PANEL_WIDTH, height: 800 },
+    // Playwright turns off the cache that shows a page again after Back.
+    ignoreDefaultArgs: ['--disable-back-forward-cache'],
 })
 
 // The extension reports its own usage to PostHog, which a test must not do.
 await browser.route(/^https:/, (route) => route.fulfill({ json: {} }))
 
+const EXPECTED_LOGS = [
+    // posthog-js warns about how the extension sets it up, which is on purpose.
+    '[PostHog.js]',
+    // The connection to a page closes when the person leaves it.
+    'Unchecked runtime.lastError: The page keeping the extension port is moved into back/forward cache',
+]
 const logs = []
 const watchLogs = (page, name) => {
     page.on('pageerror', (error) => logs.push(`${name}: ${error.message}`))
     page.on('console', (message) => {
-        // posthog-js warns about how the extension sets it up, which is on purpose.
         const isProblem = message.type() === 'error' || message.type() === 'warning'
-        if (isProblem && !message.text().startsWith('[PostHog.js]')) {
+        if (isProblem && !EXPECTED_LOGS.some((start) => message.text().startsWith(start))) {
             logs.push(`${name}: ${message.text()}`)
         }
     })
@@ -87,6 +97,8 @@ try {
         },
         reloadSite: async () => await website.reload(),
         openSite: async (url) => await website.goto(url),
+        // A page from the cache doesn't load again.
+        goBack: async () => await website.goBack({ waitUntil: 'commit' }),
         screenshot: async (name) => await screenshot(page, name),
     }
 
@@ -109,13 +121,15 @@ try {
 
     await savesHeatmap(panel, postHog)
     await comparesFlag(panel, site)
+    await worksAfterBack(panel, site)
     await switchesProjects(panel, postHog)
-
     await step('nothing logged an error or broke a content security policy', () => {
         assert.deepEqual(postHog.state.problems, [])
         assert.deepEqual(logs, [])
     })
 
+    await disconnects(panel, postHog)
+    await explainsDeniedRequest(panel, postHog)
     await asksAgainAfterSecond401(panel, postHog)
     await explainsNoAccess(panel)
     await explainsOldPostHog(panel, postHog)

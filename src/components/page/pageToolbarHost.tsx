@@ -44,7 +44,6 @@ function PageToolbarOverlays({ container }: { container: HTMLElement }): JSX.Ele
 
 export class PageToolbarHost {
     private session: { session: PageToolbarSession; href: string } | null = null
-    private uiHost: string | null = null
     private posthogBridge: PagePosthogBridge | null = null
     private unmountLogics: (() => void) | null = null
     private overlayRoot: Root | null = null
@@ -123,8 +122,11 @@ export class PageToolbarHost {
     }
 
     private async start(session: PageToolbarSession, href: string): Promise<void> {
+        const previous = this.session?.session
         this.session = { session, href }
-        if (this.unmountLogics && this.uiHost === session.uiHost) {
+        // The tools of another project still have its data, so they start again.
+        const isSameProject = previous?.uiHost === session.uiHost && previous.project.teamId === session.project.teamId
+        if (this.unmountLogics && isSameProject) {
             toolbarConfigLogic.actions.setProject(session.project)
             extensionPageToolbarLogic.actions.handleCommand({ tool: 'session', command: { type: 'set-href', href } })
             return
@@ -154,14 +156,13 @@ export class PageToolbarHost {
             this.resetLogics()
         }
 
-        this.uiHost = session.uiHost
         this.wasAuthenticated = true
         extensionPageToolbarLogic.actions.handleCommand({ tool: 'session', command: { type: 'set-href', href } })
         this.renderOverlays()
     }
 
     private stop(): void {
-        // A restart and a host change both stop the tools, and the page must not keep a variant preview.
+        // A restart and another project both stop the tools, and the page must not keep a variant preview.
         extensionPageExperimentsLogic.findMounted()?.actions.closeExperiments()
         this.clearIdleTimeout()
         if (this.postTimeout !== null) {
@@ -178,7 +179,6 @@ export class PageToolbarHost {
         this.unmountLogics = null
         this.posthogBridge?.dispose()
         this.posthogBridge = null
-        this.uiHost = null
         this.lastState = null
         this.lastScreenshotPreview = null
         this.lastFlagComparison = null

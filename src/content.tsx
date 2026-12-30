@@ -10,6 +10,7 @@ import { waitForPlugin } from 'kea-waitfor'
 import { windowValuesPlugin } from 'kea-window-values'
 
 import '~/styles/tailwind.css'
+import { removeOldPageSettings } from '~/shared/oldPageSettings'
 import { TOOLBAR_EXTENSION_ID, TOOLBAR_ROOT_ATTRIBUTE } from '~/shared/utils'
 
 import { answerContentScriptPing } from './browser/extensionBrowser'
@@ -33,6 +34,7 @@ function resetPageToolbarContext(): void {
 }
 
 function install(): void {
+    removeOldPageSettings(localStorage)
     resetPageToolbarContext()
     const host = document.createElement('div')
     host.id = TOOLBAR_EXTENSION_ID

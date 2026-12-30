@@ -1,13 +1,18 @@
 import { expectLogic } from 'kea-test-utils'
 
-import { fetchPanelContext, selectProject } from '~/browser/backgroundClient'
+import { disconnectProject, fetchPanelContext, selectProject } from '~/browser/backgroundClient'
+import { hasHostPermission } from '~/browser/extensionBrowser'
 import type { PanelContextResponse } from '~/messaging/backgroundMessages'
 import { toolbarPosthogJS } from '~/shared/toolbarPosthogJS'
 import { initKeaTests } from '~/test/initKeaTests'
 
 import { extensionPanelLogic } from './extensionPanelLogic'
 
-vi.mock('~/browser/backgroundClient', () => ({ fetchPanelContext: vi.fn(), selectProject: vi.fn() }))
+vi.mock('~/browser/backgroundClient', () => ({
+    disconnectProject: vi.fn(async () => undefined),
+    fetchPanelContext: vi.fn(),
+    selectProject: vi.fn(),
+}))
 vi.mock('~/browser/extensionBrowser', () => ({
     getActiveTab: vi.fn(async () => ({ id: 1, url: 'https://example.com/' })),
     getStoredUiHost: vi.fn(async () => 'https://us.posthog.com'),
@@ -27,6 +32,7 @@ const connectedTo = (teamId: number): PanelContextResponse => ({
         dataAttributes: ['data-test'],
         entitlements: { toolbar_heatmaps: true },
     },
+    currentTeamId: teamId,
     projects: [
         { teamId: 1, name: 'Site 1' },
         { teamId: 2, name: null },
@@ -92,6 +98,66 @@ describe('extensionPanelLogic', () => {
         await expectLogic(logic).toFinishAllListeners()
 
         expect(logic.values.project?.teamId).toBe(2)
+    })
+
+    it('ignores a late answer while the panel still tells the background about the new project', async () => {
+        let answerLate: (response: PanelContextResponse) => void = () => undefined
+        let selected: () => void = () => undefined
+        vi.mocked(fetchPanelContext).mockImplementationOnce(
+            async () => await new Promise((resolve) => (answerLate = resolve))
+        )
+        vi.mocked(selectProject).mockImplementationOnce(
+            async () => await new Promise((resolve) => (selected = resolve))
+        )
+        logic.actions.loadPanelContext()
+        logic.actions.switchProject(2)
+
+        answerLate(connectedTo(1))
+        await vi.waitFor(() => expect(logic.values.panelContextLoading).toBe(false))
+
+        expect(logic.values.project).toBeNull()
+
+        selected()
+    })
+
+    it('ignores a late answer about the previous host when the new one has no access yet', async () => {
+        let answerLate: (response: PanelContextResponse) => void = () => undefined
+        vi.mocked(fetchPanelContext).mockImplementationOnce(
+            async () => await new Promise((resolve) => (answerLate = resolve))
+        )
+        vi.mocked(hasHostPermission).mockResolvedValueOnce(false)
+        logic.actions.loadPanelContext()
+        logic.actions.setUiHost('https://posthog.example.com')
+
+        answerLate(connectedTo(1))
+        await expectLogic(logic).toFinishAllListeners()
+
+        expect(logic.values.project).toBeNull()
+    })
+
+    it('ignores a late permission of the previous host', async () => {
+        let answerLate: (granted: boolean) => void = () => undefined
+        vi.mocked(hasHostPermission)
+            .mockImplementationOnce(async () => await new Promise((resolve) => (answerLate = resolve)))
+            .mockResolvedValueOnce(false)
+        logic.actions.setUiHost('https://eu.posthog.com')
+        await expectLogic(logic, () => logic.actions.setUiHost('https://posthog.example.com')).toDispatchActions([
+            'setHostPermission',
+        ])
+
+        answerLate(true)
+        await expectLogic(logic).toFinishAllListeners()
+
+        expect(logic.values.panelState).toEqual({ kind: 'host-permission-needed' })
+    })
+
+    it('asks to connect again after the person disconnects the project', async () => {
+        vi.mocked(fetchPanelContext).mockResolvedValue({ status: 'not-connected', currentTeamId: null, projects: [] })
+
+        await expectLogic(logic, () => logic.actions.disconnectProject(1)).toFinishAllListeners()
+
+        expect(disconnectProject).toHaveBeenCalledWith({ uiHost: 'https://us.posthog.com', teamId: 1 })
+        expect(logic.values.panelState).toEqual({ kind: 'not-connected' })
     })
 
     it('shows an error when the background script does not answer', async () => {

@@ -110,14 +110,6 @@ In Chrome, PostHog sends the sign-in back to `https://<extension ID>.chromiumapp
 The build puts the store item's public key in `dist/chrome/manifest.json`, so an unpacked build gets that ID and can sign in.
 Chrome treats it as the same extension as the one from the store, so remove the store version first, or use another Chrome profile.
 
-To use another OAuth client, for example on a self-hosted PostHog that can't reach posthog.com, build with its client ID:
-
-```sh
-EXTENSION_OAUTH_CLIENT_ID=<client ID> pnpm build
-```
-
-It must be a public client, without a secret, that allows the scopes in `src/background/oauth.ts` and the redirect URL above.
-
 ## How it works
 
 Both browsers run the same files. Only the manifest differs, and `scripts/manifest.mjs` holds both.

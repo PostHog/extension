@@ -6,6 +6,7 @@ import {
     ApiResponse,
     BIND_TAB_MESSAGE,
     CONNECT_MESSAGE,
+    DISCONNECT_PROJECT_MESSAGE,
     PANEL_CONTEXT_MESSAGE,
     PanelContextResponse,
     PanelMessage,
@@ -76,6 +77,10 @@ export async function fetchPanelContext(uiHost: string): Promise<PanelContextRes
 
 export async function selectProject(key: SessionKey): Promise<void> {
     await send({ type: SELECT_PROJECT_MESSAGE, key })
+}
+
+export async function disconnectProject(key: SessionKey): Promise<void> {
+    await send({ type: DISCONNECT_PROJECT_MESSAGE, key })
 }
 
 /** Lets the page tools in a tab use a session. */

@@ -23,12 +23,12 @@ const nameOf = ({ teamId, name }: ConnectedProject): string => name ?? `Project 
 
 /** Switches between the connected projects, and connects another one. */
 export function ExtensionProjectSetting(): JSX.Element | null {
-    const { connectedProjects, project, panelState } = useValues(extensionPanelLogic)
+    const { connectedProjects, currentTeamId, panelState } = useValues(extensionPanelLogic)
     const { authenticating, failure } = useValues(extensionAuthLogic)
-    const { switchProject } = useActions(extensionPanelLogic)
+    const { disconnectProject, switchProject } = useActions(extensionPanelLogic)
     const { authenticate } = useActions(extensionAuthLogic)
     const projectId = useId()
-    const current = connectedProjects.find(({ teamId }) => teamId === project?.teamId)
+    const current = connectedProjects.find(({ teamId }) => teamId === currentTeamId)
 
     // A PostHog that is too old is too old for every project.
     if (connectedProjects.length === 0 || panelState.kind === 'unsupported-posthog') {
@@ -70,6 +70,15 @@ export function ExtensionProjectSetting(): JSX.Element | null {
                     >
                         {authenticating ? 'Connecting…' : 'Connect another project'}
                     </Button>
+                    {current ? (
+                        <Button
+                            variant="outline"
+                            onClick={() => disconnectProject(current.teamId)}
+                            data-attr="toolbar-extension-disconnect"
+                        >
+                            Disconnect this project
+                        </Button>
+                    ) : null}
                     {failure ? <FieldError>{CONNECT_FAILURE_MESSAGES[failure]}</FieldError> : null}
                 </>
             )}

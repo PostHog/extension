@@ -7,6 +7,7 @@ import {
     ApiRequestBody,
     BIND_TAB_MESSAGE,
     CONNECT_MESSAGE,
+    DISCONNECT_PROJECT_MESSAGE,
     FormField,
     PANEL_CONTEXT_MESSAGE,
     SELECT_PROJECT_MESSAGE,
@@ -18,7 +19,7 @@ import { canonicalizeUiHost } from '~/shared/uiHost'
 
 import { setCurrentProject } from './connectedProjects'
 import { bindTab, handleApiRequest } from './pageApi'
-import { connectProject, loadPanelContext } from './panelContext'
+import { connectProject, disconnectProject, loadPanelContext } from './panelContext'
 
 function isPanel(sender: MessageSender): boolean {
     return sender.id === extensionBrowser.runtime.id && sender.url === extensionBrowser.runtime.getURL('panel.html')
@@ -117,6 +118,10 @@ function handlePanelMessage(message: Record<string, unknown>): Promise<unknown> 
         case SELECT_PROJECT_MESSAGE: {
             const key = parseSessionKey(message.key)
             return key ? setCurrentProject(key).then(() => true) : undefined
+        }
+        case DISCONNECT_PROJECT_MESSAGE: {
+            const key = parseSessionKey(message.key)
+            return key ? disconnectProject(key).then(() => true) : undefined
         }
         case BIND_TAB_MESSAGE: {
             const binding = parseBinding(message.binding)

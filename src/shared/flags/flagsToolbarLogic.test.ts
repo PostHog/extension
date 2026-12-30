@@ -112,9 +112,9 @@ describe('toolbar featureFlagsLogic', () => {
         })
     })
 
-    it('expires the token if request failed', async () => {
+    it('expires the session when PostHog ended it', async () => {
         global.fetch = vi.fn(() =>
-            Promise.resolve({ ok: false, status: 403, json: () => Promise.resolve({}) } as any as Response)
+            Promise.resolve({ ok: false, status: 401, json: () => Promise.resolve({}) } as any as Response)
         )
         await expectLogic(logic, () => {
             logic.actions.getUserFlags()

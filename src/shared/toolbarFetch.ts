@@ -98,8 +98,7 @@ export async function toolbarFetch(
     }
 
     if (result.status === 403) {
-        // The token lost access to the project, or the person did. Signing in again is the only way to tell them apart.
-        logic.actions.tokenExpired()
+        logic.actions.requestDenied()
     }
 
     return new Response(STATUSES_WITHOUT_BODY.includes(result.status) ? null : result.body, { status: result.status })

@@ -52,6 +52,10 @@ async function sendToFetch(request: ApiRequest): Promise<ApiResponse> {
     const body = request.body?.kind === 'form' ? toFormData(request.body.fields) : request.body?.json
     try {
         const response = await fetch(TEST_UI_HOST + request.path, { method: request.method, body })
+        if (response.status === 401) {
+            return { kind: 'signed-out' }
+        }
+
         return { kind: 'response', status: response.status ?? 200, body: JSON.stringify(await response.json()) }
     } catch {
         return { kind: 'network-error' }

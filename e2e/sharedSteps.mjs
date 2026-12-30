@@ -1,7 +1,7 @@
 // The steps that every browser takes. Each browser's own file has its driver, and the steps that only it needs.
 //
 // A driver has `evaluate`, `isShown`, `waitForShown`, `waitForText`, `click`, `chooseProject`, `reloadPanel`,
-// `reloadSite`, `openSite` and `screenshot`. A step leaves the panel connected to the first project, unless it says otherwise.
+// `reloadSite`, `openSite`, `goBack` and `screenshot`. A step leaves the panel connected to the first project, unless it says otherwise.
 
 import assert from 'node:assert/strict'
 import { setTimeout as sleep } from 'node:timers/promises'
@@ -206,6 +206,52 @@ export async function switchesProjects(panel, { state }) {
         await panel.waitForText('Example site ·')
         await panel.waitForShown(TOOLS)
         assert.equal(state.authorizeRequests.length, signIns + 1)
+    })
+}
+
+/** Browsers keep the page that the person leaves, with its page tools, and show it again. */
+export async function worksAfterBack(panel, site) {
+    await step('the tools work on a page that the person comes back to', async () => {
+        await panel.openSite(site.urlWithPostHog)
+        await panel.click('toolbar-extension-mode-flags')
+        await panel.waitForShown('toolbar-extension-flag-compare')
+
+        await panel.goBack()
+        await panel.click(TOOLS)
+        await panel.waitForText('Clicked sign up')
+        await panel.click('toolbar-extension-close-tool')
+    })
+}
+
+export async function explainsDeniedRequest(panel, { state }) {
+    await step('a tool stays open when PostHog refuses a request, and says why', async () => {
+        const signIns = state.authorizeRequests.length
+        state.deniedPath = 'actions/'
+        await panel.reloadSite()
+        await panel.click(TOOLS)
+        await panel.waitForText("You don't have access to everything")
+        await panel.screenshot('denied-request')
+        assert.equal(state.authorizeRequests.length, signIns)
+
+        state.deniedPath = null
+        await panel.click('toolbar-extension-close-tool')
+        await panel.reloadSite()
+        await panel.waitForShown(TOOLS)
+    })
+}
+
+/** Needs open settings. */
+export async function disconnects(panel, { state }) {
+    await step('disconnecting revokes the token and asks to connect again', async () => {
+        const connected = await storedProjects(panel)
+        await panel.click('toolbar-extension-disconnect')
+        await panel.waitForShown(CONNECT)
+        await waitFor(() => state.revokedTokens.length === 1, 'PostHog gets the token to revoke')
+        assert.equal((await storedProjects(panel)).length, connected.length - 1)
+
+        state.scopedTeams = [TEAM_ID]
+        await panel.click(CONNECT)
+        await panel.waitForShown(TOOLS)
     })
 }
 

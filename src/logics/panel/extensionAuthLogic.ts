@@ -16,11 +16,14 @@ export interface extensionAuthLogicValues {
 }
 
 export interface extensionAuthLogicActions {
+    disconnectProject: (teamId: number) => {
+        teamId: number
+    } // extensionPanelLogic
     authenticate: () => {
         value: true
     }
-    authenticateFailure: (failure: AuthFailure) => {
-        failure: AuthFailure
+    authenticateFailure: (failure: AuthFailure | null) => {
+        failure: AuthFailure | null
     }
     authenticateSuccess: () => {
         value: true
@@ -43,13 +46,14 @@ export const extensionAuthLogic = kea<extensionAuthLogicType>([
     path(['toolbar', 'extension', 'extensionAuthLogic']),
     connect(() => ({
         values: [extensionPanelLogic, ['uiHost']],
-        actions: [extensionPanelLogic, ['retry', 'setUiHost', 'switchProject']],
+        actions: [extensionPanelLogic, ['disconnectProject', 'retry', 'setUiHost', 'switchProject']],
     })),
     actions({
         /** Opens a window, so it takes a click. */
         authenticate: true,
         authenticateSuccess: true,
-        authenticateFailure: (failure: AuthFailure) => ({ failure }),
+        /** Null when the person already chose another host, where the reason means nothing. */
+        authenticateFailure: (failure: AuthFailure | null) => ({ failure }),
     }),
     reducers({
         authenticating: [
@@ -63,12 +67,14 @@ export const extensionAuthLogic = kea<extensionAuthLogicType>([
                 authenticateFailure: (_, { failure }) => failure,
                 setUiHost: () => null,
                 switchProject: () => null,
+                disconnectProject: () => null,
             },
         ],
     }),
     listeners(({ actions, values }) => ({
         authenticate: async () => {
-            const result = await connectProject(values.uiHost).catch(
+            const { uiHost } = values
+            const result = await connectProject(uiHost).catch(
                 (): SignInResponse | { status: 'failed'; reason: 'no-answer' } => ({
                     status: 'failed',
                     reason: 'no-answer',
@@ -83,7 +89,7 @@ export const extensionAuthLogic = kea<extensionAuthLogicType>([
             })
 
             if (result.status === 'failed') {
-                actions.authenticateFailure(result.reason)
+                actions.authenticateFailure(values.uiHost === uiHost ? result.reason : null)
                 return
             }
 

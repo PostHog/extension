@@ -8,6 +8,7 @@ export const WAKE_MESSAGE = 'posthog-extension:wake'
 export const CONNECT_MESSAGE = 'posthog-extension:connect'
 export const PANEL_CONTEXT_MESSAGE = 'posthog-extension:panel-context'
 export const SELECT_PROJECT_MESSAGE = 'posthog-extension:select-project'
+export const DISCONNECT_PROJECT_MESSAGE = 'posthog-extension:disconnect-project'
 export const BIND_TAB_MESSAGE = 'posthog-extension:bind-tab'
 export const API_REQUEST_MESSAGE = 'posthog-extension:api-request'
 
@@ -32,6 +33,7 @@ export type PanelMessage =
     | { type: typeof PANEL_CONTEXT_MESSAGE; uiHost: string }
     /** Shows another project that the person already connected. */
     | { type: typeof SELECT_PROJECT_MESSAGE; key: SessionKey }
+    | { type: typeof DISCONNECT_PROJECT_MESSAGE; key: SessionKey }
     | { type: typeof BIND_TAB_MESSAGE; binding: TabBinding }
 
 /** A project with a session. Its name is null until the panel has shown it once. */
@@ -58,7 +60,11 @@ export type PanelContextResult =
     | { status: 'denied' }
     | { status: 'error' }
 
-export type PanelContextResponse = PanelContextResult & { projects: ConnectedProject[] }
+export type PanelContextResponse = PanelContextResult & {
+    /** The project the answer is about, or null when the person has to connect. */
+    currentTeamId: number | null
+    projects: ConnectedProject[]
+}
 
 export type SignInFailure =
     /** The person closed the window or refused access. */

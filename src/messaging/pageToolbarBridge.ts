@@ -279,6 +279,8 @@ export interface PageToolbarMoreState {
 
 export interface PageToolbarState {
     mode: PageToolbarMode
+    /** PostHog refused a request of a tool, because the person has no access. */
+    wasRequestDenied: boolean
     inspect: PageToolbarInspectState
     /** Matches on the page for the selectors the panel asked about. `null` marks an invalid selector. */
     selectorCounts: Record<string, SelectorMatchCounts | null>

@@ -62,8 +62,12 @@ export interface ToolbarApiOptions {
 
 /** Pull a human-readable message out of a (possibly DRF) error body. */
 function extractErrorDetail(body: unknown, status: number, fallback: string): string {
-    if (status === 401 || status === 403) {
-        return 'Your session lacks permission. Connect to this project again.'
+    if (status === 401) {
+        return 'Your session ended. Connect to this project again.'
+    }
+
+    if (status === 403) {
+        return "You don't have access to do this in PostHog. Ask a project admin for access."
     }
 
     if (body && typeof body === 'object') {

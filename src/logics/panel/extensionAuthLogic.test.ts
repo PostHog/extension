@@ -1,6 +1,7 @@
 import { expectLogic } from 'kea-test-utils'
 
 import { connect, fetchPanelContext } from '~/browser/backgroundClient'
+import type { SignInResponse } from '~/messaging/backgroundMessages'
 import { toolbarPosthogJS } from '~/shared/toolbarPosthogJS'
 import { initKeaTests } from '~/test/initKeaTests'
 
@@ -21,7 +22,11 @@ describe('extensionAuthLogic', () => {
     beforeEach(async () => {
         vi.spyOn(toolbarPosthogJS, 'capture').mockImplementation(() => undefined)
         vi.mocked(connect).mockReset()
-        vi.mocked(fetchPanelContext).mockReset().mockResolvedValue({ status: 'not-connected', projects: [] })
+        vi.mocked(fetchPanelContext).mockReset().mockResolvedValue({
+            status: 'not-connected',
+            currentTeamId: null,
+            projects: [],
+        })
         initKeaTests()
         logic = extensionAuthLogic()
         logic.mount()
@@ -61,5 +66,17 @@ describe('extensionAuthLogic', () => {
 
         logic.actions.setUiHost('https://us.posthog.com')
         expect(logic.values.failure).toBeNull()
+    })
+
+    test('shows no failure of a sign-in to a host the person left', async () => {
+        let answer: (response: SignInResponse) => void = () => undefined
+        vi.mocked(connect).mockImplementation(async () => await new Promise((resolve) => (answer = resolve)))
+        logic.actions.authenticate()
+        logic.actions.setUiHost('https://us.posthog.com')
+
+        answer({ status: 'failed', reason: 'cancelled' })
+        await expectLogic(logic).toFinishAllListeners()
+
+        expect(logic.values).toMatchObject({ authenticating: false, failure: null })
     })
 })
