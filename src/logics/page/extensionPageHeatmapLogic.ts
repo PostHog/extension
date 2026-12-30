@@ -36,7 +36,6 @@ export type PageHeatmapCommand =
     | { type: 'select-counted-element'; index: number }
     | { type: 'save-heatmap' }
     | { type: 'set-variant-filter'; variantFilter: HeatmapVariantFilter | null }
-    | { type: 'set-variant-filter-gate'; enabled: boolean }
 
 const MAX_ELEMENT_TEXT_LENGTH = 255
 
@@ -67,7 +66,7 @@ type HeatmapClickmapState = Pick<
     | 'canLoadMoreElementStats'
 >
 
-type HeatmapVariantState = Pick<PageToolbarHeatmapState, 'variantFilter' | 'variantFlags' | 'variantFilterGate'>
+type HeatmapVariantState = Pick<PageToolbarHeatmapState, 'variantFilter' | 'variantFlags'>
 
 type HeatmapAreaAndSaveState = Pick<
     PageToolbarHeatmapState,
@@ -106,7 +105,6 @@ export interface extensionPageHeatmapLogicValues {
     heatmapFilters: HeatmapFilters // heatmapToolbarMenuLogic
     heatmapFixedPositionMode: HeatmapFixedPositionMode // heatmapToolbarMenuLogic
     heatmapVariantFilter: HeatmapVariantFilter | null // heatmapToolbarMenuLogic
-    heatmapVariantFilterGate: boolean // heatmapToolbarMenuLogic
     heatmapVariantFlags: HeatmapVariantFlag[] // heatmapToolbarMenuLogic
     loadedElementStatsCount: number // heatmapToolbarMenuLogic
     loadingAllElementStats: boolean // heatmapToolbarMenuLogic
@@ -212,8 +210,7 @@ export interface extensionPageHeatmapLogicMeta {
         ) => HeatmapAreaAndSaveState
         variantState: (
             heatmapVariantFilter: HeatmapVariantFilter | null,
-            heatmapVariantFlags: HeatmapVariantFlag[],
-            heatmapVariantFilterGate: boolean
+            heatmapVariantFlags: HeatmapVariantFlag[]
         ) => HeatmapVariantState
         pageState: (
             filtersState: HeatmapFiltersState,
@@ -261,7 +258,6 @@ export const extensionPageHeatmapLogic = kea<extensionPageHeatmapLogicType>([
                 'heatmapAreaFilter',
                 'heatmapVariantFilter',
                 'heatmapVariantFlags',
-                'heatmapVariantFilterGate',
             ],
             toolbarConfigLogic,
             ['posthog'],
@@ -424,15 +420,13 @@ export const extensionPageHeatmapLogic = kea<extensionPageHeatmapLogicType>([
             }),
         ],
         variantState: [
-            (s) => [s.heatmapVariantFilter, s.heatmapVariantFlags, s.heatmapVariantFilterGate],
+            (s) => [s.heatmapVariantFilter, s.heatmapVariantFlags],
             (
                 heatmapVariantFilter: HeatmapVariantFilter | null,
-                heatmapVariantFlags: HeatmapVariantFlag[],
-                heatmapVariantFilterGate: boolean
+                heatmapVariantFlags: HeatmapVariantFlag[]
             ): HeatmapVariantState => ({
                 variantFilter: heatmapVariantFilter,
                 variantFlags: heatmapVariantFlags,
-                variantFilterGate: heatmapVariantFilterGate,
             }),
         ],
         pageState: [
@@ -515,9 +509,6 @@ export const extensionPageHeatmapLogic = kea<extensionPageHeatmapLogicType>([
                     return
                 case 'set-variant-filter':
                     heatmap.setHeatmapVariantFilter(command.variantFilter)
-                    return
-                case 'set-variant-filter-gate':
-                    heatmap.setHeatmapVariantFilterGate(command.enabled)
                     return
             }
         },

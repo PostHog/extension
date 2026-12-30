@@ -17,13 +17,18 @@ export interface WidthCapture {
     blob: Blob
 }
 
-function buildReflowIframe(width: number): HTMLIFrameElement {
+async function buildReflowIframe(width: number): Promise<HTMLIFrameElement> {
     const iframe = document.createElement('iframe')
     iframe.setAttribute('sandbox', 'allow-same-origin')
     iframe.setAttribute('aria-hidden', 'true')
     iframe.setAttribute('tabindex', '-1')
     iframe.style.cssText = `position:fixed;top:0;left:-100000px;width:${width}px;height:${window.innerHeight}px;border:0;`
+
+    // Firefox 140 loads the blank document later than Chrome, and it replaces what the iframe holds by then.
+    const loaded = new Promise((resolve) => iframe.addEventListener('load', resolve, { once: true }))
     document.body.appendChild(iframe)
+    await Promise.race([loaded, delay(PER_WIDTH_SETTLE_TIMEOUT_MS)])
+
     return iframe
 }
 
@@ -146,7 +151,7 @@ async function waitForSettle(iframe: HTMLIFrameElement): Promise<void> {
 }
 
 async function captureWidth(width: number, stalledImageUrls: Set<string>): Promise<Blob> {
-    const iframe = buildReflowIframe(width)
+    const iframe = await buildReflowIframe(width)
     try {
         populateIframe(iframe)
         const doc = iframe.contentDocument

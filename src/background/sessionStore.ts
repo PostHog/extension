@@ -1,4 +1,4 @@
-import { extensionBrowser } from '~/browser/extensionApi'
+import { readPrivate, writePrivate } from '~/browser/privateStorage'
 import type { SessionKey } from '~/messaging/backgroundMessages'
 
 import { CLIENT_ID } from './oauth'
@@ -13,21 +13,12 @@ export interface StoredSession {
 // pinned: extension storage key, renaming it signs every project out of the toolbar
 const TOKENS_STORAGE_KEY = 'posthogToolbarTokens'
 
-let locked: Promise<void> | null = null
-
-/** Keeps content scripts out of the extension's storage, which Chrome lets them read unless this is set. */
-export function lockStorage(): Promise<void> {
-    locked ??= extensionBrowser.storage.local.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' })
-    return locked
-}
-
 export function sessionId({ uiHost, teamId }: SessionKey): string {
     return `${uiHost}|${teamId}`
 }
 
 async function readAll(): Promise<Record<string, unknown>> {
-    const stored = await extensionBrowser.storage.local.get(TOKENS_STORAGE_KEY)
-    const sessions = stored[TOKENS_STORAGE_KEY]
+    const sessions = await readPrivate(TOKENS_STORAGE_KEY)
     return typeof sessions === 'object' && sessions !== null ? (sessions as Record<string, unknown>) : {}
 }
 
@@ -54,12 +45,11 @@ let lastWrite: Promise<void> = Promise.resolve()
 /** Every session shares one storage item, so writes run one after another to not undo each other. */
 function update(change: (sessions: Record<string, unknown>) => void): Promise<void> {
     const write = lastWrite.then(async () => {
-        await lockStorage()
         const sessions = Object.fromEntries(
             Object.entries(await readAll()).filter(([, value]) => asStoredSession(value))
         )
         change(sessions)
-        await extensionBrowser.storage.local.set({ [TOKENS_STORAGE_KEY]: sessions })
+        await writePrivate(TOKENS_STORAGE_KEY, sessions)
     })
     lastWrite = write.catch(() => undefined)
     return write

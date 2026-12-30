@@ -138,7 +138,6 @@ export interface PageToolbarHeatmapState {
     rawHeatmapLoading: boolean
     variantFilter: HeatmapVariantFilter | null
     variantFlags: HeatmapVariantFlag[]
-    variantFilterGate: boolean
     /** Whether the page's posthog-js collects heatmap data. `unknown` when the page has no `window.posthog`. */
     heatmapsCollection: 'enabled' | 'disabled' | 'unsupported' | 'unknown'
     scrollDepthPosthogJsError: ScrollDepthPosthogJsError

@@ -10,6 +10,7 @@ import {
     TabChangeInfo,
     extensionBrowser,
 } from './extensionApi'
+import { readPrivate, writePrivate } from './privateStorage'
 
 // pinned: extension storage key, renaming it resets the saved PostHog host
 const UI_HOST_STORAGE_KEY = 'posthogUiHost'
@@ -17,11 +18,22 @@ const UI_HOST_STORAGE_KEY = 'posthogUiHost'
 const CONTENT_SCRIPT_FILE = 'content.js'
 
 export function openPanelFromToolbarButton(): void {
+    if ('sidebarAction' in extensionBrowser) {
+        const { action, sidebarAction } = extensionBrowser
+        action.onClicked.addListener(() => void sidebarAction.toggle())
+        return
+    }
     void extensionBrowser.sidePanel.setPanelBehavior({ openPanelOnActionClick: true })
 }
 
-/** Answers the PostHog app, which the manifest lets message the extension through `externally_connectable`. */
+/**
+ * Answers the PostHog app, which the manifest lets message the extension through `externally_connectable`. Firefox
+ * ignores that key and lets every other extension send these messages instead, so there nothing listens.
+ */
 export function listenForAppMessages(): void {
+    if ('sidebarAction' in extensionBrowser) {
+        return
+    }
     extensionBrowser.runtime.onMessageExternal.addListener((message, sender, sendResponse) => {
         const response = respondToAppMessage(message, sender)
         if (!response) {
@@ -52,7 +64,7 @@ export function respondToAppMessage(
         const windowId = sender.tab?.windowId
         // Called before any await, so Chrome can still count the click in the app as the user action it requires.
         const panelOpened =
-            windowId === undefined
+            windowId === undefined || 'sidebarAction' in extensionBrowser
                 ? Promise.resolve(false)
                 : withTimeout(
                       extensionBrowser.sidePanel.open({ windowId }).then(
@@ -97,21 +109,33 @@ export function onActiveTabChange(handler: (tab: ExtensionTab | null) => void): 
     void extensionBrowser.windows.getCurrent().then((panelWindow) => {
         panelWindowId = panelWindow.id
     })
+
+    const readActiveTab = (): void => void getActiveTab().then(handler, () => handler(null))
+
+    // Until the panel knows its window, any change can be in it, so it reads its active tab again.
     const onActivated = ({ windowId }: TabActiveInfo): void => {
-        if (windowId === panelWindowId) {
-            void getActiveTab().then(handler, () => handler(null))
+        if (panelWindowId === undefined || windowId === panelWindowId) {
+            readActiveTab()
         }
     }
+
     const onUpdated = (
         _tabId: number,
         changeInfo: TabChangeInfo,
         tab: ExtensionTab & { active?: boolean; windowId?: number }
     ): void => {
         // A reload keeps the URL but removes everything the extension added to the page.
-        if (tab.active && tab.windowId === panelWindowId && (changeInfo.url || changeInfo.status === 'complete')) {
+        if (!tab.active || !(changeInfo.url || changeInfo.status === 'complete')) {
+            return
+        }
+
+        if (panelWindowId === undefined) {
+            readActiveTab()
+        } else if (tab.windowId === panelWindowId) {
             handler(tab)
         }
     }
+
     extensionBrowser.tabs.onActivated.addListener(onActivated)
     extensionBrowser.tabs.onUpdated.addListener(onUpdated)
     return () => {
@@ -124,14 +148,14 @@ export async function openTab(url: string): Promise<void> {
     await extensionBrowser.tabs.create({ url })
 }
 
+/** Private, because the extension sends its tokens to this host. */
 export async function getStoredUiHost(): Promise<string | null> {
-    const stored = await extensionBrowser.storage.local.get(UI_HOST_STORAGE_KEY)
-    const value = stored[UI_HOST_STORAGE_KEY]
+    const value = await readPrivate(UI_HOST_STORAGE_KEY)
     return typeof value === 'string' ? value : null
 }
 
 export async function setStoredUiHost(uiHost: string): Promise<void> {
-    await extensionBrowser.storage.local.set({ [UI_HOST_STORAGE_KEY]: uiHost })
+    await writePrivate(UI_HOST_STORAGE_KEY, uiHost)
 }
 
 function originPattern(uiHost: string): ExtensionPermissions {

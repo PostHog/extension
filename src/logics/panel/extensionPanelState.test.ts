@@ -27,8 +27,13 @@ describe('extensionPanelState', () => {
                 { kind: 'ready', origin: 'http://localhost:3000' },
             ],
             [
-                'extension store',
+                'Chrome extension store',
                 { tabUrl: 'https://chromewebstore.google.com/category/extensions' },
+                { kind: 'unsupported-page', reason: 'extension-store' },
+            ],
+            [
+                'Firefox extension store',
+                { tabUrl: 'https://addons.mozilla.org/en-US/firefox/' },
                 { kind: 'unsupported-page', reason: 'extension-store' },
             ],
             ['the PostHog app', { tabUrl: 'https://us.posthog.com/project/1' }, { kind: 'posthog-app' }],

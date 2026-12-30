@@ -17,7 +17,9 @@
         "format": "oxfmt",
         "format:check": "oxfmt --check",
         "test": "vitest run",
-        "test:e2e": "node e2e/run.mjs",
+        "test:e2e": "pnpm test:e2e:chrome && pnpm test:e2e:firefox",
+        "test:e2e:chrome": "node e2e/chrome.mjs",
+        "test:e2e:firefox": "node e2e/firefox.mjs",
         "store-listing": "node store-listing/generate/index.mjs"
     },
     "dependencies": {
@@ -73,12 +75,14 @@
         "postcss": "^8.5.0",
         "postcss-preset-env": "^10.6.1",
         "sass": "^1.107.1",
+        "selenium-webdriver": "^4.55.0",
         "tailwindcss-scroll-mask": "^0.0.3",
         "typescript": "^7.0.2",
         "vitest": "^5.0.2"
     },
     "browserslist": [
-        "chrome >= 116"
+        "chrome >= 116",
+        "firefox >= 140"
     ],
     "packageManager": "pnpm@12.27.0"
 }

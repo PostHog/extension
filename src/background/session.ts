@@ -13,9 +13,15 @@ import {
 } from './oauth'
 import { StoredSession, getSession, replaceSession, saveSession, sessionId } from './sessionStore'
 
-/** The only redirect URL the published client allows. Chrome derives it from the ID in the Chrome Web Store. */
 const PUBLISHED_CLIENT_ID = 'https://posthog.com/.well-known/oauth/browser-extension/client-metadata.json'
-export const PUBLISHED_REDIRECT_URI = 'https://khajokjedaapggnioajbdaoaaedaaoeg.chromiumapp.org/'
+
+// The published client allows only these. Each browser derives its own from the extension's ID in its store.
+const CHROME_REDIRECT_URI = 'https://khajokjedaapggnioajbdaoaaedaaoeg.chromiumapp.org/'
+const FIREFOX_REDIRECT_URI = 'https://0fcf7801b0630b8dd302c9836fa93039fe3bbeb9.extensions.allizom.org/'
+const PUBLISHED_REDIRECT_URIS = [CHROME_REDIRECT_URI, FIREFOX_REDIRECT_URI]
+
+// What Chrome, then Firefox, says when the sign-in page doesn't load.
+const PAGE_FAILED_MESSAGES = ['could not be loaded', 'Invalid request']
 
 // Refreshing shortly before the token expires saves a request that would come back with a 401.
 const EXPIRY_MARGIN_MS = 60_000
@@ -57,7 +63,7 @@ export async function signIn(key: SessionKey): Promise<SignInResponse> {
 /** Signs in and returns the project the person chose. */
 async function requestSession(key: SessionKey): Promise<number> {
     const redirectUri = extensionBrowser.identity.getRedirectURL()
-    if (CLIENT_ID === PUBLISHED_CLIENT_ID && redirectUri !== PUBLISHED_REDIRECT_URI) {
+    if (CLIENT_ID === PUBLISHED_CLIENT_ID && !PUBLISHED_REDIRECT_URIS.includes(redirectUri)) {
         throw new SignInError('unregistered-extension')
     }
 
@@ -82,8 +88,9 @@ async function openAuthorizationPage(url: string): Promise<string> {
     try {
         callbackUrl = await extensionBrowser.identity.launchWebAuthFlow({ url, interactive: true })
     } catch (error) {
-        // Chrome tells the two apart only in the message.
-        const pageFailed = error instanceof Error && error.message.includes('could not be loaded')
+        // Browsers tell the two apart only in the message.
+        const pageFailed =
+            error instanceof Error && PAGE_FAILED_MESSAGES.some((message) => error.message.includes(message))
         throw new SignInError(pageFailed ? 'page-unavailable' : 'cancelled')
     }
 

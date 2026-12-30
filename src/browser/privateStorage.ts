@@ -1,0 +1,62 @@
+import { extensionBrowser } from '~/browser/extensionApi'
+
+const DATABASE_NAME = 'posthog'
+const OBJECT_STORE_NAME = 'private'
+
+let locked: Promise<void> | null = null
+
+/**
+ * Keeps content scripts out of the extension's storage, which Chrome lets them read unless this is set. Firefox has no
+ * such setting.
+ */
+export function lockStorage(): Promise<void> {
+    if ('sidebarAction' in extensionBrowser) {
+        return Promise.resolve()
+    }
+    locked ??= extensionBrowser.storage.local.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' })
+    return locked
+}
+
+/**
+ * Reads what only the extension's own pages may see. Firefox can't lock `storage.local`, so there the value is in
+ * IndexedDB, which belongs to the extension's origin and which a content script can't open.
+ */
+export async function readPrivate(key: string): Promise<unknown> {
+    if (!('sidebarAction' in extensionBrowser)) {
+        return (await extensionBrowser.storage.local.get(key))[key]
+    }
+    return await inObjectStore('readonly', (store) => store.get(key))
+}
+
+export async function writePrivate(key: string, value: unknown): Promise<void> {
+    if (!('sidebarAction' in extensionBrowser)) {
+        await lockStorage()
+        await extensionBrowser.storage.local.set({ [key]: value })
+        return
+    }
+    await inObjectStore('readwrite', (store) => store.put(value, key))
+}
+
+async function inObjectStore<T>(mode: IDBTransactionMode, run: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+    const database = await openDatabase()
+
+    try {
+        return await new Promise<T>((resolve, reject) => {
+            const transaction = database.transaction(OBJECT_STORE_NAME, mode)
+            const request = run(transaction.objectStore(OBJECT_STORE_NAME))
+            transaction.oncomplete = () => resolve(request.result)
+            transaction.onabort = () => reject(transaction.error)
+        })
+    } finally {
+        database.close()
+    }
+}
+
+function openDatabase(): Promise<IDBDatabase> {
+    return new Promise((resolve, reject) => {
+        const request = indexedDB.open(DATABASE_NAME, 1)
+        request.onupgradeneeded = () => request.result.createObjectStore(OBJECT_STORE_NAME)
+        request.onsuccess = () => resolve(request.result)
+        request.onerror = () => reject(request.error)
+    })
+}

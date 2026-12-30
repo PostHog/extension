@@ -9,26 +9,39 @@ const JSON_HEADERS = { 'Content-Type': 'application/json' }
 
 const sha256 = (value) => crypto.createHash('sha256').update(value).digest('base64url')
 
-async function readBody(request) {
+async function readBytes(request) {
     const chunks = []
     for await (const chunk of request) {
         chunks.push(chunk)
     }
-    return Buffer.concat(chunks).toString()
+    return Buffer.concat(chunks)
+}
+
+async function readForm(request) {
+    const body = await readBytes(request)
+    return await new Response(body, { headers: { 'Content-Type': request.headers['content-type'] } }).formData()
 }
 
 /**
  * A local PostHog that signs in without a consent screen and answers what the panel and the page tools ask for.
  *
- * `state` changes its answers: `scopedTeams` is what a token covers, and `acceptsTokens` is false after the person
- * loses access. Pass `tls` with a key and a certificate to serve HTTPS, and `sessionAnswers` and `apiAnswers` to answer
+ * `state` changes its answers: `scopedTeams` is what a token covers, `acceptsTokens` is false after the person loses
+ * access, and `consentDelayMs` is how long they look at the consent screen. Pass `tls` with a key and a certificate to serve HTTPS, and `sessionAnswers` and `apiAnswers` to answer
  * with other data.
  */
 export async function startMockPostHog(
     websiteOrigin,
     { tls, sessionAnswers = sessionAnswersFor(websiteOrigin), apiAnswers = API_ANSWERS } = {}
 ) {
-    const state = { scopedTeams: [TEAM_ID], acceptsTokens: true, tokenRequests: [], apiRequests: [], problems: [] }
+    const state = {
+        scopedTeams: [TEAM_ID],
+        acceptsTokens: true,
+        consentDelayMs: 0,
+        tokenRequests: [],
+        apiRequests: [],
+        savedHeatmaps: [],
+        problems: [],
+    }
     const codes = new Map()
     const accessTokens = new Set()
     const refreshTokens = new Set()
@@ -40,11 +53,11 @@ export async function startMockPostHog(
         codes.set(code, query)
         const callback = new URL(query.redirect_uri)
         callback.search = new URLSearchParams({ code, state: query.state }).toString()
-        response.writeHead(302, { Location: callback.toString() }).end()
+        setTimeout(() => response.writeHead(302, { Location: callback.toString() }).end(), state.consentDelayMs)
     }
 
     async function issueToken(request, response) {
-        const params = Object.fromEntries(new URLSearchParams(await readBody(request)))
+        const params = Object.fromEntries(new URLSearchParams((await readBytes(request)).toString()))
         state.tokenRequests.push(params)
         if (params.client_secret || request.headers.authorization) {
             state.problems.push('The token request carries a client secret')
@@ -83,7 +96,7 @@ export async function startMockPostHog(
         )
     }
 
-    function answerApi(request, url, response) {
+    async function answerApi(request, url, response) {
         const token = request.headers.authorization?.replace(/^Bearer /, '')
         state.apiRequests.push(`${request.method} ${url.pathname}`)
         if (request.headers.cookie) {
@@ -95,6 +108,10 @@ export async function startMockPostHog(
         }
 
         const path = url.pathname.replace(/^\/api\/projects\/\d+\//, '')
+        if (path === 'saved/capture/') {
+            state.savedHeatmaps.push(await readForm(request))
+        }
+
         const body = apiAnswers[path] ?? { results: [], next: null }
         response.writeHead(200, JSON_HEADERS).end(JSON.stringify(body))
     }
@@ -108,7 +125,7 @@ export async function startMockPostHog(
         } else if (sessionAnswers[url.pathname]) {
             response.writeHead(200, JSON_HEADERS).end(JSON.stringify(sessionAnswers[url.pathname]))
         } else if (url.pathname.startsWith('/api/projects/')) {
-            answerApi(request, url, response)
+            void answerApi(request, url, response)
         } else {
             response.writeHead(404, JSON_HEADERS).end('{}')
         }
@@ -141,6 +158,7 @@ const sessionAnswersFor = (websiteOrigin) => ({
 })
 
 const API_ANSWERS = {
+    'saved/capture/': { id: 'heatmap-id', short_id: 'heatmap' },
     'actions/': {
         results: [
             {

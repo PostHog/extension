@@ -1,4 +1,4 @@
-// Chrome exposes the promise-based `chrome.*` namespace to Manifest V3 extensions.
+// Chrome exposes the promise-based `chrome.*` namespace to Manifest V3 extensions, and Firefox exposes `browser.*`.
 // Only the calls this extension makes are typed here.
 export interface ExtensionTab {
     id?: number
@@ -57,7 +57,8 @@ interface ExtensionEvent<Listener> {
     removeListener: (listener: Listener) => void
 }
 
-interface ExtensionBrowserApi {
+/** What Chrome and Firefox have in common. */
+interface SharedExtensionApi {
     tabs: {
         query: (query: { active: true; windowId?: number; currentWindow?: true }) => Promise<ExtensionTab[]>
         create: (properties: { url: string; active?: boolean }) => Promise<ExtensionTab>
@@ -81,9 +82,8 @@ interface ExtensionBrowserApi {
         local: {
             get: (key: string) => Promise<Record<string, unknown>>
             set: (items: Record<string, unknown>) => Promise<void>
-            setAccessLevel: (options: { accessLevel: 'TRUSTED_CONTEXTS' }) => Promise<void>
         }
-        /** Chrome keeps it in memory, and content scripts can't read it by default. */
+        /** The browser keeps it in memory, and content scripts can't read it by default. */
         session: {
             get: (key: string) => Promise<Record<string, unknown>>
             set: (items: Record<string, unknown>) => Promise<void>
@@ -120,11 +120,33 @@ interface ExtensionBrowserApi {
     action: {
         onClicked: ExtensionEvent<() => void>
     }
+}
+
+export interface ChromeExtensionApi extends SharedExtensionApi {
+    storage: SharedExtensionApi['storage'] & {
+        local: {
+            setAccessLevel: (options: { accessLevel: 'TRUSTED_CONTEXTS' }) => Promise<void>
+        }
+    }
     sidePanel: {
         setPanelBehavior: (behavior: { openPanelOnActionClick: boolean }) => Promise<void>
         open: (options: { windowId: number }) => Promise<void>
     }
 }
+
+export interface FirefoxExtensionApi extends SharedExtensionApi {
+    permissions: SharedExtensionApi['permissions'] & {
+        getAll: () => Promise<{ data_collection: string[] }>
+        onAdded: ExtensionEvent<() => void>
+        onRemoved: ExtensionEvent<() => void>
+    }
+    sidebarAction: {
+        toggle: () => Promise<void>
+    }
+}
+
+// Only one of the two has `sidebarAction`, so `'sidebarAction' in extensionBrowser` tells them apart.
+type ExtensionBrowserApi = ChromeExtensionApi | FirefoxExtensionApi
 
 // Previews of the panel outside the extension install a fake extension API as `browser`, because every Chrome page already
 // has a `chrome` object of its own.

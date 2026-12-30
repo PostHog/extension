@@ -2,9 +2,9 @@ import { expectLogic } from 'kea-test-utils'
 import type { Mock } from 'vitest'
 
 import { heatmapDataLogic } from '~/lib/components/heatmaps/heatmapDataLogic'
+import { flagsToolbarLogic } from '~/shared/flags/flagsToolbarLogic'
 import { currentPageLogic } from '~/shared/stats/currentPageLogic'
 import { toolbarApi } from '~/shared/toolbarApi'
-import { toolbarPosthogJS } from '~/shared/toolbarPosthogJS'
 import { ElementsEventType } from '~/shared/types'
 import { TOOLBAR_ROOT_ATTRIBUTE } from '~/shared/utils'
 import { initKeaTests, mountSignedInConfig } from '~/test/initKeaTests'
@@ -471,46 +471,11 @@ describe('heatmapToolbarMenuLogic', () => {
             }
         })
 
-        it.each([
-            { eventFilterEnabled: true, expectedProperties: 2 },
-            { eventFilterEnabled: false, expectedProperties: 1 },
-        ])(
-            'reloads the clickmap with the variant filter only when the event filter flag is $eventFilterEnabled',
-            async ({ eventFilterEnabled, expectedProperties }) => {
-                vi.spyOn(toolbarPosthogJS, 'getFeatureFlag').mockReturnValue(eventFilterEnabled)
-                vi.spyOn(toolbarPosthogJS, 'onFeatureFlags').mockImplementation((callback) => {
-                    callback([], {})
-                    return () => {}
-                })
-                logic.unmount()
-                logic.mount()
-                await expectLogic(logic, () => logic.actions.enableHeatmap()).toDispatchActions([
-                    'getElementStatsSuccess',
-                ])
-
-                const variantFilter = { flagKey: 'checkout', variant: 'test' }
-                await expectLogic(logic, () => logic.actions.setHeatmapVariantFilter(variantFilter)).toDispatchActions([
-                    'getElementStatsSuccess',
-                ])
-
-                expect(logic.values.heatmapVariantFilter).toEqual(variantFilter)
-                const lastCall = (toolbarApi.elementStats.list as Mock).mock.calls.at(-1)![0]
-                expect(lastCall.properties).toHaveLength(expectedProperties)
-                if (eventFilterEnabled) {
-                    expect(lastCall.properties).toContainEqual(
-                        expect.objectContaining({ key: '$feature/checkout', value: 'test', type: 'event' })
-                    )
-                }
-            }
-        )
-
-        it('reloads the clickmap with a saved variant filter when the gate turns on later', async () => {
+        it('reloads the clickmap with the variant filter', async () => {
             await expectLogic(logic, () => logic.actions.enableHeatmap()).toDispatchActions(['getElementStatsSuccess'])
-            await expectLogic(logic, () =>
-                logic.actions.setHeatmapVariantFilter({ flagKey: 'checkout', variant: 'test' })
-            ).toDispatchActions(['getElementStatsSuccess'])
+            const variantFilter = { flagKey: 'checkout', variant: 'test' }
 
-            await expectLogic(logic, () => logic.actions.setHeatmapVariantFilterGate(true)).toDispatchActions([
+            await expectLogic(logic, () => logic.actions.setHeatmapVariantFilter(variantFilter)).toDispatchActions([
                 'getElementStatsSuccess',
             ])
 
@@ -518,6 +483,12 @@ describe('heatmapToolbarMenuLogic', () => {
             expect(lastCall.properties).toContainEqual(
                 expect.objectContaining({ key: '$feature/checkout', value: 'test', type: 'event' })
             )
+        })
+
+        it('loads the flags to filter by when the heatmap turns on', async () => {
+            await expectLogic(flagsToolbarLogic, () => logic.actions.enableHeatmap()).toDispatchActions([
+                'getUserFlags',
+            ])
         })
 
         it('loads every remaining page when load all starts, and ends the run on the last page', async () => {

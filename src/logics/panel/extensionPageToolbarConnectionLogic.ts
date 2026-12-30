@@ -10,7 +10,6 @@ import {
     reducers,
     selectors,
 } from 'kea'
-import { subscriptions } from 'kea-subscriptions'
 
 import { bindTab } from '~/browser/backgroundClient'
 import type { ExtensionPort } from '~/browser/extensionApi'
@@ -30,14 +29,11 @@ import type {
     PageToolbarWebVitalsState,
 } from '~/messaging/pageToolbarBridge'
 import type { SelectorMatchCounter } from '~/shared/actions/SelectorCountContext'
-import { heatmapVariantFilterGateFromFlags } from '~/shared/elements/heatmapVariantFilterGate'
 import type { FlagComparison } from '~/shared/flags/flagComparisonLogic'
-import { toolbarPosthogJS } from '~/shared/toolbarPosthogJS'
 import { urls } from '~/shared/urls'
 
 import { extensionAuthLogic } from './extensionAuthLogic'
 import { extensionPanelLogic } from './extensionPanelLogic'
-import { heatmapVariantFilterGateToSend } from './heatmapVariantFilterGateSync'
 
 export type PageToolbarConnectionStatus = 'idle' | 'connecting' | 'connected' | 'failed'
 
@@ -57,7 +53,6 @@ export interface extensionPageToolbarConnectionLogicValues {
     heatmap: PageToolbarHeatmapState | null
     inspect: PageToolbarInspectState | null
     mode: PageToolbarMode
-    pageHeatmapVariantFilterGate: boolean | null
     pageToolbarState: PageToolbarState | null
     requestedSelectors: string[]
     screenshotPreview: string | null
@@ -120,9 +115,6 @@ export interface extensionPageToolbarConnectionLogicActions {
     setWildcardHref: (href: string) => {
         href: string
     }
-    syncHeatmapVariantFilterGate: () => {
-        value: true
-    }
 }
 
 export interface extensionPageToolbarConnectionLogicMeta {
@@ -130,7 +122,6 @@ export interface extensionPageToolbarConnectionLogicMeta {
         mode: (pageToolbarState: PageToolbarState | null, wantedMode: PageToolbarMode) => PageToolbarMode
         inspect: (pageToolbarState: PageToolbarState | null) => PageToolbarInspectState | null
         heatmap: (pageToolbarState: PageToolbarState | null) => PageToolbarHeatmapState | null
-        pageHeatmapVariantFilterGate: (heatmap: PageToolbarHeatmapState | null) => boolean | null
         webVitals: (pageToolbarState: PageToolbarState | null) => PageToolbarWebVitalsState | null
         selectedActionId: (pageToolbarState: PageToolbarState | null) => number | 'new' | null
         selectedExperimentId: (pageToolbarState: PageToolbarState | null) => number | 'new' | null
@@ -168,7 +159,6 @@ export const extensionPageToolbarConnectionLogic = kea<extensionPageToolbarConne
         setWildcardHref: (href: string) => ({ href }),
         openHeatmapInPostHog: (shortId: string) => ({ shortId }),
         requestSelectorCount: (selector: string) => ({ selector }),
-        syncHeatmapVariantFilterGate: true,
     }),
     reducers({
         connectionStatus: [
@@ -236,10 +226,6 @@ export const extensionPageToolbarConnectionLogic = kea<extensionPageToolbarConne
         heatmap: [
             (s) => [s.pageToolbarState],
             (pageToolbarState: PageToolbarState | null) => pageToolbarState?.heatmap ?? null,
-        ],
-        pageHeatmapVariantFilterGate: [
-            (s) => [s.heatmap],
-            (heatmap: PageToolbarHeatmapState | null): boolean | null => heatmap?.variantFilterGate ?? null,
         ],
         webVitals: [
             (s) => [s.pageToolbarState],
@@ -364,29 +350,9 @@ export const extensionPageToolbarConnectionLogic = kea<extensionPageToolbarConne
             openHeatmapInPostHog: ({ shortId }) => {
                 void openTab(values.projectUrl(urls.heatmap(shortId)))
             },
-            // The page reports its gate, so a content script that restarts its tools gets the gate again.
-            syncHeatmapVariantFilterGate: () => {
-                const enabled = heatmapVariantFilterGateToSend({
-                    panelFlagsLoaded: toolbarPosthogJS.flagsEndpointWasHit,
-                    panelGate: heatmapVariantFilterGateFromFlags(),
-                    pageGate: values.pageHeatmapVariantFilterGate,
-                })
-                if (enabled !== null) {
-                    actions.sendCommand({ tool: 'heatmap', command: { type: 'set-variant-filter-gate', enabled } })
-                }
-            },
         }
     }),
-    subscriptions(({ actions }) => ({
-        pageHeatmapVariantFilterGate: () => actions.syncHeatmapVariantFilterGate(),
-    })),
-    afterMount(({ actions, cache }) => {
-        actions.connectPage()
-        cache.disposables.add(
-            () => toolbarPosthogJS.onFeatureFlags(() => actions.syncHeatmapVariantFilterGate()),
-            'heatmapVariantFilterGateFlags'
-        )
-    }),
+    afterMount(({ actions }) => actions.connectPage()),
     beforeUnmount(({ cache }) => {
         cache.port?.disconnect()
         cache.port = null

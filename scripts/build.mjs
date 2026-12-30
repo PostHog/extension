@@ -1,9 +1,12 @@
 // Builds the extension:
 //
-//   dist/chrome/                        the folder to load unpacked in Chrome
-//   dist/posthog-toolbar-chrome-*.zip   the package for the Chrome Web Store
+//   dist/chrome/                         the folder to load unpacked in Chrome
+//   dist/firefox/                        the folder to load as a temporary add-on in Firefox
+//   dist/posthog-toolbar-chrome-*.zip    the package for the Chrome Web Store
+//   dist/posthog-toolbar-firefox-*.zip   the package for addons.mozilla.org
 //
-// `--watch` rebuilds the folder on every change and skips minification and the zip.
+// Both browsers run the same files. Only the manifest differs.
+// `--watch` rebuilds the folders on every change and skips minification and the zips.
 
 import tailwindcss from '@tailwindcss/postcss'
 import autoprefixer from 'autoprefixer'
@@ -21,8 +24,12 @@ import { ICON_FILES, STORE_PUBLIC_KEY, buildManifest } from './manifest.mjs'
 const root = path.resolve(import.meta.dirname, '..')
 const distDir = path.join(root, 'dist')
 const outDir = path.join(distDir, 'chrome')
+const firefoxDir = path.join(distDir, 'firefox')
 const watch = process.argv.includes('--watch')
 const { version } = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'))
+
+// Mozilla's reviewers rebuild the package and compare it, so it must not carry the time of the build.
+const ZIP_ENTRY_DATE = new Date(2020, 0, 1)
 
 const PUBLISHED_CLIENT_ID = 'https://posthog.com/.well-known/oauth/browser-extension/client-metadata.json'
 
@@ -94,27 +101,53 @@ function copyStaticFiles() {
         fs.mkdirSync(path.dirname(path.join(outDir, icon)), { recursive: true })
         fs.copyFileSync(path.join(root, 'public', icon), path.join(outDir, icon))
     }
-    const manifest = { ...buildManifest(version), key: STORE_PUBLIC_KEY }
+    const manifest = { ...buildManifest(version, 'chrome'), key: STORE_PUBLIC_KEY }
     fs.writeFileSync(path.join(outDir, 'manifest.json'), toJson(manifest))
 }
 
-function writeZip() {
-    const files = {}
-    for (const entry of fs.readdirSync(outDir, { recursive: true, withFileTypes: true })) {
-        if (entry.isFile()) {
-            const filePath = path.join(entry.parentPath, entry.name)
-            files[path.relative(outDir, filePath).split(path.sep).join('/')] = fs.readFileSync(filePath)
-        }
-    }
-    files['manifest.json'] = Buffer.from(toJson(buildManifest(version)))
-    fs.writeFileSync(path.join(distDir, `posthog-toolbar-chrome-${version}.zip`), zipSync(files))
+function writeFirefoxFolder() {
+    fs.cpSync(outDir, firefoxDir, { recursive: true })
+    fs.writeFileSync(path.join(firefoxDir, 'manifest.json'), toJson(buildManifest(version, 'firefox')))
+}
+
+/**
+ * @param {'chrome' | 'firefox'} browser
+ * @param {string} folder
+ */
+function writeZip(browser, folder) {
+    const filePaths = fs
+        .readdirSync(folder, { recursive: true, withFileTypes: true })
+        .filter((entry) => entry.isFile())
+        .map((entry) => path.join(entry.parentPath, entry.name))
+        .sort()
+    const files = Object.fromEntries(
+        filePaths.map((filePath) => [
+            path.relative(folder, filePath).split(path.sep).join('/'),
+            fs.readFileSync(filePath),
+        ])
+    )
+    files['manifest.json'] = Buffer.from(toJson(buildManifest(version, browser)))
+    fs.writeFileSync(
+        path.join(distDir, `posthog-toolbar-${browser}-${version}.zip`),
+        zipSync(files, { mtime: ZIP_ENTRY_DATE })
+    )
 }
 
 fs.rmSync(distDir, { recursive: true, force: true })
 fs.mkdirSync(outDir, { recursive: true })
 copyStaticFiles()
 
-const contexts = await Promise.all(builds.map((options) => context(options)))
+/** @type {import('esbuild').Plugin} */
+const firefoxFolderPlugin = {
+    name: 'firefox-folder',
+    setup: (build) => build.onEnd(writeFirefoxFolder),
+}
+
+const contexts = await Promise.all(
+    builds.map((options) =>
+        context(watch ? { ...options, plugins: [...options.plugins, firefoxFolderPlugin] } : options)
+    )
+)
 if (watch) {
     await Promise.all(contexts.map((build) => build.watch()))
 } else {
@@ -123,5 +156,7 @@ if (watch) {
     } finally {
         await Promise.all(contexts.map((build) => build.dispose()))
     }
-    writeZip()
+    writeFirefoxFolder()
+    writeZip('chrome', outDir)
+    writeZip('firefox', firefoxDir)
 }

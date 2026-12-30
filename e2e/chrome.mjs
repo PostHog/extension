@@ -1,6 +1,6 @@
 // Loads the built extension in Chromium and uses it against a local mock of PostHog.
 //
-//   pnpm test:e2e                 builds the extension with a test OAuth client first
+//   pnpm test:e2e:chrome          builds the extension with a test OAuth client first
 //   SCREENSHOTS=<folder>          also saves a picture of each step
 //   CHROMIUM_PATH=<executable>    uses this browser instead of the one Playwright installs
 
