@@ -138,7 +138,17 @@ Safari runs an event page too. It has no side panel, so there the panel is a win
 | Page agent        | `src/pageAgent.ts`  | Runs in the page's own world, where it can call the page's `posthog-js`   |
 | Background worker | `src/background.ts` | Signs in, keeps the OAuth tokens, and sends the API requests of the tools |
 
-`src/shared` holds the logics of the tools, `src/logics` and `src/components` hold the panel, and `src/lib` holds small helpers and components.
+The rest of `src` follows the same parts:
+
+| Folder             | Holds                                                                                                          |
+| ------------------ | -------------------------------------------------------------------------------------------------------------- |
+| `src/tools/<tool>` | One tool. `panel/` has its controls, `page/` what it does on the page, and the files next to them are for both |
+| `src/panel`        | The side panel around the tools: sign-in, settings, the list of tools and the connection to the page           |
+| `src/page`         | What starts, stops and connects the tools on the page                                                          |
+| `src/background`   | The sign-in, the tokens and the API requests                                                                   |
+| `src/messaging`    | The messages between the parts                                                                                 |
+| `src/browser`      | Everything that calls `chrome.*` or `browser.*`                                                                |
+| `src/lib`          | What isn't about one tool, such as the API client and small helpers                                            |
 
 ```mermaid
 flowchart LR
@@ -223,7 +233,7 @@ Update them all when the extension starts to send new data.
 In Firefox, the extension sends nothing to PostHog's usage analytics until you allow it. The tools work without it.
 Change your choice in `about:addons`, under the extension's permissions. The panel follows it right away.
 Safari has no such permission, so there the panel asks once itself. It sends nothing before you agree, and **Share usage data** in the panel's settings changes your answer.
-The text of that question is in `src/components/panel/usageDataCopy.ts`.
+The text of that question is in `src/panel/usageDataCopy.ts`.
 
 The content script never sends usage events or logs.
 

@@ -1,4 +1,4 @@
-import type { ToolbarProject } from '~/lib/toolbar/toolbarProject'
+import type { ToolbarProject } from '~/lib/toolbarProject'
 import type { ToolbarEntitlements } from '~/types'
 
 // Messages to the background service worker, which holds the OAuth tokens and makes every request that needs one.

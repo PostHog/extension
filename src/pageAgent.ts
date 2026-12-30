@@ -1,5 +1,5 @@
-import { replayMaskingConfig } from '~/shared/bar/replayMaskingConfig'
-import { DebugInfoPosthog, readPosthogDebugInfo } from '~/shared/debug/posthogDebugInfo'
+import { replayMaskingConfig } from '~/tools/masking/replayMaskingConfig'
+import { DebugInfoPosthog, readPosthogDebugInfo } from '~/tools/more/posthogDebugInfo'
 
 import {
     PAGE_AGENT_REPLY_SOURCE,

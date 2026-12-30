@@ -1,5 +1,5 @@
 import { extensionBrowser } from '~/browser/extensionApi'
-import type { ToolbarProject, ToolbarRouteScope } from '~/lib/toolbar/toolbarProject'
+import type { ToolbarProject, ToolbarRouteScope } from '~/lib/toolbarProject'
 import type { ApiRequest, ApiRequestBody, ApiResponse, TabBinding } from '~/messaging/backgroundMessages'
 
 import { authorizedFetch } from './session'

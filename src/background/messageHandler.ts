@@ -1,5 +1,6 @@
 import { type MessageSender, extensionBrowser } from '~/browser/extensionApi'
-import { asToolbarProject } from '~/lib/toolbar/toolbarProject'
+import { asToolbarProject } from '~/lib/toolbarProject'
+import { canonicalizeUiHost } from '~/lib/uiHost'
 import { isRecord } from '~/lib/utils/records'
 import {
     API_REQUEST_MESSAGE,
@@ -15,7 +16,6 @@ import {
     TabBinding,
     WAKE_MESSAGE,
 } from '~/messaging/backgroundMessages'
-import { canonicalizeUiHost } from '~/shared/uiHost'
 
 import { setCurrentProject } from './connectedProjects'
 import { bindTab, handleApiRequest } from './pageApi'

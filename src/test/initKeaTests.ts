@@ -9,8 +9,8 @@ import { testUtilsPlugin } from 'kea-test-utils'
 import { waitForPlugin } from 'kea-waitfor'
 import { windowValuesPlugin } from 'kea-window-values'
 
-import { toolbarConfigLogic } from '~/shared/toolbarConfigLogic'
-import type { ToolbarConfigProps } from '~/shared/toolbarConfigLogic'
+import { toolbarConfigLogic } from '~/lib/toolbarConfigLogic'
+import type { ToolbarConfigProps } from '~/lib/toolbarConfigLogic'
 
 /** Loader failures that a test causes on purpose stay out of the output. */
 export function initKeaTests(): void {

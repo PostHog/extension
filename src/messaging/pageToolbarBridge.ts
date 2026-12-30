@@ -1,31 +1,28 @@
-import type { HeatmapVariantFilter, HeatmapVariantFlag } from '~/lib/components/heatmaps/heatmapVariantFilter'
+import type { ToolbarProject } from '~/lib/toolbarProject'
+import type { PageInspectCommand, PageSessionCommand, PageSelectorsCommand } from '~/page/extensionPageToolbarLogic'
+import type { PageActionsCommand } from '~/tools/actions/page/extensionPageActionsLogic'
+import type { ActionForm } from '~/tools/actions/types'
+import type { SelectorMatchCounts } from '~/tools/elements/SelectorCountContext'
+import type { EventCategory } from '~/tools/events/eventCategories'
+import type { PageEventsCommand } from '~/tools/events/page/extensionPageEventsLogic'
+import type { ElementSelectorType } from '~/tools/experiments/elementSelectorTypes'
+import type { PageExperimentsCommand } from '~/tools/experiments/page/extensionPageExperimentsLogic'
+import type { WebExperimentForm } from '~/tools/experiments/types'
+import type { FlagInfo } from '~/tools/flags/flagInfo'
+import type { PageFlagsCommand } from '~/tools/flags/page/extensionPageFlagsLogic'
+import type { FlagComparison, FlagComparisonFailureReason } from '~/tools/flags/page/flagComparisonLogic'
+import type { HeatmapVariantFilter, HeatmapVariantFlag } from '~/tools/heatmaps/heatmapVariantFilter'
+import type { PageHeatmapCommand } from '~/tools/heatmaps/page/extensionPageHeatmapLogic'
 import type {
     CommonFilters,
     HeatmapFilters,
     HeatmapFixedPositionMode,
     ScrollDepthPosthogJsError,
-} from '~/lib/components/heatmaps/types'
-import type { ToolbarProject } from '~/lib/toolbar/toolbarProject'
-import type { PageActionsCommand } from '~/logics/page/extensionPageActionsLogic'
-import type { PageEventsCommand } from '~/logics/page/extensionPageEventsLogic'
-import type { PageExperimentsCommand } from '~/logics/page/extensionPageExperimentsLogic'
-import type { PageFlagsCommand } from '~/logics/page/extensionPageFlagsLogic'
-import type { PageHeatmapCommand } from '~/logics/page/extensionPageHeatmapLogic'
-import type { PageMoreCommand } from '~/logics/page/extensionPageMoreLogic'
-import type {
-    PageInspectCommand,
-    PageSessionCommand,
-    PageSelectorsCommand,
-} from '~/logics/page/extensionPageToolbarLogic'
-import type { PageWebVitalsCommand } from '~/logics/page/extensionPageWebVitalsLogic'
-import type { SelectorMatchCounts } from '~/shared/actions/SelectorCountContext'
-import type { EventCategory } from '~/shared/debug/eventCategories'
-import type { PosthogDebugInfo } from '~/shared/debug/posthogDebugInfo'
-import type { ElementSelectorType } from '~/shared/experiments/elementSelectorTypes'
-import type { FlagComparison, FlagComparisonFailureReason } from '~/shared/flags/flagComparisonLogic'
-import type { FlagInfo } from '~/shared/flags/flagInfo'
-import type { ActionForm, WebExperimentForm } from '~/shared/types'
-import type { WebVitalsMetrics } from '~/shared/web-vitals/webVitalsToolbarLogic'
+} from '~/tools/heatmaps/types'
+import type { PageMoreCommand } from '~/tools/more/page/extensionPageMoreLogic'
+import type { PosthogDebugInfo } from '~/tools/more/posthogDebugInfo'
+import type { PageWebVitalsCommand } from '~/tools/web-vitals/page/extensionPageWebVitalsLogic'
+import type { WebVitalsMetrics } from '~/tools/web-vitals/page/webVitalsToolbarLogic'
 import type { ActionStepType, ElementType } from '~/types'
 
 /**

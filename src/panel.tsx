@@ -8,9 +8,9 @@ import { createRoot } from 'react-dom/client'
 import '~/styles/tailwind.css'
 import { ToastProvider, TooltipProvider } from '@posthog/quill'
 
-import { ExtensionPanel } from './components/panel/ExtensionPanel'
-import { extensionAuthLogic } from './logics/panel/extensionAuthLogic'
-import { extensionPanelLogic } from './logics/panel/extensionPanelLogic'
+import { extensionAuthLogic } from '~/panel/extensionAuthLogic'
+import { ExtensionPanel } from '~/panel/ExtensionPanel'
+import { extensionPanelLogic } from '~/panel/extensionPanelLogic'
 
 // The app's styles pick their colors from the body's theme attribute, which the panel takes from the browser.
 const darkModeQuery = window.matchMedia('(prefers-color-scheme: dark)')

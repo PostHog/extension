@@ -1,5 +1,5 @@
 import '~/styles/quill.scss'
-import '~/shared/styles.scss'
+import '~/page/styles.scss'
 import { resetContext } from 'kea'
 import { disposablesPlugin } from 'kea-disposables'
 import { formsPlugin } from 'kea-forms'
@@ -10,11 +10,11 @@ import { waitForPlugin } from 'kea-waitfor'
 import { windowValuesPlugin } from 'kea-window-values'
 
 import '~/styles/tailwind.css'
-import { removeOldPageSettings } from '~/shared/oldPageSettings'
-import { TOOLBAR_EXTENSION_ID, TOOLBAR_ROOT_ATTRIBUTE } from '~/shared/utils'
+import { removeOldPageSettings } from '~/page/oldPageSettings'
+import { PageToolbarHost } from '~/page/pageToolbarHost'
+import { TOOLBAR_EXTENSION_ID, TOOLBAR_ROOT_ATTRIBUTE } from '~/tools/elements/elementUtils'
 
 import { claimDocument } from './browser/extensionBrowser'
-import { PageToolbarHost } from './components/page/pageToolbarHost'
 
 function resetPageToolbarContext(): void {
     // The logics persist settings in the page's own localStorage, so the prefix keeps them apart from the page's keys.

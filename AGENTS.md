@@ -23,7 +23,8 @@ A script that differs per browser follows the same pattern: the plain name runs 
 - End-to-end steps that every browser takes are in `e2e/sharedSteps.mjs`. A browser's own file has only its driver and what no other browser needs.
 - Only `src/browser` uses `chrome.*` or `browser.*`. Everything else goes through it. [lint: `no-restricted-globals`]
 - Only the background script imports `src/background`, because it holds the sign-in tokens. Never send a token to the panel, the content script or the page. [lint: `no-restricted-imports`]
-- The panel and the page's scripts don't import each other's code. They share `src/shared` and `src/lib`, and talk through `src/messaging`. [lint: `no-restricted-imports`]
+- The panel and the page's scripts don't import each other's code, and talk through `src/messaging`. The folder decides who may use a file: `panel/` is for the panel, `page/` is for the page's scripts, and both can use the rest of `src/tools`, `src/lib` and `src/messaging`. [lint: `no-restricted-imports`]
+- Everything one tool needs is in `src/tools/<tool>`. `src/lib` holds only what isn't about one tool.
 - The page can read and send everything that reaches `src/pageAgent.ts`. Treat its messages as untrusted.
 - Load no code at runtime. The stores refuse it.
 - Ask before you add a permission or a host to the manifest. Chrome turns the extension off for everyone until they accept a new one.
