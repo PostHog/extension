@@ -3,7 +3,7 @@ import { expectLogic } from 'kea-test-utils'
 import type { PostHog } from 'posthog-js'
 
 import { ANALYTICS_EVENTS } from '~/lib/analyticsEvents'
-import { internalPosthog } from '~/lib/internalPosthog'
+import { thisPosthog } from '~/lib/thisPosthog'
 import { visibleMenuLogic } from '~/page/visibleMenuLogic'
 import { initKeaTests, mountSignedInConfig } from '~/test/initKeaTests'
 import type { FlagInfo } from '~/tools/flags/flagInfo'
@@ -44,7 +44,7 @@ const multivariateFlag: FlagInfo = {
 
 function failureReasons(): unknown[] {
     return vi
-        .mocked(internalPosthog.capture)
+        .mocked(thisPosthog.capture)
         .mock.calls.filter(([event]) => event === ANALYTICS_EVENTS.FLAG_COMPARISON_FAILED)
         .map(([, properties]) => properties?.reason)
 }
@@ -86,7 +86,7 @@ describe('flagComparisonLogic', () => {
                 },
             },
         } as unknown as PostHog
-        vi.spyOn(internalPosthog, 'capture').mockImplementation(() => undefined)
+        vi.spyOn(thisPosthog, 'capture').mockImplementation(() => undefined)
 
         mountLogics()
     })

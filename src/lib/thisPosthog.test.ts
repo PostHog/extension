@@ -3,7 +3,7 @@ import type { PostHog } from 'posthog-js'
 // The real SDK decides which extensions this instance runs, so these tests use it.
 vi.unmock('posthog-js')
 
-describe('internalPosthog', () => {
+describe('thisPosthog', () => {
     const originalConsoleError = console.error
 
     beforeEach(() => {
@@ -33,14 +33,14 @@ describe('internalPosthog', () => {
                 },
             }
         )
-        const { internalPosthog } = await import('./internalPosthog')
-        internalPosthog.opt_in_capturing()
+        const { thisPosthog } = await import('./thisPosthog')
+        thisPosthog.opt_in_capturing()
         await vi.advanceTimersByTimeAsync(1000)
 
         // Each test checks that a feature stays off, which also passes when the SDK never read this config.
-        expect(tokensLookedUp).toContain(internalPosthog.config.token)
+        expect(tokensLookedUp).toContain(thisPosthog.config.token)
 
-        return internalPosthog
+        return thisPosthog
     }
 
     it('leaves the host page console alone when remote config turns on console log capture', async () => {
@@ -65,22 +65,22 @@ describe('internalPosthog', () => {
             (posthog: PostHog) => posthog.webVitalsAutocapture?.isEnabled,
         ],
     ])('keeps %s capture of the host page off when remote config turns it on', async (_, remoteConfig, isEnabled) => {
-        const internalPosthog = await loadWithRemoteConfig(remoteConfig)
+        const thisPosthog = await loadWithRemoteConfig(remoteConfig)
 
-        expect(isEnabled(internalPosthog)).toBe(false)
+        expect(isEnabled(thisPosthog)).toBe(false)
     })
 
     it("sends nothing when the website's storage already holds an opt-in for the same key", async () => {
         const sendBeacon = vi.fn(() => true)
         Object.defineProperty(navigator, 'sendBeacon', { value: sendBeacon, configurable: true })
         localStorage.setItem('__ph_opt_in_out_sTMFPsFhdP1Ssg', '1')
-        const { internalPosthog } = await import('./internalPosthog')
+        const { thisPosthog } = await import('./thisPosthog')
         const { logger } = await import('./logger')
-        expect(internalPosthog.has_opted_in_capturing()).toBe(true)
+        expect(thisPosthog.has_opted_in_capturing()).toBe(true)
         // Compression doesn't follow the fake timers.
-        internalPosthog.compression = undefined
+        thisPosthog.compression = undefined
 
-        internalPosthog.capture('test event')
+        thisPosthog.capture('test event')
         logger.info('test', 'test log')
         await vi.advanceTimersByTimeAsync(60_000)
 
@@ -107,10 +107,10 @@ describe('internalPosthog', () => {
             delete (navigator as any).sendBeacon
         })
 
-        async function loadSharing(): Promise<typeof import('./internalPosthog')> {
-            const module = await import('./internalPosthog')
+        async function loadSharing(): Promise<typeof import('./thisPosthog')> {
+            const module = await import('./thisPosthog')
             // Compression would hide the event names, and it doesn't follow the fake timers.
-            module.internalPosthog.compression = undefined
+            module.thisPosthog.compression = undefined
             module.setUsageDataSending(true)
             await vi.advanceTimersByTimeAsync(BATCH_MS)
             return module
@@ -123,8 +123,8 @@ describe('internalPosthog', () => {
         }
 
         it.each(['stays open', 'closes'])('drops an event that waits for its batch when the page %s', async (page) => {
-            const { setUsageDataSending, internalPosthog } = await loadSharing()
-            internalPosthog.capture('test event')
+            const { setUsageDataSending, thisPosthog } = await loadSharing()
+            thisPosthog.capture('test event')
 
             setUsageDataSending(false)
 
@@ -139,9 +139,9 @@ describe('internalPosthog', () => {
         })
 
         it.each(['stays open', 'closes'])('drops an event that waits for a retry when the page %s', async (page) => {
-            const { setUsageDataSending, internalPosthog } = await loadSharing()
+            const { setUsageDataSending, thisPosthog } = await loadSharing()
             vi.mocked(fetch).mockRejectedValue(new TypeError('Failed to fetch'))
-            internalPosthog.capture('test event')
+            thisPosthog.capture('test event')
             await vi.waitFor(() => expect(requestsWith('test event')).toBe(1), { timeout: BATCH_MS })
             await vi.advanceTimersByTimeAsync(0)
 
@@ -158,10 +158,10 @@ describe('internalPosthog', () => {
         })
 
         it('drops an event that fails only afterwards', async () => {
-            const { setUsageDataSending, internalPosthog } = await loadSharing()
+            const { setUsageDataSending, thisPosthog } = await loadSharing()
             let failRequest: (error: Error) => void = () => undefined
             vi.mocked(fetch).mockImplementation(() => new Promise((_, reject) => (failRequest = reject)))
-            internalPosthog.capture('test event')
+            thisPosthog.capture('test event')
             await vi.waitFor(() => expect(requestsWith('test event')).toBe(1), { timeout: BATCH_MS })
 
             setUsageDataSending(false)
@@ -173,14 +173,14 @@ describe('internalPosthog', () => {
         })
 
         it('sends and retries new events once it is on again', async () => {
-            const { setUsageDataSending, internalPosthog } = await loadSharing()
-            internalPosthog.capture('dropped event')
+            const { setUsageDataSending, thisPosthog } = await loadSharing()
+            thisPosthog.capture('dropped event')
             setUsageDataSending(false)
             setUsageDataSending(true)
             await vi.advanceTimersByTimeAsync(BATCH_MS)
 
             vi.mocked(fetch).mockRejectedValueOnce(new TypeError('Failed to fetch'))
-            internalPosthog.capture('new event')
+            thisPosthog.capture('new event')
             await vi.advanceTimersByTimeAsync(LONGEST_RETRY_MS)
 
             expect(requestsWith('dropped event')).toBe(0)

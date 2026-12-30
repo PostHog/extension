@@ -1,4 +1,4 @@
-import { isUsageDataSending, internalPosthog } from './internalPosthog'
+import { isUsageDataSending, thisPosthog } from './thisPosthog'
 
 type LogLevel = 'info' | 'warn' | 'error' | 'debug'
 
@@ -67,7 +67,7 @@ function sendLog(level: LogLevel, context: string, message: string, properties?:
             return
         }
 
-        const config = internalPosthog?.config
+        const config = thisPosthog?.config
         if (!config) {
             return
         }
@@ -82,7 +82,7 @@ function sendLog(level: LogLevel, context: string, message: string, properties?:
         const severity = SEVERITY_MAP[level]
         const timeNano = hrTimeNano()
 
-        const distinctId = internalPosthog.get_distinct_id?.()
+        const distinctId = thisPosthog.get_distinct_id?.()
 
         const attributes = toAttributes({
             // pinned: this attribute, the service and the scope keep the names that saved log filters use
@@ -134,7 +134,7 @@ function sendLog(level: LogLevel, context: string, message: string, properties?:
             }).catch(() => {})
         }
     } catch {
-        // Never throw on a website, which matches the contract of internalPosthog.capture()
+        // Never throw on a website, which matches the contract of thisPosthog.capture()
     }
 }
 

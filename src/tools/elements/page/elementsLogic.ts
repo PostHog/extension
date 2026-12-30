@@ -2,8 +2,8 @@ import { MakeLogicType, actions, connect, events, kea, listeners, path, reducers
 import { collectAllElementsDeep } from 'query-selector-shadow-dom'
 
 import { ANALYTICS_EVENTS } from '~/lib/analyticsEvents'
-import { internalPosthog } from '~/lib/internalPosthog'
 import { sessionLogic } from '~/lib/sessionLogic'
+import { thisPosthog } from '~/lib/thisPosthog'
 import { EXPERIMENT_TARGET_SELECTOR } from '~/lib/utils/actions'
 import { currentPageLogic } from '~/page/currentPageLogic'
 import { actionsLogic } from '~/tools/actions/page/actionsLogic'
@@ -720,11 +720,11 @@ export const elementsLogic = kea<elementsLogicType>([
             clearZIndexCache()
         },
         enableInspect: () => {
-            internalPosthog.capture(ANALYTICS_EVENTS.MODE_TRIGGERED, { mode: 'inspect', enabled: true })
+            thisPosthog.capture(ANALYTICS_EVENTS.MODE_TRIGGERED, { mode: 'inspect', enabled: true })
             actionsLogic.actions.getActions()
         },
         disableInspect: () => {
-            internalPosthog.capture(ANALYTICS_EVENTS.MODE_TRIGGERED, { mode: 'inspect', enabled: false })
+            thisPosthog.capture(ANALYTICS_EVENTS.MODE_TRIGGERED, { mode: 'inspect', enabled: false })
         },
         selectElement: ({ element }) => {
             const inspectForAction =
@@ -773,7 +773,7 @@ export const elementsLogic = kea<elementsLogicType>([
             )
             const selector = meta?.actionStep?.selector
 
-            internalPosthog.capture(ANALYTICS_EVENTS.ELEMENT_SELECTED, {
+            thisPosthog.capture(ANALYTICS_EVENTS.ELEMENT_SELECTED, {
                 element_tag: element?.tagName.toLowerCase() ?? null,
                 element_type: (element as HTMLInputElement)?.type ?? null,
                 has_href: !!(element as HTMLAnchorElement)?.href,

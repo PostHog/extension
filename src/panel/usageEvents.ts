@@ -1,5 +1,5 @@
 import { ANALYTICS_EVENTS } from '~/lib/analyticsEvents'
-import { internalPosthog } from '~/lib/internalPosthog'
+import { thisPosthog } from '~/lib/thisPosthog'
 
 // pinned: sent as the `tool` property of `PAGE_TOOL_USED`
 type PageToolKey =
@@ -27,7 +27,7 @@ type PageToolKey =
     | 'view-session-recording'
 
 export function capturePageToolUsed(tool: PageToolKey, properties?: Record<string, unknown>): void {
-    internalPosthog.capture(ANALYTICS_EVENTS.PAGE_TOOL_USED, { tool, ...properties })
+    thisPosthog.capture(ANALYTICS_EVENTS.PAGE_TOOL_USED, { tool, ...properties })
 }
 
 const FLAG_COMPARISON_EVENTS = {
@@ -36,10 +36,10 @@ const FLAG_COMPARISON_EVENTS = {
     failed: ANALYTICS_EVENTS.FLAG_COMPARISON_FAILED,
 } as const
 
-/** The page's copy of `internalPosthog` never sends, so the panel reports the comparison the page ran. */
+/** The page's copy of `thisPosthog` never sends, so the panel reports the comparison the page ran. */
 export function captureFlagComparison(
     stage: keyof typeof FLAG_COMPARISON_EVENTS,
     properties: Record<string, unknown>
 ): void {
-    internalPosthog.capture(FLAG_COMPARISON_EVENTS[stage], { ...properties, source: 'extension' })
+    thisPosthog.capture(FLAG_COMPARISON_EVENTS[stage], { ...properties, source: 'extension' })
 }

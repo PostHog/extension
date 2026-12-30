@@ -63,17 +63,17 @@ if (!initResult) {
     throw new Error('Failed to start posthog-js for the usage data')
 }
 
-export const internalPosthog = initResult
+export const thisPosthog = initResult
 
 /** Until this is called with `true`, posthog-js sends nothing at all. */
 export function setUsageDataSending(allowed: boolean): void {
     isSending = allowed
-    internalPosthog.set_config({ advanced_disable_flags: !allowed })
+    thisPosthog.set_config({ advanced_disable_flags: !allowed })
 
     if (allowed) {
-        internalPosthog.opt_in_capturing()
+        thisPosthog.opt_in_capturing()
     } else {
-        internalPosthog.opt_out_capturing()
+        thisPosthog.opt_out_capturing()
         dropQueuedEvents()
     }
 }
@@ -84,11 +84,11 @@ export function setUsageDataSending(allowed: boolean): void {
  * loaded, so together these drop the events.
  */
 function dropQueuedEvents(): void {
-    internalPosthog.__loaded = false
+    thisPosthog.__loaded = false
     try {
-        internalPosthog._handle_unload()
+        thisPosthog._handle_unload()
     } finally {
-        internalPosthog.__loaded = true
+        thisPosthog.__loaded = true
     }
 
     // The page stays open, so posthog-js has to listen for the network again.
@@ -101,7 +101,7 @@ export function captureException(
     context: string,
     additionalProperties?: Record<string, unknown>
 ): void {
-    internalPosthog.captureException(error, {
+    thisPosthog.captureException(error, {
         // pinned: analytics property, saved error tracking filters use it
         toolbar_context: context,
         ...additionalProperties,
@@ -109,10 +109,10 @@ export function captureException(
 }
 
 export const useFeatureFlag = (flag: FeatureFlagKey, match?: string): boolean => {
-    const [flagValue, setFlagValue] = useState<boolean | string | undefined>(() => internalPosthog.getFeatureFlag(flag))
+    const [flagValue, setFlagValue] = useState<boolean | string | undefined>(() => thisPosthog.getFeatureFlag(flag))
 
     useEffect(() => {
-        return internalPosthog.onFeatureFlags(() => setFlagValue(internalPosthog.getFeatureFlag(flag)))
+        return thisPosthog.onFeatureFlags(() => setFlagValue(thisPosthog.getFeatureFlag(flag)))
     }, [flag, match])
 
     if (match) {

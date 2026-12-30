@@ -4,7 +4,7 @@ import { disconnectProject, fetchPanelContext, selectProject } from '~/browser/b
 import { hasHostPermission } from '~/browser/extensionBrowser'
 import { announceSessionEnd } from '~/browser/sessionEnd'
 import { ANALYTICS_EVENTS } from '~/lib/analyticsEvents'
-import { internalPosthog } from '~/lib/internalPosthog'
+import { thisPosthog } from '~/lib/thisPosthog'
 import type { PanelContextResponse } from '~/messaging/backgroundMessages'
 import { initKeaTests } from '~/test/initKeaTests'
 
@@ -48,8 +48,8 @@ describe('panelLogic', () => {
         initKeaTests()
         vi.mocked(fetchPanelContext).mockReset().mockResolvedValue(connectedTo(1))
         vi.mocked(selectProject).mockReset().mockResolvedValue(undefined)
-        vi.spyOn(internalPosthog, 'capture').mockImplementation(() => undefined)
-        vi.spyOn(internalPosthog, 'identify').mockImplementation(() => undefined)
+        vi.spyOn(thisPosthog, 'capture').mockImplementation(() => undefined)
+        vi.spyOn(thisPosthog, 'identify').mockImplementation(() => undefined)
 
         logic = panelLogic()
         logic.mount()
@@ -85,7 +85,7 @@ describe('panelLogic', () => {
 
         expect(selectProject).toHaveBeenCalledWith({ uiHost: 'https://us.posthog.com', teamId: 2 })
         expect(logic.values.project?.teamId).toBe(2)
-        expect(internalPosthog.capture).toHaveBeenCalledWith(ANALYTICS_EVENTS.PROJECT_SWITCHED)
+        expect(thisPosthog.capture).toHaveBeenCalledWith(ANALYTICS_EVENTS.PROJECT_SWITCHED)
     })
 
     it('ignores an answer about the previous project that arrives late', async () => {

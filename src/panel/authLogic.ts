@@ -2,7 +2,7 @@ import { MakeLogicType, actions, afterMount, connect, kea, listeners, path, redu
 
 import { connect as connectProject, onSignInFinished } from '~/browser/backgroundClient'
 import { ANALYTICS_EVENTS } from '~/lib/analyticsEvents'
-import { internalPosthog } from '~/lib/internalPosthog'
+import { thisPosthog } from '~/lib/thisPosthog'
 import type { SignInFailure, SignInFinished } from '~/messaging/backgroundMessages'
 
 import { panelLogic } from './panelLogic'
@@ -94,7 +94,7 @@ export const authLogic = kea<authLogicType>([
             const uiHost: string | null = cache.signInHost ?? null
             cache.signInHost = null
             if (uiHost !== null) {
-                internalPosthog.capture(ANALYTICS_EVENTS.AUTHENTICATED, {
+                thisPosthog.capture(ANALYTICS_EVENTS.AUTHENTICATED, {
                     status: result.status === 'signed-in' ? 'success' : 'error',
                     // Every sign-in starts with a click. Insights may still filter on this.
                     interactive: true,

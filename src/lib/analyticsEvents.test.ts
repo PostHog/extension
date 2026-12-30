@@ -22,7 +22,7 @@ describe('ANALYTICS_EVENTS', () => {
     })
 
     it('has every event the extension captures', () => {
-        const captureOfAnotherName = /internalPosthog\.capture\((?!\)|\s*[A-Z_]+_EVENTS[.[])/
+        const captureOfAnotherName = /thisPosthog\.capture\((?!\)|\s*[A-Z_]+_EVENTS[.[])/
 
         expect(filesWith(captureOfAnotherName).filter((file) => !file.includes('.test.'))).toEqual([])
     })

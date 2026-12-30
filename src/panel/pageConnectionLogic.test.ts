@@ -2,7 +2,7 @@ import { expectLogic } from 'kea-test-utils'
 
 import { bindTab, fetchPanelContext } from '~/browser/backgroundClient'
 import { connectToPage, readDocumentId } from '~/browser/extensionBrowser'
-import { internalPosthog } from '~/lib/internalPosthog'
+import { thisPosthog } from '~/lib/thisPosthog'
 import type { PanelContextResponse } from '~/messaging/backgroundMessages'
 import type { PageState } from '~/messaging/pageProtocol'
 import { initKeaTests } from '~/test/initKeaTests'
@@ -44,7 +44,7 @@ const connectedTo = (teamId: number): PanelContextResponse => ({
 describe('pageConnectionLogic', () => {
     beforeEach(async () => {
         initKeaTests()
-        vi.spyOn(internalPosthog, 'capture').mockImplementation(() => undefined)
+        vi.spyOn(thisPosthog, 'capture').mockImplementation(() => undefined)
         vi.mocked(fetchPanelContext).mockResolvedValue(connectedTo(1))
         vi.mocked(readDocumentId).mockResolvedValue('document-1')
         panelLogic.mount()

@@ -6,7 +6,7 @@ import { toast } from '@posthog/quill'
 import { ANALYTICS_EVENTS } from '~/lib/analyticsEvents'
 import { api } from '~/lib/api'
 import { ApiRequestError } from '~/lib/apiRequestError'
-import { internalPosthog } from '~/lib/internalPosthog'
+import { thisPosthog } from '~/lib/thisPosthog'
 import { EventDefinition } from '~/types'
 
 import { captureElementScreenshot, uploadScreenshot } from './screenshot'
@@ -205,7 +205,7 @@ export const screenshotUploadLogic = kea<screenshotUploadLogicType>([
         },
         submitUploadSuccess: () => {
             // pinned: analytics property value
-            internalPosthog.capture(ANALYTICS_EVENTS.MEDIA_PREVIEW_UPLOADED, { source: 'toolbar' })
+            thisPosthog.capture(ANALYTICS_EVENTS.MEDIA_PREVIEW_UPLOADED, { source: 'toolbar' })
             toast.success({ title: 'Screenshot uploaded successfully' })
             actions.closeModal()
             props.onSuccess?.()

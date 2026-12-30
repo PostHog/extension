@@ -7,8 +7,8 @@ import { toast } from '@posthog/quill'
 
 import { ANALYTICS_EVENTS } from '~/lib/analyticsEvents'
 import { api } from '~/lib/api'
-import { internalPosthog } from '~/lib/internalPosthog'
 import { appUrl, sessionLogic } from '~/lib/sessionLogic'
+import { thisPosthog } from '~/lib/thisPosthog'
 import { urls } from '~/lib/urls'
 import { visibleMenuLogic } from '~/page/visibleMenuLogic'
 import type { ActionStepPropertyKey } from '~/tools/actions/actionStepPropertyKey'
@@ -541,11 +541,11 @@ export const actionsTabLogic = kea<actionsTabLogicType>([
             }
         },
         showButtonActions: () => {
-            internalPosthog.capture(ANALYTICS_EVENTS.MODE_TRIGGERED, { mode: 'actions', enabled: true })
+            thisPosthog.capture(ANALYTICS_EVENTS.MODE_TRIGGERED, { mode: 'actions', enabled: true })
         },
         hideButtonActions: () => {
             actions.setShowActionsTooltip(false)
-            internalPosthog.capture(ANALYTICS_EVENTS.MODE_TRIGGERED, { mode: 'actions', enabled: false })
+            thisPosthog.capture(ANALYTICS_EVENTS.MODE_TRIGGERED, { mode: 'actions', enabled: false })
         },
         [actionsLogic.actionTypes.getActionsSuccess]: () => {
             actions.setShowActionsTooltip(true)

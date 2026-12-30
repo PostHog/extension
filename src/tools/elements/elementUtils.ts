@@ -1,8 +1,8 @@
 import { querySelectorAllDeep } from 'query-selector-shadow-dom'
 import { CSSProperties } from 'react'
 
-import { captureException } from '~/lib/internalPosthog'
 import { logger } from '~/lib/logger'
+import { captureException } from '~/lib/thisPosthog'
 import { CLICK_TARGETS, CLICK_TARGET_SELECTOR, TAGS_TO_IGNORE } from '~/lib/utils/actions'
 import { finder } from '~/lib/vendor/finder'
 import { ActionStepForm } from '~/tools/actions/types'

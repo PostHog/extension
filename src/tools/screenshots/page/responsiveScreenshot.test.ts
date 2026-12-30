@@ -6,7 +6,7 @@ import { captureResponsiveScreenshots } from './responsiveScreenshot'
 vi.mock('./screenshot', () => ({
     captureElementScreenshot: vi.fn(() => Promise.reject(new Error('capture failed'))),
 }))
-vi.mock('~/lib/internalPosthog', () => ({
+vi.mock('~/lib/thisPosthog', () => ({
     captureException: vi.fn(),
 }))
 vi.mock('~/lib/logger', () => ({
@@ -14,7 +14,7 @@ vi.mock('~/lib/logger', () => ({
 }))
 
 const { captureElementScreenshot } = await vi.importMock<any>('./screenshot')
-const { captureException } = await vi.importMock<any>('~/lib/internalPosthog')
+const { captureException } = await vi.importMock<any>('~/lib/thisPosthog')
 const { logger } = await vi.importMock<any>('~/lib/logger')
 
 describe('captureResponsiveScreenshots', () => {

@@ -7,8 +7,8 @@ import { toast } from '@posthog/quill'
 
 import { ANALYTICS_EVENTS } from '~/lib/analyticsEvents'
 import { api } from '~/lib/api'
-import { internalPosthog } from '~/lib/internalPosthog'
 import { appUrl, sessionLogic } from '~/lib/sessionLogic'
+import { thisPosthog } from '~/lib/thisPosthog'
 import { urls } from '~/lib/urls'
 import { EXPERIMENT_TARGET_SELECTOR } from '~/lib/utils/actions'
 import { visibleMenuLogic } from '~/page/visibleMenuLogic'
@@ -678,11 +678,11 @@ export const experimentsTabLogic = kea<experimentsTabLogicType>([
             }
         },
         showButtonExperiments: () => {
-            internalPosthog.capture(ANALYTICS_EVENTS.MODE_TRIGGERED, { mode: 'experiments', enabled: true })
+            thisPosthog.capture(ANALYTICS_EVENTS.MODE_TRIGGERED, { mode: 'experiments', enabled: true })
         },
         hideButtonExperiments: () => {
             actions.setShowExperimentsTooltip(false)
-            internalPosthog.capture(ANALYTICS_EVENTS.MODE_TRIGGERED, { mode: 'experiments', enabled: false })
+            thisPosthog.capture(ANALYTICS_EVENTS.MODE_TRIGGERED, { mode: 'experiments', enabled: false })
         },
         [experimentsLogic.actionTypes.getExperimentsSuccess]: () => {
             actions.setShowExperimentsTooltip(true)

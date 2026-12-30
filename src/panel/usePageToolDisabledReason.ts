@@ -1,7 +1,7 @@
 import { useValues } from 'kea'
 
 import { FEATURE_FLAGS } from '~/lib/constants'
-import { useFeatureFlag } from '~/lib/internalPosthog'
+import { useFeatureFlag } from '~/lib/thisPosthog'
 
 import { FeatureGateStatus, featureGateStatus } from './featureGate'
 import type { PageToolDefinition } from './pageToolDefinitions'

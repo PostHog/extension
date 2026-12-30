@@ -16,8 +16,8 @@ import { onSessionEnd } from '~/browser/sessionEnd'
 import { type SiteAccess, getSiteAccess, requestSitePermission } from '~/browser/siteAccess'
 import { isUsageDataAllowed, onUsageDataConsentChange } from '~/browser/usageDataConsent'
 import { ANALYTICS_EVENTS } from '~/lib/analyticsEvents'
-import { setUsageDataSending, internalPosthog } from '~/lib/internalPosthog'
 import { type Project, projectAppPath } from '~/lib/project'
+import { setUsageDataSending, thisPosthog } from '~/lib/thisPosthog'
 import { canonicalizeUiHost, joinWithUiHost } from '~/lib/uiHost'
 import type { ConnectedProject, PanelContext, PanelContextResponse } from '~/messaging/backgroundMessages'
 import type { Entitlements } from '~/types'
@@ -302,7 +302,7 @@ export const panelLogic = kea<panelLogicType>([
         setUsageDataAllowed: ({ allowed }) => {
             setUsageDataSending(allowed)
             if (allowed && values.context?.distinctId) {
-                internalPosthog.identify(values.context.distinctId)
+                thisPosthog.identify(values.context.distinctId)
             }
         },
         setUiHost: async ({ uiHost }, breakpoint) => {
@@ -354,7 +354,7 @@ export const panelLogic = kea<panelLogicType>([
             if (values.hostPermission && Date.now() - (cache.lastRefresh ?? 0) > REFRESH_ON_TAB_CHANGE_MS) {
                 actions.loadPanelContext()
                 if (values.usageDataAllowed) {
-                    internalPosthog.reloadFeatureFlags()
+                    thisPosthog.reloadFeatureFlags()
                 }
             }
         },
@@ -364,7 +364,7 @@ export const panelLogic = kea<panelLogicType>([
         loadPanelContextSuccess: () => {
             if (values.context?.distinctId && values.usageDataAllowed) {
                 // Evaluates rollout flags for this person, which sends the ID to PostHog.
-                internalPosthog.identify(values.context.distinctId)
+                thisPosthog.identify(values.context.distinctId)
             }
 
             actions.loadSiteAccess()
@@ -376,7 +376,7 @@ export const panelLogic = kea<panelLogicType>([
                 return
             }
 
-            internalPosthog.capture(ANALYTICS_EVENTS.PROJECT_SWITCHED)
+            thisPosthog.capture(ANALYTICS_EVENTS.PROJECT_SWITCHED)
             actions.loadPanelContext()
         },
         disconnectProject: async ({ teamId }) => {
@@ -386,19 +386,19 @@ export const panelLogic = kea<panelLogicType>([
                 return
             }
 
-            internalPosthog.capture(ANALYTICS_EVENTS.PROJECT_DISCONNECTED)
+            thisPosthog.capture(ANALYTICS_EVENTS.PROJECT_DISCONNECTED)
             actions.loadPanelContext()
         },
         openProjectPath: ({ path }) => {
             void openTab(values.projectUrl(path))
         },
         openAuthorizedUrl: ({ url }) => {
-            internalPosthog.capture(ANALYTICS_EVENTS.AUTHORIZED_URL_OPENED, { panel_state: values.panelState.kind })
+            thisPosthog.capture(ANALYTICS_EVENTS.AUTHORIZED_URL_OPENED, { panel_state: values.panelState.kind })
             // The panel follows one browser window, so it stays open and shows the new tab.
             void openTab(url)
         },
         openFeature: ({ feature, path }) => {
-            internalPosthog.capture(ANALYTICS_EVENTS.FEATURE_OPENED, { feature })
+            thisPosthog.capture(ANALYTICS_EVENTS.FEATURE_OPENED, { feature })
             actions.openProjectPath(path)
         },
     })),
@@ -415,7 +415,7 @@ export const panelLogic = kea<panelLogicType>([
                 return
             }
 
-            internalPosthog.capture(ANALYTICS_EVENTS.PANEL_STATE, {
+            thisPosthog.capture(ANALYTICS_EVENTS.PANEL_STATE, {
                 state: panelState.kind,
                 unsupported_reason: panelState.kind === 'unsupported-page' ? panelState.reason : undefined,
             })

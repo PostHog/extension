@@ -4,9 +4,9 @@ import type { PostHog } from 'posthog-js'
 
 import { ANALYTICS_EVENTS } from '~/lib/analyticsEvents'
 import { api } from '~/lib/api'
-import { captureException, internalPosthog } from '~/lib/internalPosthog'
 import { logger } from '~/lib/logger'
 import { sessionLogic } from '~/lib/sessionLogic'
+import { captureException, thisPosthog } from '~/lib/thisPosthog'
 import { createFuse } from '~/lib/utils/fuseSearch'
 import { permanentlyMount } from '~/lib/utils/kea-logic-builders'
 import { CombinedFeatureFlagAndValueType } from '~/types'
@@ -409,7 +409,7 @@ export const flagsLogic = kea<flagsLogicType>([
                         flags: { ...values.localOverrides, [flagKey]: overrideValue },
                         payloads: payloads,
                     })
-                    internalPosthog.capture(ANALYTICS_EVENTS.FLAG_OVERRIDDEN)
+                    thisPosthog.capture(ANALYTICS_EVENTS.FLAG_OVERRIDDEN)
                     actions.checkLocalOverrides()
                     if (payloadOverride) {
                         actions.setPayloadOverride(flagKey, payloadOverride)
@@ -429,7 +429,7 @@ export const flagsLogic = kea<flagsLogicType>([
                         clientPostHog.featureFlags.overrideFeatureFlags(false)
                     }
 
-                    internalPosthog.capture(ANALYTICS_EVENTS.FLAG_OVERRIDE_REMOVED)
+                    thisPosthog.capture(ANALYTICS_EVENTS.FLAG_OVERRIDE_REMOVED)
                     actions.checkLocalOverrides()
                     clientPostHog.featureFlags.reloadFeatureFlags()
                 }
@@ -480,7 +480,7 @@ export const flagsLogic = kea<flagsLogicType>([
                     actions.checkLocalOverrides()
                 }
 
-                internalPosthog.capture(ANALYTICS_EVENTS.FLAGS_IMPERSONATED, { distinct_id: distinctId })
+                thisPosthog.capture(ANALYTICS_EVENTS.FLAGS_IMPERSONATED, { distinct_id: distinctId })
             },
             clearImpersonation: () => {
                 clearFeatureFlagOverrides()

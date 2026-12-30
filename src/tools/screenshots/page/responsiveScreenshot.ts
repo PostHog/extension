@@ -1,5 +1,5 @@
-import { captureException } from '~/lib/internalPosthog'
 import { logger } from '~/lib/logger'
+import { captureException } from '~/lib/thisPosthog'
 import { delay } from '~/lib/utils/async'
 import { toError } from '~/lib/utils/toError'
 import { OVERLAY_ROOT_ATTRIBUTE } from '~/tools/elements/elementUtils'

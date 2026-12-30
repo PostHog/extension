@@ -5,8 +5,8 @@ import type { PostHog } from 'posthog-js/dist/module'
 import { toast } from '@posthog/quill'
 
 import { ANALYTICS_EVENTS } from '~/lib/analyticsEvents'
-import { internalPosthog } from '~/lib/internalPosthog'
 import { sessionLogic } from '~/lib/sessionLogic'
+import { thisPosthog } from '~/lib/thisPosthog'
 import { PromiseTimeoutError } from '~/lib/utils/async'
 import { permanentlyMount } from '~/lib/utils/kea-logic-builders'
 import { objectsEqual } from '~/lib/utils/objects'
@@ -176,7 +176,7 @@ export const flagComparisonLogic = kea<flagComparisonLogicType>([
 
                     const states = comparisonStates(flag)
                     const startedAt = performance.now()
-                    internalPosthog.capture(ANALYTICS_EVENTS.FLAG_COMPARISON_STARTED, {
+                    thisPosthog.capture(ANALYTICS_EVENTS.FLAG_COMPARISON_STARTED, {
                         state_count: states.length,
                     })
 
@@ -232,7 +232,7 @@ export const flagComparisonLogic = kea<flagComparisonLogicType>([
                     }
 
                     const identical = captures.every((capture) => capture.sameAsOff)
-                    internalPosthog.capture(ANALYTICS_EVENTS.FLAG_COMPARISON_COMPLETED, {
+                    thisPosthog.capture(ANALYTICS_EVENTS.FLAG_COMPARISON_COMPLETED, {
                         state_count: states.length,
                         identical,
                         duration_ms: Math.round(performance.now() - startedAt),
@@ -277,7 +277,7 @@ export const flagComparisonLogic = kea<flagComparisonLogicType>([
     }),
     listeners(() => ({
         compareFlagFailure: ({ errorObject }) => {
-            internalPosthog.capture(ANALYTICS_EVENTS.FLAG_COMPARISON_FAILED, {
+            thisPosthog.capture(ANALYTICS_EVENTS.FLAG_COMPARISON_FAILED, {
                 reason: comparisonFailureReason(errorObject),
             })
             if (errorObject instanceof FlagOverridesChangedError) {
