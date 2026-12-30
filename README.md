@@ -10,7 +10,7 @@
 </h1>
 
 <p align="center">
-  Use PostHog's toolbar in a side panel next to your website, without adding anything to the page.
+  Use PostHog in a side panel next to your website, without adding anything to the page.
 </p>
 
 <p align="center">
@@ -52,7 +52,7 @@ You need the Node version in `.nvmrc` and [pnpm](https://pnpm.io).
 
 ```sh
 pnpm install
-pnpm dev               # rebuild dist/chrome and dist/firefox on change
+pnpm dev               # rebuild dist/chrome, dist/firefox and dist/safari on change
 pnpm build             # production build, and the zip for each store
 pnpm typecheck
 pnpm lint
@@ -61,16 +61,19 @@ pnpm test              # unit tests
 pnpm test:e2e          # the built extension in every browser, against a local mock of PostHog
 pnpm test:e2e:chrome   # only in Chromium
 pnpm test:e2e:firefox  # only in Firefox
+pnpm test:e2e:safari   # only in Safari's engine, on macOS
 ```
 
 `pnpm test:e2e:chrome` needs Playwright's Chromium: `pnpm exec playwright install --no-shell chromium`.
 To use another Chromium or Chrome for Testing, set `CHROMIUM_PATH` to its executable.
 `pnpm test:e2e:firefox` uses the Firefox on your computer, or downloads one. To use another version, set `FIREFOX_VERSION`, for example to `140.0`.
+`pnpm test:e2e:safari` needs Apple's command line tools and macOS 15.4 or later, and skips itself on other systems.
+It runs the extension in WebKit, the engine of Safari, in a small app of its own (`e2e/safari/host.swift`), because no command can load an extension into Safari itself. It doesn't touch your Safari, and it can't test Safari's own windows and prompts.
 
 `pnpm install` adds a pre-commit hook that fixes lint and format in the files you commit.
 CI also runs `pnpm lint:unused` for unused code, and `pnpm check:package` for the packages in `dist`.
 
-Both tests replace `dist` with a build for the mock, so run `pnpm build` again afterwards.
+The tests replace `dist` with a build for the mock, so run `pnpm build` again afterwards.
 
 To load a build in Chrome:
 
@@ -88,6 +91,14 @@ To load a build in Firefox 140 or later:
 
 Firefox removes a temporary add-on when it quits.
 
+To load a build in Safari 18.4 or later:
+
+1. In Safari's settings, open **Advanced** and turn on **Show features for web developers**.
+2. Open **Developer**, click **Add Temporary Extension…** and select `dist/safari`, or the unzipped `posthog-extension-safari` artifact.
+3. Click the extension's button to open the panel in a window. Click **Allow access**, then **Connect**, and choose the project of your website.
+
+Safari removes a temporary extension after 24 hours, or when it quits.
+
 ### Build the Firefox package from source
 
 These steps give the same files as the package on addons.mozilla.org, whatever folder the source is in.
@@ -99,29 +110,26 @@ pnpm install --frozen-lockfile
 pnpm build
 ```
 
-The result is `dist/firefox`, and the same files in `dist/posthog-toolbar-firefox-<version>.zip`.
+The result is `dist/firefox`, and the same files in `dist/posthog-extension-firefox-<version>.zip`.
 [esbuild](https://esbuild.github.io) bundles and minifies the code in `src` with the packages in `pnpm-lock.yaml`. Nothing loads code at runtime.
 
 ### Sign in with an unpacked build
 
 In Firefox the add-on ID is in the manifest, so every build can sign in.
 
+Safari has no redirect URL for extensions, so PostHog sends the sign-in back to a page on posthog.com, and the extension reads the answer from the tab's URL.
+The default is `https://posthog.com/oauth/browser-extension/callback`.
+Set `EXTENSION_SAFARI_REDIRECT_URI` when you build to use another page.
+
 In Chrome, PostHog sends the sign-in back to `https://<extension ID>.chromiumapp.org/`, and accepts only the ID from the Chrome Web Store.
 The build puts the store item's public key in `dist/chrome/manifest.json`, so an unpacked build gets that ID and can sign in.
 Chrome treats it as the same extension as the one from the store, so remove the store version first, or use another Chrome profile.
 
-To use another OAuth client, for example on a self-hosted PostHog that can't reach posthog.com, build with its client ID:
-
-```sh
-EXTENSION_OAUTH_CLIENT_ID=<client ID> pnpm build
-```
-
-It must be a public client, without a secret, that allows the scopes in `src/background/oauth.ts` and the redirect URL above.
-
 ## How it works
 
-Both browsers run the same files. Only the manifest differs, and `scripts/manifest.mjs` holds both.
+All browsers run the same files. Only the manifest differs, and `scripts/manifest.mjs` holds all three.
 Firefox shows the side panel as its sidebar, and runs the background worker as an event page.
+Safari runs an event page too. It has no side panel, so there the panel is a window that follows the tabs of the window you opened it from.
 
 | Part              | Entry point         | Job                                                                       |
 | ----------------- | ------------------- | ------------------------------------------------------------------------- |
@@ -130,7 +138,17 @@ Firefox shows the side panel as its sidebar, and runs the background worker as a
 | Page agent        | `src/pageAgent.ts`  | Runs in the page's own world, where it can call the page's `posthog-js`   |
 | Background worker | `src/background.ts` | Signs in, keeps the OAuth tokens, and sends the API requests of the tools |
 
-`src/shared` holds the logics of the tools, `src/logics` and `src/components` hold the panel, and `src/lib` holds small helpers and components.
+The rest of `src` follows the same parts:
+
+| Folder             | Holds                                                                                                          |
+| ------------------ | -------------------------------------------------------------------------------------------------------------- |
+| `src/tools/<tool>` | One tool. `panel/` has its controls, `page/` what it does on the page, and the files next to them are for both |
+| `src/panel`        | The side panel around the tools: sign-in, settings, the list of tools and the connection to the page           |
+| `src/page`         | What starts, stops and connects the tools on the page                                                          |
+| `src/background`   | The sign-in, the tokens and the API requests                                                                   |
+| `src/messaging`    | The messages between the parts                                                                                 |
+| `src/browser`      | Everything that calls `chrome.*` or `browser.*`                                                                |
+| `src/lib`          | What isn't about one tool, such as the API client and small helpers                                            |
 
 ```mermaid
 flowchart LR
@@ -144,12 +162,14 @@ flowchart LR
     agent -- posthog-js --> page
 ```
 
-- **Checks before the tools.** The panel calls PostHog with your PostHog login cookie to find your current project, its authorized URLs, and whether you can use the toolbar.
-- **Sign-in.** The tools use OAuth with PKCE. **Connect** opens PostHog's consent screen with `chrome.identity`, and it opens only after a click.
-  A session covers exactly one project on one PostHog host.
+- **Sign-in.** The panel starts with **Connect**, which opens PostHog's consent screen with `chrome.identity`. It uses OAuth with PKCE, and opens only after a click. Safari has no `identity` API, so there it is a normal window that the extension watches for the redirect. The background page can stop in the meantime, so the running sign-in is in `storage.session`. The person picks the project there.
+  A session covers exactly one project on one PostHog host. **Connect another project** adds one, and switching back to a connected project takes no new sign-in.
+- **Checks before the tools.** The background worker asks PostHog about the current project in one request, `GET /api/projects/<id>/extension/context/`, with the session's token.
+  It answers with the project, its authorized URLs, and what its plan includes. PostHog answers 404 when its version is too old for the extension, and the panel says so.
+  The extension never uses your PostHog login cookie.
 - **Tokens.** Only the background worker reads tokens, and it sends them only to the PostHog host that issued them.
-  They and the PostHog host are in extension storage that content scripts can't read. Firefox has no such setting for that storage, so there they are in the extension's own IndexedDB.
-  The panel learns whether a project is signed in. The content script sends the worker a method, a path and a body.
+  They and the PostHog host are in the extension's own IndexedDB, which websites and content scripts can't open.
+  The panel learns which projects are connected. The content script sends the worker a method, a path and a body.
   The worker answers only the tab the panel connected, on the site it connected it for, and only for the endpoints in `src/background/pageApi.ts`.
   Add an endpoint there when a tool needs a new one.
 - **Refresh.** The worker refreshes a token shortly before it expires, or after a 401. Requests that need a new token at the same time share one refresh.
@@ -172,9 +192,9 @@ flowchart LR
 - **Flag comparison.** The page captures itself with the flag off, then on or with each variant, and puts the overrides back.
   It sends the captures to the panel as JPEG data URLs in their own message, and refuses other flag changes until the comparison ends, since a second panel on the tab could send one.
   If the page unloads mid-comparison, the page agent puts the overrides back from the page's world, unless something else changed them during the comparison.
-- **Injection.** The panel injects the content script on first use. The script answers a ping, so the panel doesn't inject it twice.
+- **Injection.** The panel injects the content script on first use. The script leaves an ID of the document in its own world, so the panel doesn't inject it twice.
 - **Navigation.** When a single-page app changes the URL, the port stays open and the page tools follow the new URL.
-  A new document closes the port. The panel then connects again and turns the mode the user picked back on.
+  A new document closes the port, unless the browser keeps the old one to go back to, so the panel also compares the ID of the document. The panel then connects again and turns the mode the user picked back on.
   The page tools stop 30 seconds after the last panel disconnects, so a quick reopen keeps their data.
 
 ## Permissions
@@ -182,32 +202,38 @@ flowchart LR
 | Permission                  | Why                                                                                                                                                                   |
 | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `http://*/*`, `https://*/*` | The side panel reads the URL of the active tab and runs scripts in it when you switch tabs. The same grant calls the PostHog API, on Cloud and on a self-hosted host. |
-| `identity`                  | Opens PostHog's sign-in window and receives its answer.                                                                                                               |
+| `identity` (not Safari)     | Opens PostHog's sign-in window and receives its answer.                                                                                                               |
 | `scripting`                 | Injects the content script and the page agent.                                                                                                                        |
-| `storage`                   | Saves the PostHog host and the OAuth tokens for each project.                                                                                                         |
+| `storage`                   | Saves which project each tab uses, and a running sign-in in Safari, until the browser closes.                                                                         |
 | `sidePanel` (Chrome)        | Shows the side panel.                                                                                                                                                 |
 
 The manifest also lists `content.css` and its fonts in `web_accessible_resources`, because the content script links them into its shadow root on the page.
 
-Both browsers let you take site access back from an extension.
-When the extension can't reach the PostHog host, the panel asks for access to it.
+Every browser lets you take site access back from an extension.
+Safari starts without any. When access is missing, the panel asks for it in two steps: the PostHog host, and then only the project's authorized URLs. In Safari the first step includes posthog.com, where the sign-in ends.
+A match pattern has no port and takes a wildcard only for a whole subdomain, so the access can cover a little more than the authorized URL. `src/browser/siteAccess.ts` has the rules.
+When only a pattern for other people's websites would cover an authorized URL, such as `https://*example.com`, the panel leaves it out and asks for the exact address.
+The browser hides the URL of every other site from the extension.
+In Safari, a website's content security policy also applies to the images of an extension. A policy whose `img-src` leaves out `data:` blocks the tools that take a picture of the page: saved heatmaps, flag comparisons and event screenshots.
 When it can't reach the site, the panel asks you to reload the page and try again.
 
 ## Data collection
 
 Firefox shows what the extension sends when you install it, from `data_collection_permissions` in `scripts/manifest.mjs`.
-The Chrome Web Store asks for the same facts in the item's privacy tab.
-Update both when the extension starts to send new data.
+The Chrome Web Store asks for the same facts in the item's privacy tab, and App Store Connect in **App Privacy**.
+Update them all when the extension starts to send new data.
 
 | Category                                                                | What the extension sends                                                                                                                       | Where                     |
 | ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
-| Authentication information (`authenticationInfo`)                       | The PostHog session cookie, and the OAuth code, PKCE verifier and access and refresh tokens of the sign-in.                                    | Your PostHog host         |
+| Authentication information (`authenticationInfo`)                       | The OAuth code, PKCE verifier and access and refresh tokens of the sign-in.                                                                    | Your PostHog host         |
 | Web history (`browsingActivity`)                                        | The active tab's URL, when the tools load heatmap and web vitals data for the page.                                                            | Your PostHog host         |
 | Website content (`websiteContent`)                                      | Element selectors and text in a saved action, variant HTML in a saved experiment, and page screenshots in a saved heatmap or event screenshot. | Your PostHog host         |
 | User activity (`technicalAndInteraction`, which Firefox makes optional) | Usage events from the panel, such as the tools you open, with your PostHog distinct ID.                                                        | PostHog's usage analytics |
 
 In Firefox, the extension sends nothing to PostHog's usage analytics until you allow it. The tools work without it.
 Change your choice in `about:addons`, under the extension's permissions. The panel follows it right away.
+Safari has no such permission, so there the panel asks once itself. It sends nothing before you agree, and **Share usage data** in the panel's settings changes your answer.
+The text of that question is in `src/panel/usageDataCopy.ts`.
 
 The content script never sends usage events or logs.
 
@@ -215,7 +241,7 @@ The content script never sends usage events or logs.
 
 Use a site in the project's authorized URLs.
 
-1. Open the panel on the site and click **Connect**. A sign-in window opens. Pick the project the panel shows and authorize it. The window closes and the tools appear.
+1. Open the panel on the site and click **Connect**. A sign-in window opens. Pick the project of the site and authorize it. The window closes and the tools appear.
 2. Click the Inspect icon and hover an element. The panel shows its selector and actions. Click the element to keep it selected.
 3. Click **Heatmap**. Check the clickmap counts, the heatmap canvas, the scroll depth type, **Filter to area**, **Load all**, and **Save to PostHog**.
 4. Reload the page. The heatmap comes back.
@@ -225,7 +251,7 @@ Use a site in the project's authorized URLs.
 8. Click the camera on a flag that changes the page. The panel shows the page before and after, and the overrides and payloads are the same as before. Compare a multivariate flag and switch variants. Reload the page during a comparison: the flag doesn't stay overridden. Compare on a page with an image from another site that doesn't send CORS headers: the comparison shows, without that image.
 9. Open a page that doesn't load posthog-js as `window.posthog`. **Flags** says that it can't override flags there.
 10. Switch to a tab with another site, then back. The panel shows the state of each tab.
-11. Switch the project in the panel. The panel asks you to connect to the new project, or uses the session you already have for it.
+11. In the panel's settings, click **Connect another project** and pick one. The panel shows it. Switch back to the first project: no sign-in window opens.
 12. Click **Events** and use the page. The events stream in. Open one, search, pause and resume, and export them.
 13. Click **Web vitals**. The project's P90 metrics show, and the page load's metrics fill in as posthog-js reports them.
 14. Click **More**. Check the debug info, open the current session recording, turn on **Hide PII on this page**, and add a screenshot to an event.
@@ -253,15 +279,17 @@ After the pull request merges, the Release workflow (`.github/workflows/release.
 3. Commits the version bump to `main` with the release app. The commit adds the changesets to the changelog and deletes them.
 4. Builds the extension from that commit and checks that the manifest has the new version.
 5. Submits that build to the Chrome Web Store and, once `PUBLISH_TO_FIREFOX` is on, to addons.mozilla.org at the same time. Each store publishes it when its own review passes, so one can be live before the other.
-6. Creates the `vX.Y.Z` GitHub release with the Chrome zip.
+6. Once `PUBLISH_TO_SAFARI` is on, puts the Safari build in a Mac app, uploads it to App Store Connect and submits it for review. The App Store's release notes are the changelog entry, without the lines that name another browser. Apple releases the version when it approves it.
+7. Creates the `vX.Y.Z` GitHub release with the Chrome zip.
 
 Never edit the version or the changelog by hand.
 To retry a failed release, re-run its failed jobs, or run the workflow from `main` with the version bump commit.
 A retry is safe at any point: it skips a store that already has the version, and continues where the failed run stopped.
 Check `skip_upload` only when the Chrome job fails because it can't upload a version that the store already has.
 
-When a store rejects a version, or never got it, the version never goes live there. Set the repository variable `NEVER_LIVE_VERSION` to the store and the version, so the next release can go out: `chrome:0.7.0`, `firefox:0.7.0`, or both with a space between them.
-The check still waits for the other store, and the variable has no effect on later versions.
+When Apple rejects a version, somebody has to answer in App Store Connect, because the workflow doesn't submit the same version twice.
+When a store rejects a version, or never got it, the version never goes live there. Set the repository variable `NEVER_LIVE_VERSION` to the store and the version, so the next release can go out: `chrome:0.7.0`, `firefox:0.7.0` or `safari:0.7.0`, or several with spaces between them.
+The check still waits for the other stores, and the variable has no effect on later versions.
 
 ### Set up releases
 
@@ -295,6 +323,29 @@ Grant that principal `roles/iam.workloadIdentityUser` on the service account.
   The add-on ID in `scripts/manifest.mjs` can't change after that.
   Then set the repository variable `PUBLISH_TO_FIREFOX` to `true`, so later releases go there too.
   If you submitted an older version than the one in `package.json`, Mozilla never gets that one, so also set `NEVER_LIVE_VERSION` to `firefox:` and the version in `package.json`.
+- **`safari-app-store` environment:** limit it to the `main` branch, and add these secrets from **Users and Access > Integrations > App Store Connect API** in [App Store Connect](https://appstoreconnect.apple.com/access/integrations/api):
+
+| Secret                          | Value                                                          |
+| ------------------------------- | -------------------------------------------------------------- |
+| `APP_STORE_CONNECT_ISSUER_ID`   | The issuer ID above the list of keys                           |
+| `APP_STORE_CONNECT_KEY_ID`      | The ID of the key                                              |
+| `APP_STORE_CONNECT_PRIVATE_KEY` | The whole `.p8` file, which App Store Connect offers only once |
+
+Make it a team key with the **Admin** role. Apple signs the app with [certificates it keeps itself](https://developer.apple.com/help/account/certificates/cloud-managed-certificates/), and only that [role](https://developer.apple.com/help/account/access/roles/) includes access to them. Other roles need an extra permission that a key can't have.
+
+- **First Safari version:** a person creates the app in App Store Connect and uploads the first version from Xcode.
+  `node scripts/package-safari.mjs dist/safari <folder> <build number>` makes the Mac app after `pnpm build`, and `open <folder>/PostHog.xcarchive` shows it in Xcode, where **Distribute App** uploads it.
+  The build also registers the app with macOS, so Safari lists one more PostHog extension, which you can't uninstall there. To undo it, unregister the app and delete the build products:
+
+  ```sh
+  find <folder>/derived -name PostHog.app -exec /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -u {} \;
+  rm -rf <folder>/derived
+  ```
+
+  When Apple has approved that version, set the repository variable `PUBLISH_TO_SAFARI` to `true`. Before that, the next release would wait for it.
+  If `package.json` has a later version by then, the App Store for Safari never gets that one, so also set `NEVER_LIVE_VERSION` to `safari:` and that version.
+  A release's build number is the number and the attempt of its workflow run, such as `14.1`. Give a later upload by hand a higher number than the last one, but lower than the next run's, because Apple refuses a lower number.
+
 - **Release app:** create a GitHub App named `Releaser (extension)`, as PostHog's [GitHub Apps guide](https://posthog.com/handbook/engineering/security/github-apps) describes.
   It needs only **Contents: Read and write**, and access to only this repository.
   Its workload federation policy accepts `release.yml` on `main`, for `push` events, in the `Release extension` environment. The app needs no private key.

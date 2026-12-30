@@ -1,4 +1,5 @@
-// Chrome exposes the promise-based `chrome.*` namespace to Manifest V3 extensions, and Firefox exposes `browser.*`.
+// Chrome exposes the promise-based `chrome.*` namespace to Manifest V3 extensions, and Firefox and Safari expose
+// `browser.*`.
 // Only the calls this extension makes are typed here.
 export interface ExtensionTab {
     id?: number
@@ -57,14 +58,13 @@ interface ExtensionEvent<Listener> {
     removeListener: (listener: Listener) => void
 }
 
-/** What Chrome and Firefox have in common. */
+/** What Chrome, Firefox and Safari have in common. */
 interface SharedExtensionApi {
     tabs: {
-        query: (query: { active: true; windowId?: number; currentWindow?: true }) => Promise<ExtensionTab[]>
-        create: (properties: { url: string; active?: boolean }) => Promise<ExtensionTab>
+        query: (query: { active?: true; windowId?: number }) => Promise<ExtensionTab[]>
+        create: (properties: { url: string; active?: boolean; windowId?: number }) => Promise<ExtensionTab>
         remove: (tabId: number) => Promise<void>
         connect: (tabId: number, connectInfo: { name: string }) => ExtensionPort
-        sendMessage: (tabId: number, message: unknown) => Promise<unknown>
         onActivated: ExtensionEvent<(activeInfo: TabActiveInfo) => void>
         onRemoved: ExtensionEvent<(tabId: number) => void>
         onUpdated: ExtensionEvent<
@@ -82,17 +82,14 @@ interface SharedExtensionApi {
         local: {
             get: (key: string) => Promise<Record<string, unknown>>
             set: (items: Record<string, unknown>) => Promise<void>
+            remove: (keys: string | string[]) => Promise<void>
         }
         /** The browser keeps it in memory, and content scripts can't read it by default. */
         session: {
             get: (key: string) => Promise<Record<string, unknown>>
             set: (items: Record<string, unknown>) => Promise<void>
-            remove: (key: string) => Promise<void>
+            remove: (keys: string | string[]) => Promise<void>
         }
-    }
-    identity: {
-        getRedirectURL: () => string
-        launchWebAuthFlow: (details: { url: string; interactive: boolean }) => Promise<string | undefined>
     }
     scripting: {
         executeScript: <Args extends unknown[], Result>(injection: {
@@ -106,10 +103,9 @@ interface SharedExtensionApi {
     runtime: {
         id: string
         sendMessage: (message: unknown) => Promise<unknown>
-        onMessage: {
-            addListener: (listener: RuntimeMessageListener) => void
-        }
+        onMessage: ExtensionEvent<RuntimeMessageListener>
         onConnect: ExtensionEvent<(port: ExtensionPort) => void>
+        onInstalled: ExtensionEvent<() => void>
         onMessageExternal: ExtensionEvent<ExternalMessageListener>
         getURL: (path: string) => string
     }
@@ -118,16 +114,17 @@ interface SharedExtensionApi {
         request: (permissions: ExtensionPermissions) => Promise<boolean>
     }
     action: {
-        onClicked: ExtensionEvent<() => void>
+        onClicked: ExtensionEvent<(tab: { windowId?: number }) => void>
     }
 }
 
+export interface IdentityApi {
+    getRedirectURL: () => string
+    launchWebAuthFlow: (details: { url: string; interactive: boolean }) => Promise<string | undefined>
+}
+
 export interface ChromeExtensionApi extends SharedExtensionApi {
-    storage: SharedExtensionApi['storage'] & {
-        local: {
-            setAccessLevel: (options: { accessLevel: 'TRUSTED_CONTEXTS' }) => Promise<void>
-        }
-    }
+    identity: IdentityApi
     sidePanel: {
         setPanelBehavior: (behavior: { openPanelOnActionClick: boolean }) => Promise<void>
         open: (options: { windowId: number }) => Promise<void>
@@ -135,6 +132,7 @@ export interface ChromeExtensionApi extends SharedExtensionApi {
 }
 
 export interface FirefoxExtensionApi extends SharedExtensionApi {
+    identity: IdentityApi
     permissions: SharedExtensionApi['permissions'] & {
         getAll: () => Promise<{ data_collection: string[] }>
         onAdded: ExtensionEvent<() => void>
@@ -145,11 +143,41 @@ export interface FirefoxExtensionApi extends SharedExtensionApi {
     }
 }
 
-// Only one of the two has `sidebarAction`, so `'sidebarAction' in extensionBrowser` tells them apart.
-type ExtensionBrowserApi = ChromeExtensionApi | FirefoxExtensionApi
+interface PopupWindow {
+    url: string
+    type: 'popup'
+    width: number
+    height: number
+    left?: number
+    top?: number
+}
+
+export interface SafariExtensionApi extends SharedExtensionApi {
+    windows: SharedExtensionApi['windows'] & {
+        get: (windowId: number) => Promise<{ left?: number; top?: number; width?: number; height?: number }>
+        create: (properties: PopupWindow) => Promise<{ id?: number; tabs?: ExtensionTab[] }>
+        update: (windowId: number, properties: { focused: true }) => Promise<unknown>
+        remove: (windowId: number) => Promise<void>
+        onRemoved: ExtensionEvent<(windowId: number) => void>
+    }
+}
+
+type ExtensionBrowserApi = ChromeExtensionApi | FirefoxExtensionApi | SafariExtensionApi
 
 // Previews of the panel outside the extension install a fake extension API as `browser`, because every Chrome page already
 // has a `chrome` object of its own.
 export const extensionBrowser =
     (globalThis as unknown as { browser?: ExtensionBrowserApi }).browser ??
     (globalThis as unknown as { chrome: ExtensionBrowserApi }).chrome
+
+// Every browser runs the same bundle, so it finds out at runtime which one it's in. Search for these three names to see
+// all the code that only one browser needs. Only `scripts/manifest.mjs` differs apart from that. A content script has none of
+// these APIs in any browser, so call them only in the background and the panel.
+export const isChrome = (browser: ExtensionBrowserApi): browser is ChromeExtensionApi => 'sidePanel' in browser
+export const isFirefox = (browser: ExtensionBrowserApi): browser is FirefoxExtensionApi => 'sidebarAction' in browser
+export const isSafari = (browser: ExtensionBrowserApi): browser is SafariExtensionApi =>
+    !isChrome(browser) && !isFirefox(browser)
+
+/** The same question for a content script, which can only tell by the address of the extension's files. */
+export const isSafariContentScript = (): boolean =>
+    !/^(chrome|moz)-extension:/.test(extensionBrowser.runtime.getURL(''))

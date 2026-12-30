@@ -13,12 +13,28 @@ const TEST_UI_HOST = 'http://localhost'
 
 type StorageArea = ReturnType<typeof fakeStorageArea>
 
-function fakeStorageArea(): {
+export interface FakeEvent<Args extends unknown[]> {
+    addListener: (listener: (...args: Args) => void) => void
+    removeListener: (listener: (...args: Args) => void) => void
+    emit: (...args: Args) => void
+    listeners: Set<(...args: Args) => void>
+}
+
+export function fakeEvent<Args extends unknown[]>(): FakeEvent<Args> {
+    const listeners = new Set<(...args: Args) => void>()
+    return {
+        addListener: (listener) => void listeners.add(listener),
+        removeListener: (listener) => void listeners.delete(listener),
+        emit: (...args) => listeners.forEach((listener) => listener(...args)),
+        listeners,
+    }
+}
+
+export function fakeStorageArea(): {
     contents: Record<string, unknown>
     get: (key: string) => Promise<Record<string, unknown>>
     set: (items: Record<string, unknown>) => Promise<void>
-    remove: (key: string) => Promise<void>
-    setAccessLevel: (options: { accessLevel: string }) => Promise<void>
+    remove: (keys: string | string[]) => Promise<void>
 } {
     const contents: Record<string, unknown> = {}
     return {
@@ -27,10 +43,11 @@ function fakeStorageArea(): {
         set: async (items) => {
             Object.assign(contents, structuredClone(items))
         },
-        remove: async (key) => {
-            delete contents[key]
+        remove: async (keys) => {
+            for (const key of [keys].flat()) {
+                delete contents[key]
+            }
         },
-        setAccessLevel: async () => undefined,
     }
 }
 
@@ -52,6 +69,10 @@ async function sendToFetch(request: ApiRequest): Promise<ApiResponse> {
     const body = request.body?.kind === 'form' ? toFormData(request.body.fields) : request.body?.json
     try {
         const response = await fetch(TEST_UI_HOST + request.path, { method: request.method, body })
+        if (response.status === 401) {
+            return { kind: 'signed-out' }
+        }
+
         return { kind: 'response', status: response.status ?? 200, body: JSON.stringify(await response.json()) }
     } catch {
         return { kind: 'network-error' }
@@ -60,6 +81,7 @@ async function sendToFetch(request: ApiRequest): Promise<ApiResponse> {
 
 export interface FakeExtension {
     storage: { local: StorageArea; session: StorageArea }
+    runtime: { onInstalled: { addListener: Mock<(listener: () => void) => void> } }
     identity: {
         getRedirectURL: Mock<() => string>
         launchWebAuthFlow: Mock<(details: { url: string; interactive: boolean }) => Promise<string>>
@@ -77,15 +99,20 @@ export function installFakeExtension(): FakeExtension {
         getRedirectURL: vi.fn(() => PUBLISHED_REDIRECT_URI),
         launchWebAuthFlow: vi.fn(async () => await Promise.reject(new Error('The user did not approve access.'))),
     }
+    const onInstalled = { addListener: vi.fn<(listener: () => void) => void>() }
     Object.assign(fakeChrome, {
+        // Only Chrome has it, so the extension knows that it runs in Chrome.
+        sidePanel: {},
         storage,
         identity,
+        permissions: { contains: async () => true },
         runtime: {
             id: 'extension-id',
+            onInstalled,
             getURL: (path: string) => `chrome-extension://extension-id/${path}`,
             sendMessage: async (message: ApiRequestMessage) =>
-                message.type === API_REQUEST_MESSAGE ? await sendToFetch(message.request) : { signedIn: true },
+                message.type === API_REQUEST_MESSAGE ? await sendToFetch(message.request) : true,
         },
     })
-    return { storage, identity }
+    return { storage, identity, runtime: { onInstalled } }
 }

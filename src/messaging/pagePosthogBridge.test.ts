@@ -4,7 +4,7 @@ import { objectsEqual } from '~/lib/utils/objects'
 
 import { PAGE_AGENT_REPLY_SOURCE, PageAgentReply, PageAgentRequestMessage } from './pageAgentProtocol'
 import { PageFlagMutationStatus, PagePosthogBridge } from './pagePosthogBridge'
-import type { PageAnalyticsInfo } from './pageToolbarBridge'
+import type { PageAnalyticsInfo } from './pageProtocol'
 
 const INFO: PageAnalyticsInfo = {
     version: '1.300.0',

@@ -1,5 +1,5 @@
-import { replayMaskingConfig } from '~/shared/bar/replayMaskingConfig'
-import { DebugInfoPosthog, readPosthogDebugInfo } from '~/shared/debug/posthogDebugInfo'
+import { replayMaskingConfig } from '~/tools/masking/replayMaskingConfig'
+import { DebugInfoPosthog, readPosthogDebugInfo } from '~/tools/more/posthogDebugInfo'
 
 import {
     PAGE_AGENT_REPLY_SOURCE,
@@ -8,7 +8,7 @@ import {
     PageAgentRequest,
     isPageAgentRequestMessage,
 } from './messaging/pageAgentProtocol'
-import type { PageAnalyticsInfo, PageDebugInfo, PageFeatureFlagsSnapshot } from './messaging/pageToolbarBridge'
+import type { PageAnalyticsInfo, PageDebugInfo, PageFeatureFlagsSnapshot } from './messaging/pageProtocol'
 
 interface PagePosthog extends DebugInfoPosthog {
     __loaded?: boolean
@@ -32,7 +32,7 @@ interface PagePosthog extends DebugInfoPosthog {
 }
 
 // The panel injects this file again on each connection, so a second run in the same page must do nothing.
-const INSTALLED_FLAG = '__posthogToolbarExtensionPageAgent'
+const INSTALLED_FLAG = '__posthogExtensionPageAgent'
 
 const SURVEYS_TIMEOUT_MS = 2000
 

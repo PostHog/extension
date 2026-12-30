@@ -1,43 +1,54 @@
+import { asRecord } from '~/lib/utils/records'
 import { APP_MESSAGE_OPEN_URL, APP_MESSAGE_PING, OpenUrlResponse, PingResponse } from '~/messaging/appMessages'
-import { PAGE_TOOLBAR_PORT } from '~/messaging/pageToolbarBridge'
+import { PAGE_PORT } from '~/messaging/pageProtocol'
 
 import {
-    type ExtensionPermissions,
+    type ChromeExtensionApi,
     ExtensionPort,
     ExtensionTab,
     ExternalMessageSender,
     TabActiveInfo,
     TabChangeInfo,
     extensionBrowser,
+    isChrome,
+    isFirefox,
 } from './extensionApi'
+import { followedWindowId, openPanelInWindow } from './panelWindow'
 import { readPrivate, writePrivate } from './privateStorage'
+import { connectOrigins } from './siteAccess'
 
-// pinned: extension storage key, renaming it resets the saved PostHog host
+// Don't rename: a new key loses the PostHog host that people saved.
 const UI_HOST_STORAGE_KEY = 'posthogUiHost'
 
 const CONTENT_SCRIPT_FILE = 'content.js'
 
+/** Each browser shows the panel in another place: Chrome's side panel, Firefox's sidebar, or a window in Safari. */
 export function openPanelFromToolbarButton(): void {
-    if ('sidebarAction' in extensionBrowser) {
+    if (isChrome(extensionBrowser)) {
+        void extensionBrowser.sidePanel.setPanelBehavior({ openPanelOnActionClick: true })
+    } else if (isFirefox(extensionBrowser)) {
+        // Firefox opens its sidebar only from a click listener.
         const { action, sidebarAction } = extensionBrowser
         action.onClicked.addListener(() => void sidebarAction.toggle())
-        return
+    } else {
+        // Safari has no place for a panel next to the page.
+        openPanelInWindow(extensionBrowser)
     }
-
-    void extensionBrowser.sidePanel.setPanelBehavior({ openPanelOnActionClick: true })
 }
 
 /**
  * Answers the PostHog app, which the manifest lets message the extension through `externally_connectable`. Firefox
- * ignores that key and lets every other extension send these messages instead, so there nothing listens.
+ * ignores that key and lets every other extension send these messages instead, so there nothing listens. The app looks
+ * for the extension only by its Chrome ID, so nothing listens in Safari either.
  */
 export function listenForAppMessages(): void {
-    if ('sidebarAction' in extensionBrowser) {
+    if (!isChrome(extensionBrowser)) {
         return
     }
 
+    const { sidePanel } = extensionBrowser
     extensionBrowser.runtime.onMessageExternal.addListener((message, sender, sendResponse) => {
-        const response = respondToAppMessage(message, sender)
+        const response = respondToAppMessage(message, sender, sidePanel)
         if (!response) {
             return false
         }
@@ -50,13 +61,10 @@ export function listenForAppMessages(): void {
 /** `undefined` for a message this version doesn't know, so it ignores what a newer app build sends. */
 export function respondToAppMessage(
     message: unknown,
-    sender: ExternalMessageSender
+    sender: ExternalMessageSender,
+    sidePanel: ChromeExtensionApi['sidePanel']
 ): Promise<PingResponse | OpenUrlResponse> | undefined {
-    if (typeof message !== 'object' || message === null) {
-        return undefined
-    }
-
-    const { type, url } = message as { type?: unknown; url?: unknown }
+    const { type, url } = asRecord(message)
     if (type === APP_MESSAGE_PING) {
         return Promise.resolve({ installed: true })
     }
@@ -70,10 +78,10 @@ export function respondToAppMessage(
         const windowId = sender.tab?.windowId
         // Called before any await, so Chrome can still count the click in the app as the user action it requires.
         const panelOpened =
-            windowId === undefined || 'sidebarAction' in extensionBrowser
+            windowId === undefined
                 ? Promise.resolve(false)
                 : withTimeout(
-                      extensionBrowser.sidePanel.open({ windowId }).then(
+                      sidePanel.open({ windowId }).then(
                           () => true,
                           () => false
                       ),
@@ -106,22 +114,22 @@ function isWebUrl(url: string): boolean {
 }
 
 export async function getActiveTab(): Promise<ExtensionTab | null> {
-    const [tab] = await extensionBrowser.tabs.query({ active: true, currentWindow: true })
+    const [tab] = await extensionBrowser.tabs.query({ active: true, windowId: await followedWindowId() })
     return tab ?? null
 }
 
 /** Returns a function that removes the listeners. */
 export function onActiveTabChange(handler: (tab: ExtensionTab | null) => void): () => void {
-    let panelWindowId: number | undefined
-    void extensionBrowser.windows.getCurrent().then((panelWindow) => {
-        panelWindowId = panelWindow.id
+    let followedId: number | undefined
+    void followedWindowId().then((id) => {
+        followedId = id
     })
 
     const readActiveTab = (): void => void getActiveTab().then(handler, () => handler(null))
 
     // Until the panel knows its window, any change can be in it, so it reads its active tab again.
     const onActivated = ({ windowId }: TabActiveInfo): void => {
-        if (panelWindowId === undefined || windowId === panelWindowId) {
+        if (followedId === undefined || windowId === followedId) {
             readActiveTab()
         }
     }
@@ -136,9 +144,9 @@ export function onActiveTabChange(handler: (tab: ExtensionTab | null) => void): 
             return
         }
 
-        if (panelWindowId === undefined) {
+        if (followedId === undefined) {
             readActiveTab()
-        } else if (tab.windowId === panelWindowId) {
+        } else if (tab.windowId === followedId) {
             handler(tab)
         }
     }
@@ -152,7 +160,7 @@ export function onActiveTabChange(handler: (tab: ExtensionTab | null) => void): 
 }
 
 export async function openTab(url: string): Promise<void> {
-    await extensionBrowser.tabs.create({ url })
+    await extensionBrowser.tabs.create({ url, windowId: await followedWindowId() })
 }
 
 /** Private, because the extension sends its tokens to this host. */
@@ -165,54 +173,63 @@ export async function setStoredUiHost(uiHost: string): Promise<void> {
     await writePrivate(UI_HOST_STORAGE_KEY, uiHost)
 }
 
-function originPattern(uiHost: string): ExtensionPermissions {
-    // A pattern without a port matches the host on every port.
-    const { protocol, hostname } = new URL(uiHost)
-    return { origins: [`${protocol}//${hostname}/*`] }
-}
-
-/** The manifest asks for every site, but the user can take access back for a site in the browser's settings. */
+/** Safari starts without access to any site, and in every browser the person can take it back. */
 export async function hasHostPermission(uiHost: string): Promise<boolean> {
-    return await extensionBrowser.permissions.contains(originPattern(uiHost))
+    return await extensionBrowser.permissions.contains({ origins: connectOrigins(uiHost) })
 }
 
 /** Must run inside the click handler: browsers show the permission prompt only for a user gesture. */
-export async function requestHostPermission(url: string): Promise<boolean> {
-    return await extensionBrowser.permissions.request(originPattern(url))
+export async function requestHostPermission(uiHost: string): Promise<boolean> {
+    return await extensionBrowser.permissions.request({ origins: connectOrigins(uiHost) })
 }
 
-// pinned: extension message, the panel and an already injected content script must agree on it
-const CONTENT_SCRIPT_PING = 'posthog-toolbar-extension-ping'
+const DOCUMENT_ID_KEY = '__posthogExtensionDocumentId'
+
+/** Runs in the content script. Returns false when the document already has one. */
+export function claimDocument(): boolean {
+    const contentGlobal = globalThis as unknown as Record<string, string | undefined>
+    if (contentGlobal[DOCUMENT_ID_KEY]) {
+        return false
+    }
+
+    contentGlobal[DOCUMENT_ID_KEY] = crypto.randomUUID()
+    return true
+}
+
+/**
+ * Which document the tab shows, or null when it has no content script. It reads a variable, because Safari sometimes
+ * never answers a message to a content script that has just started.
+ */
+export async function readDocumentId(tabId: number): Promise<string | null> {
+    return await extensionBrowser.scripting
+        .executeScript({
+            target: { tabId },
+            func: (key: string) => (globalThis as unknown as Record<string, string | undefined>)[key] ?? null,
+            args: [DOCUMENT_ID_KEY],
+        })
+        .then(
+            ([frame]) => frame?.result ?? null,
+            () => null
+        )
+}
 
 export async function ensureContentScript(tabId: number): Promise<void> {
-    const installed = await extensionBrowser.tabs.sendMessage(tabId, CONTENT_SCRIPT_PING).then(
-        (response) => response === true,
-        () => false
-    )
-    if (!installed) {
+    if ((await readDocumentId(tabId)) === null) {
         await extensionBrowser.scripting.executeScript({ target: { tabId }, files: [CONTENT_SCRIPT_FILE] })
     }
-}
-
-export function answerContentScriptPing(): void {
-    extensionBrowser.runtime.onMessage.addListener((message, _sender, sendResponse) => {
-        if (message === CONTENT_SCRIPT_PING) {
-            sendResponse(true)
-        }
-    })
 }
 
 export function extensionFileUrl(path: string): string {
     return extensionBrowser.runtime.getURL(path)
 }
 
-export function connectToPageToolbar(tabId: number): ExtensionPort {
-    return extensionBrowser.tabs.connect(tabId, { name: PAGE_TOOLBAR_PORT })
+export function connectToPage(tabId: number): ExtensionPort {
+    return extensionBrowser.tabs.connect(tabId, { name: PAGE_PORT })
 }
 
-export function onPageToolbarConnect(handler: (port: ExtensionPort) => void): void {
+export function onPageConnect(handler: (port: ExtensionPort) => void): void {
     extensionBrowser.runtime.onConnect.addListener((port) => {
-        if (port.name === PAGE_TOOLBAR_PORT) {
+        if (port.name === PAGE_PORT) {
             handler(port)
         }
     })
