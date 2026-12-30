@@ -7,6 +7,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { chromium } from 'playwright'
 
+import { CHROMIUM } from '../../e2e/chromium.mjs'
 import { captureSite } from './captureSite.mjs'
 import { screenshotHtml, tileHtml } from './compose.mjs'
 
@@ -20,7 +21,7 @@ if (!fs.existsSync(path.join(extensionDir, 'panel.html'))) {
 const byDataAttr = (name) => `[data-attr="${name}"]`
 
 async function openTool(panel, mode) {
-    await panel.locator(byDataAttr(`toolbar-extension-mode-${mode}`)).click()
+    await panel.locator(byDataAttr(`mode-${mode}`)).click()
     // Keeps the hover style of the click out of the picture.
     await panel.mouse.move(200, 745)
 }
@@ -32,7 +33,7 @@ const SHOTS = {
     },
     events: async ({ site, panel }) => {
         await openTool(panel, 'events')
-        await panel.locator(byDataAttr('toolbar-extension-events-search')).waitFor()
+        await panel.locator(byDataAttr('events-search')).waitFor()
         const events = [
             ['destination_searched', { destination: 'Adirondacks' }],
             ['trip_dates_selected', { nights: 3 }],
@@ -143,9 +144,7 @@ const TILES = [
 
 const workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'posthog-extension-store-listing-'))
 const shots = await captureSite({ extensionDir, workDir, shots: SHOTS })
-const browser = await chromium.launch(
-    process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : { channel: 'chromium' }
-)
+const browser = await chromium.launch(CHROMIUM)
 try {
     const images = [
         ...SCREENSHOTS.map((image) => ({ ...image, ...SCREEN, html: screenshotHtml })),

@@ -4,6 +4,9 @@ import { defineConfig } from 'vitest/config'
 export default defineConfig({
     resolve: { alias: { '~': fileURLToPath(new URL('./src', import.meta.url)) } },
     define: {
+        __POSTHOG_EXTENSION_SAFARI_REDIRECT_URI__: JSON.stringify(
+            'https://posthog.com/oauth/browser-extension/callback'
+        ),
         __POSTHOG_EXTENSION_CLIENT_ID__: JSON.stringify(
             'https://posthog.com/.well-known/oauth/browser-extension/client-metadata.json'
         ),

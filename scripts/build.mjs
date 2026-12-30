@@ -2,10 +2,12 @@
 //
 //   dist/chrome/                         the folder to load unpacked in Chrome
 //   dist/firefox/                        the folder to load as a temporary add-on in Firefox
-//   dist/posthog-toolbar-chrome-*.zip    the package for the Chrome Web Store
-//   dist/posthog-toolbar-firefox-*.zip   the package for addons.mozilla.org
+//   dist/safari/                         the folder to add as a temporary extension in Safari
+//   dist/posthog-extension-chrome-*.zip    the package for the Chrome Web Store
+//   dist/posthog-extension-firefox-*.zip   the package for addons.mozilla.org
+//   dist/posthog-extension-safari-*.zip    the upload for App Store Connect
 //
-// Both browsers run the same files. Only the manifest differs.
+// All browsers run the same files. Only the manifest differs.
 // `--watch` rebuilds the folders on every change and skips minification and the zips.
 
 import tailwindcss from '@tailwindcss/postcss'
@@ -19,12 +21,11 @@ import path from 'node:path'
 import postcss from 'postcss'
 import postcssPresetEnv from 'postcss-preset-env'
 
-import { ICON_FILES, STORE_PUBLIC_KEY, buildManifest } from './manifest.mjs'
+import { STORE_PUBLIC_KEY, buildManifest, iconFiles } from './manifest.mjs'
 
 const root = path.resolve(import.meta.dirname, '..')
 const distDir = path.join(root, 'dist')
 const outDir = path.join(distDir, 'chrome')
-const firefoxDir = path.join(distDir, 'firefox')
 const watch = process.argv.includes('--watch')
 const { version } = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'))
 
@@ -33,11 +34,14 @@ const ZIP_ENTRY_DATE = new Date(2020, 0, 1)
 
 const PUBLISHED_CLIENT_ID = 'https://posthog.com/.well-known/oauth/browser-extension/client-metadata.json'
 
+// PostHog refuses it until the client metadata above lists it.
+const SAFARI_REDIRECT_URI = 'https://posthog.com/oauth/browser-extension/callback'
+
 const postcssPlugins = [
     tailwindcss,
     autoprefixer,
     postcssPresetEnv({ stage: 0 }),
-    ...(watch ? [] : [cssnano({ preset: 'default' })]),
+    ...(watch ? [] : [cssnano()]),
 ]
 
 /** @type {import('esbuild').BuildOptions} */
@@ -57,6 +61,9 @@ const sharedOptions = {
         global: 'globalThis',
         'process.env.NODE_ENV': watch ? '"development"' : '"production"',
         __POSTHOG_EXTENSION_CLIENT_ID__: JSON.stringify(process.env.EXTENSION_OAUTH_CLIENT_ID || PUBLISHED_CLIENT_ID),
+        __POSTHOG_EXTENSION_SAFARI_REDIRECT_URI__: JSON.stringify(
+            process.env.EXTENSION_SAFARI_REDIRECT_URI || SAFARI_REDIRECT_URI
+        ),
     },
     plugins: [
         sassPlugin({
@@ -95,27 +102,39 @@ function toJson(value) {
     return `${JSON.stringify(value, null, 4)}\n`
 }
 
-function copyStaticFiles() {
-    fs.copyFileSync(path.join(root, 'src/panel.html'), path.join(outDir, 'panel.html'))
-    for (const icon of ICON_FILES) {
-        fs.mkdirSync(path.dirname(path.join(outDir, icon)), { recursive: true })
-        fs.copyFileSync(path.join(root, 'public', icon), path.join(outDir, icon))
+/**
+ * @param {string} folder
+ * @param {ReturnType<typeof buildManifest> & { key?: string }} manifest
+ */
+function writeManifest(folder, manifest) {
+    for (const icon of iconFiles(manifest)) {
+        fs.mkdirSync(path.dirname(path.join(folder, icon)), { recursive: true })
+        fs.copyFileSync(path.join(root, 'public', icon), path.join(folder, icon))
     }
 
-    const manifest = { ...buildManifest(version, 'chrome'), key: STORE_PUBLIC_KEY }
-    fs.writeFileSync(path.join(outDir, 'manifest.json'), toJson(manifest))
+    fs.writeFileSync(path.join(folder, 'manifest.json'), toJson(manifest))
 }
 
-function writeFirefoxFolder() {
-    fs.cpSync(outDir, firefoxDir, { recursive: true })
-    fs.writeFileSync(path.join(firefoxDir, 'manifest.json'), toJson(buildManifest(version, 'firefox')))
+function copyStaticFiles() {
+    fs.copyFileSync(path.join(root, 'src/panel.html'), path.join(outDir, 'panel.html'))
+    writeManifest(outDir, { ...buildManifest(version, 'chrome'), key: STORE_PUBLIC_KEY })
+}
+
+const COPIED_BROWSERS = /** @type {const} */ (['firefox', 'safari'])
+
+function copyToOtherBrowsers() {
+    for (const browser of COPIED_BROWSERS) {
+        const folder = path.join(distDir, browser)
+        fs.cpSync(outDir, folder, { recursive: true })
+        writeManifest(folder, buildManifest(version, browser))
+    }
 }
 
 /**
- * @param {'chrome' | 'firefox'} browser
- * @param {string} folder
+ * @param {'chrome' | 'firefox' | 'safari'} browser
  */
-function writeZip(browser, folder) {
+function writeZip(browser) {
+    const folder = path.join(distDir, browser)
     const filePaths = fs
         .readdirSync(folder, { recursive: true, withFileTypes: true })
         .filter((entry) => entry.isFile())
@@ -129,7 +148,7 @@ function writeZip(browser, folder) {
     )
     files['manifest.json'] = Buffer.from(toJson(buildManifest(version, browser)))
     fs.writeFileSync(
-        path.join(distDir, `posthog-toolbar-${browser}-${version}.zip`),
+        path.join(distDir, `posthog-extension-${browser}-${version}.zip`),
         zipSync(files, { mtime: ZIP_ENTRY_DATE })
     )
 }
@@ -139,14 +158,14 @@ fs.mkdirSync(outDir, { recursive: true })
 copyStaticFiles()
 
 /** @type {import('esbuild').Plugin} */
-const firefoxFolderPlugin = {
-    name: 'firefox-folder',
-    setup: (build) => build.onEnd(writeFirefoxFolder),
+const otherBrowsersPlugin = {
+    name: 'other-browsers',
+    setup: (build) => build.onEnd(copyToOtherBrowsers),
 }
 
 const contexts = await Promise.all(
     builds.map((options) =>
-        context(watch ? { ...options, plugins: [...(options.plugins ?? []), firefoxFolderPlugin] } : options)
+        context(watch ? { ...options, plugins: [...(options.plugins ?? []), otherBrowsersPlugin] } : options)
     )
 )
 if (watch) {
@@ -158,7 +177,7 @@ if (watch) {
         await Promise.all(contexts.map((build) => build.dispose()))
     }
 
-    writeFirefoxFolder()
-    writeZip('chrome', outDir)
-    writeZip('firefox', firefoxDir)
+    copyToOtherBrowsers()
+    writeZip('chrome')
+    COPIED_BROWSERS.forEach(writeZip)
 }

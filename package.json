@@ -1,8 +1,8 @@
 {
     "name": "@posthog/extension",
-    "version": "0.6.1",
+    "version": "0.7.0",
     "private": true,
-    "description": "The PostHog browser extension: the toolbar's tools in a side panel next to your website.",
+    "description": "The PostHog browser extension: PostHog's tools in a side panel next to your website.",
     "license": "MIT",
     "repository": {
         "type": "git",
@@ -20,15 +20,16 @@
         "format:check": "oxfmt --check",
         "check:package": "node scripts/check-package.mjs",
         "test": "vitest run",
-        "test:e2e": "pnpm test:e2e:chrome && pnpm test:e2e:firefox",
+        "test:e2e": "pnpm test:e2e:chrome && pnpm test:e2e:firefox && pnpm test:e2e:safari",
         "test:e2e:chrome": "node e2e/chrome.mjs",
         "test:e2e:firefox": "node e2e/firefox.mjs",
+        "test:e2e:safari": "node e2e/safari.mjs",
         "store-listing": "node store-listing/generate/index.mjs"
     },
     "dependencies": {
         "@base-ui/react": "1.9.0",
         "@microlink/react-json-view": "^1.31.66",
-        "@posthog/brand": "0.17.7",
+        "@posthog/brand": "0.17.11",
         "@posthog/icons": "^0.40.0",
         "@posthog/quill": "^0.3.0",
         "clsx": "^2.1.1",
@@ -47,17 +48,16 @@
         "kea-subscriptions": "^3.0.1",
         "kea-waitfor": "^0.2.1",
         "kea-window-values": "^3.0.1",
-        "posthog-js": "^1.467.2",
+        "posthog-js": "^1.467.13",
         "query-selector-shadow-dom": "^1.0.0",
         "react": "^18.3.1",
         "react-dom": "^18.3.1",
-        "tailwind-merge": "^2.6.2",
-        "tailwindcss": "4.3.0"
+        "tailwind-merge": "^3.7.3",
+        "tailwindcss": "4.3.5"
     },
     "devDependencies": {
         "@stylistic/eslint-plugin": "^6.1.1",
-        "@tailwindcss/container-queries": "0.1.1",
-        "@tailwindcss/postcss": "4.3.0",
+        "@tailwindcss/postcss": "4.3.5",
         "@testing-library/dom": "^10.4.0",
         "@testing-library/react": "^16.3.3",
         "@types/heatmap.js": "^2.0.41",
@@ -70,6 +70,7 @@
         "cssnano": "^10.2.0",
         "esbuild": "^0.28.2",
         "esbuild-sass-plugin": "^3.3.1",
+        "fake-indexeddb": "^6.2.9",
         "fflate": "^0.8.3",
         "jsdom": "^26.0.0",
         "kea-test-utils": "^0.2.4",
@@ -78,18 +79,19 @@
         "oxfmt": "^0.84.0",
         "oxlint": "^1.0.0",
         "oxlint-tsgolint": "^7.1.2000",
-        "playwright": "1.60.0",
+        "playwright": "1.66.1",
         "postcss": "^8.5.0",
-        "postcss-preset-env": "^10.6.1",
-        "sass": "^1.107.1",
+        "postcss-preset-env": "^11.6.3",
+        "sass": "^2.3.0",
         "selenium-webdriver": "^4.55.0",
-        "tailwindcss-scroll-mask": "^0.0.3",
+        "tailwindcss-scroll-mask": "^0.0.5",
         "typescript": "^7.0.2",
         "vitest": "^5.0.2"
     },
     "browserslist": [
         "chrome >= 116",
-        "firefox >= 140"
+        "firefox >= 140",
+        "safari >= 18.4"
     ],
     "packageManager": "pnpm@12.27.0"
 }

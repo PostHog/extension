@@ -13,7 +13,7 @@ const REDIRECT_URI = 'https://extension.chromiumapp.org/'
 
 describe('createAuthorizationRequest', () => {
     test('asks for one project with a PKCE challenge of the verifier', async () => {
-        const { url, state, verifier } = await createAuthorizationRequest({ uiHost: UI_HOST, teamId: 7 }, REDIRECT_URI)
+        const { url, state, verifier } = await createAuthorizationRequest(UI_HOST, REDIRECT_URI)
 
         const { origin, pathname, searchParams } = new URL(url)
         const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))
@@ -27,13 +27,12 @@ describe('createAuthorizationRequest', () => {
             code_challenge: Buffer.from(digest).toString('base64url'),
             code_challenge_method: 'S256',
             required_access_level: 'project',
-            team_id: '7',
         })
     })
 
     test('uses a new state and verifier each time', async () => {
-        const first = await createAuthorizationRequest({ uiHost: UI_HOST, teamId: 7 }, REDIRECT_URI)
-        const second = await createAuthorizationRequest({ uiHost: UI_HOST, teamId: 7 }, REDIRECT_URI)
+        const first = await createAuthorizationRequest(UI_HOST, REDIRECT_URI)
+        const second = await createAuthorizationRequest(UI_HOST, REDIRECT_URI)
 
         expect(second.state).not.toBe(first.state)
         expect(second.verifier).not.toBe(first.verifier)

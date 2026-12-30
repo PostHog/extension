@@ -1,4 +1,5 @@
 import { configure } from '@testing-library/react'
+import { IDBFactory } from 'fake-indexeddb'
 import { getContext } from 'kea'
 
 import { installFakeExtension } from './fakeExtension'
@@ -42,6 +43,7 @@ globalThis.IntersectionObserver ??= FakeObserver as unknown as typeof Intersecti
 beforeEach(() => {
     localStorage.clear()
     sessionStorage.clear()
+    globalThis.indexedDB = new IDBFactory()
     installFakeExtension()
 })
 

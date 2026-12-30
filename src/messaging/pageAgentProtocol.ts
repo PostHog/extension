@@ -1,11 +1,11 @@
-import type { PageAnalyticsInfo, PageDebugInfo, PageFeatureFlagsSnapshot } from './pageToolbarBridge'
+import type { PageAnalyticsInfo, PageDebugInfo, PageFeatureFlagsSnapshot } from './pageProtocol'
 
 // The content script's isolated world can't call the page's `window.posthog`, so the page agent calls it from the
 // page's own world.
 
-// pinned: page message sources, the page agent and an already injected content script must agree on them
-export const PAGE_AGENT_REQUEST_SOURCE = 'posthog-toolbar-extension-request'
-export const PAGE_AGENT_REPLY_SOURCE = 'posthog-toolbar-extension-reply'
+// Don't rename: after an update, a content script that is already on a page talks to the new page agent.
+export const PAGE_AGENT_REQUEST_SOURCE = 'posthog-extension-page-agent-request'
+export const PAGE_AGENT_REPLY_SOURCE = 'posthog-extension-page-agent-reply'
 
 export type PageAgentRequest =
     | { method: 'read-analytics' }

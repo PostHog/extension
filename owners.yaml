@@ -1,0 +1,3 @@
+# Who owns this repository (format: https://github.com/PostHog/posthog/blob/master/packages/owners-yaml/SPEC.md).
+version: 1
+owners: [team-growth]
