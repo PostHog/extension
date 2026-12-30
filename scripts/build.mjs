@@ -37,12 +37,7 @@ const PUBLISHED_CLIENT_ID = 'https://posthog.com/.well-known/oauth/browser-exten
 // PostHog refuses it until the client metadata above lists it.
 const SAFARI_REDIRECT_URI = 'https://posthog.com/oauth/browser-extension/callback'
 
-const postcssPlugins = [
-    tailwindcss,
-    autoprefixer,
-    postcssPresetEnv({ stage: 0 }),
-    ...(watch ? [] : [cssnano()]),
-]
+const postcssPlugins = [tailwindcss, autoprefixer, postcssPresetEnv({ stage: 0 }), ...(watch ? [] : [cssnano()])]
 
 /** @type {import('esbuild').BuildOptions} */
 const sharedOptions = {
