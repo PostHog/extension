@@ -24,7 +24,6 @@ const optionKey = ({ flagKey, variant }: HeatmapVariantFilter): string => JSON.s
 export interface HeatmapVariantPickerProps {
     variantFilter: HeatmapVariantFilter | null
     variantFlags: HeatmapVariantFlag[]
-    variantFilterGate: boolean
     onChange: (variantFilter: HeatmapVariantFilter | null) => void
     'data-attr': string
 }
@@ -32,15 +31,14 @@ export interface HeatmapVariantPickerProps {
 export function HeatmapVariantPicker({
     variantFilter,
     variantFlags,
-    variantFilterGate,
     onChange,
     'data-attr': dataAttr,
 }: HeatmapVariantPickerProps): JSX.Element | null {
     const [query, setQuery] = useState('')
     const trigger = useRef<HTMLButtonElement>(null)
 
-    // A persisted filter stays visible so it can be cleared, even when its flag or the gate no longer loads.
-    if (!variantFilter && (!variantFilterGate || !variantFlags.length)) {
+    // A persisted filter stays visible so it can be cleared, even when its flag no longer loads.
+    if (!variantFilter && !variantFlags.length) {
         return null
     }
 

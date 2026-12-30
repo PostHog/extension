@@ -85,7 +85,6 @@ export function ExtensionHeatmapMenu(): JSX.Element {
                 variants={{
                     variantFilter: heatmap.variantFilter,
                     variantFlags: heatmap.variantFlags,
-                    variantFilterGate: heatmap.variantFilterGate,
                     onChange: (variantFilter) => {
                         capturePageToolUsed('heatmap-variant-filter', { enabled: !!variantFilter })
                         sendHeatmapCommand({ type: 'set-variant-filter', variantFilter })
