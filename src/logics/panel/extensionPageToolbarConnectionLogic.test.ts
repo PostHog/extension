@@ -1,7 +1,7 @@
 import { expectLogic } from 'kea-test-utils'
 
 import { bindTab, fetchPanelContext } from '~/browser/backgroundClient'
-import { connectToPageToolbar } from '~/browser/extensionBrowser'
+import { connectToPageToolbar, readDocumentId } from '~/browser/extensionBrowser'
 import type { PanelContextResponse } from '~/messaging/backgroundMessages'
 import type { PageToolbarState } from '~/messaging/pageToolbarBridge'
 import { toolbarPosthogJS } from '~/shared/toolbarPosthogJS'
@@ -24,6 +24,7 @@ vi.mock('~/browser/extensionBrowser', () => ({
     hasHostPermission: vi.fn(async () => true),
     injectPageAgent: vi.fn(async () => undefined),
     onActiveTabChange: vi.fn(() => () => undefined),
+    readDocumentId: vi.fn(async () => 'document-1'),
     setStoredUiHost: vi.fn(async () => undefined),
 }))
 
@@ -45,6 +46,7 @@ describe('extensionPageToolbarConnectionLogic', () => {
         initKeaTests()
         vi.spyOn(toolbarPosthogJS, 'capture').mockImplementation(() => undefined)
         vi.mocked(fetchPanelContext).mockResolvedValue(connectedTo(1))
+        vi.mocked(readDocumentId).mockResolvedValue('document-1')
         extensionPanelLogic.mount()
         await expectLogic(extensionPanelLogic).toFinishAllListeners()
 
@@ -79,6 +81,19 @@ describe('extensionPageToolbarConnectionLogic', () => {
         )
     })
 
+    test.each([
+        ['connects again to another document, even one that still has its page tools', 'document-2', 1],
+        ['keeps the connection when only the URL changes', 'document-1', 0],
+    ])('%s', async (_, documentId, connections) => {
+        vi.mocked(readDocumentId).mockResolvedValue(documentId)
+
+        await expectLogic(extensionPageToolbarConnectionLogic, () =>
+            extensionPanelLogic.actions.setTab(5, 'https://example.com/pricing')
+        ).toFinishAllListeners()
+
+        expect(connectToPageToolbar).toHaveBeenCalledTimes(connections)
+    })
+
     test('keeps what the page tools sent when only the URL changes, because they send it once', async () => {
         const state = { mode: 'flags' } as PageToolbarState
         extensionPageToolbarConnectionLogic.actions.receiveState(state)
@@ -103,6 +118,22 @@ describe('extensionPageToolbarConnectionLogic', () => {
             tool: 'session',
             command: { type: 'set-mode', mode: 'flags' },
         })
+    })
+
+    test('connects to the next page when the tab left this one while the panel connected', async () => {
+        vi.mocked(readDocumentId).mockResolvedValue(null)
+        await expectLogic(extensionPageToolbarConnectionLogic, () =>
+            extensionPageToolbarConnectionLogic.actions.connectPage()
+        ).toFinishAllListeners()
+        expect(connectToPageToolbar).not.toHaveBeenCalled()
+
+        // The page answers only once the panel put its content script there.
+        vi.mocked(readDocumentId).mockResolvedValueOnce('document-2')
+        await expectLogic(extensionPageToolbarConnectionLogic, () =>
+            extensionPanelLogic.actions.setTab(5, 'https://example.com/pricing')
+        ).toFinishAllListeners()
+
+        expect(connectToPageToolbar).toHaveBeenCalledTimes(1)
     })
 
     test('keeps the connection when the project stays the same', async () => {

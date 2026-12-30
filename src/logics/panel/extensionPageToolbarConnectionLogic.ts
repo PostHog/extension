@@ -14,7 +14,13 @@ import { subscriptions } from 'kea-subscriptions'
 
 import { bindTab } from '~/browser/backgroundClient'
 import type { ExtensionPort } from '~/browser/extensionApi'
-import { connectToPageToolbar, ensureContentScript, injectPageAgent, openTab } from '~/browser/extensionBrowser'
+import {
+    connectToPageToolbar,
+    ensureContentScript,
+    injectPageAgent,
+    openTab,
+    readDocumentId,
+} from '~/browser/extensionBrowser'
 import { capturePageToolUsed } from '~/browser/extensionTelemetry'
 import type { ToolbarProject } from '~/lib/toolbar/toolbarProject'
 import {
@@ -283,6 +289,14 @@ export const extensionPageToolbarConnectionLogic = kea<extensionPageToolbarConne
                 }
 
                 breakpoint()
+                cache.documentId = await readDocumentId(tabId)
+                breakpoint()
+                if (cache.documentId === null) {
+                    // The tab left the page in the meantime, and the next one gets its own `setTab`.
+                    actions.setConnectionStatus('idle')
+                    return
+                }
+
                 const port: ExtensionPort = connectToPageToolbar(tabId)
                 cache.port = port
                 cache.portTabId = tabId
@@ -304,7 +318,7 @@ export const extensionPageToolbarConnectionLogic = kea<extensionPageToolbarConne
                         actions.retry()
                     }
                 })
-                // A new document has no content script, so the port closes when the tab loads another page.
+                // The port closes when the tab loads another page, unless the browser keeps the old one to go back to.
                 port.onDisconnect.addListener(() => {
                     if (cache.port === port) {
                         cache.port = null
@@ -338,11 +352,17 @@ export const extensionPageToolbarConnectionLogic = kea<extensionPageToolbarConne
 
                 actions.sendCommand({ tool: 'session', command: { type: 'set-mode', mode } })
             },
-            setTab: ({ tabId, tabUrl }) => {
+            setTab: async ({ tabId, tabUrl }) => {
                 // A single-page app changes the URL in the same document, so the page tools keep running there.
-                if (cache.port && cache.portTabId === tabId && tabUrl) {
+                if (tabId !== null && cache.port && cache.portTabId === tabId && tabUrl) {
                     actions.sendCommand({ tool: 'session', command: { type: 'set-href', href: tabUrl } })
-                    return
+
+                    const { port } = cache
+                    // Firefox and Safari can keep the port open when the tab loads another page or goes back to one, so the
+                    // panel asks the page which document it is.
+                    if ((await readDocumentId(tabId)) === cache.documentId || cache.port !== port) {
+                        return
+                    }
                 }
 
                 actions.connectPage()

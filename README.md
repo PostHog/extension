@@ -166,9 +166,9 @@ flowchart LR
 - **Flag comparison.** The page captures itself with the flag off, then on or with each variant, and puts the overrides back.
   It sends the captures to the panel as JPEG data URLs in their own message, and refuses other flag changes until the comparison ends, since a second panel on the tab could send one.
   If the page unloads mid-comparison, the page agent puts the overrides back from the page's world, unless something else changed them during the comparison.
-- **Injection.** The panel injects the content script on first use. The script answers a ping, so the panel doesn't inject it twice.
+- **Injection.** The panel injects the content script on first use. The script leaves an ID of the document in its own world, so the panel doesn't inject it twice.
 - **Navigation.** When a single-page app changes the URL, the port stays open and the page tools follow the new URL.
-  A new document closes the port. The panel then connects again and turns the mode the user picked back on.
+  A new document closes the port, unless the browser keeps the old one to go back to, so the panel also compares the ID of the document. The panel then connects again and turns the mode the user picked back on.
   The page tools stop 30 seconds after the last panel disconnects, so a quick reopen keeps their data.
 
 ## Permissions

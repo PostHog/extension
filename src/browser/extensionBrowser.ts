@@ -183,25 +183,40 @@ export async function requestHostPermission(url: string): Promise<boolean> {
     return await extensionBrowser.permissions.request(originPattern(url))
 }
 
-// pinned: extension message, the panel and an already injected content script must agree on it
-const CONTENT_SCRIPT_PING = 'posthog-toolbar-extension-ping'
+const DOCUMENT_ID_KEY = '__posthogExtensionDocumentId'
 
-export async function ensureContentScript(tabId: number): Promise<void> {
-    const installed = await extensionBrowser.tabs.sendMessage(tabId, CONTENT_SCRIPT_PING).then(
-        (response) => response === true,
-        () => false
-    )
-    if (!installed) {
-        await extensionBrowser.scripting.executeScript({ target: { tabId }, files: [CONTENT_SCRIPT_FILE] })
+/** Runs in the content script. Returns false when the document already has one. */
+export function claimDocument(): boolean {
+    const contentGlobal = globalThis as unknown as Record<string, string | undefined>
+    if (contentGlobal[DOCUMENT_ID_KEY]) {
+        return false
     }
+
+    contentGlobal[DOCUMENT_ID_KEY] = crypto.randomUUID()
+    return true
 }
 
-export function answerContentScriptPing(): void {
-    extensionBrowser.runtime.onMessage.addListener((message, _sender, sendResponse) => {
-        if (message === CONTENT_SCRIPT_PING) {
-            sendResponse(true)
-        }
-    })
+/**
+ * Which document the tab shows, or null when it has no content script. It reads a variable, because Safari sometimes
+ * never answers a message to a content script that has just started.
+ */
+export async function readDocumentId(tabId: number): Promise<string | null> {
+    return await extensionBrowser.scripting
+        .executeScript({
+            target: { tabId },
+            func: (key: string) => (globalThis as unknown as Record<string, string | undefined>)[key] ?? null,
+            args: [DOCUMENT_ID_KEY],
+        })
+        .then(
+            ([frame]) => frame?.result ?? null,
+            () => null
+        )
+}
+
+export async function ensureContentScript(tabId: number): Promise<void> {
+    if ((await readDocumentId(tabId)) === null) {
+        await extensionBrowser.scripting.executeScript({ target: { tabId }, files: [CONTENT_SCRIPT_FILE] })
+    }
 }
 
 export function extensionFileUrl(path: string): string {

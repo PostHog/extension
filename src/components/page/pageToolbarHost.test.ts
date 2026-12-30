@@ -1,3 +1,5 @@
+import type { Mock } from 'vitest'
+
 import type { ExtensionPort } from '~/browser/extensionApi'
 import { onPageToolbarConnect } from '~/browser/extensionBrowser'
 import { actionsLogic } from '~/shared/actions/actionsLogic'
@@ -19,8 +21,12 @@ vi.mock('~/messaging/pagePosthogBridge', () => ({
 
 const ACTION = { id: 4, name: 'Clicked sign up' } as ActionType
 
-/** A panel, which can start the page tools. */
-function connectPanel(): (teamId: number) => Promise<void> {
+interface FakePanel {
+    start: (teamId: number) => Promise<void>
+    postMessage: Mock
+}
+
+function connectPanel(): FakePanel {
     let receive: (message: unknown) => void = () => undefined
     const postMessage = vi.fn()
     const port = {
@@ -30,7 +36,7 @@ function connectPanel(): (teamId: number) => Promise<void> {
     } as unknown as ExtensionPort
     vi.mocked(onPageToolbarConnect).mock.calls[0][0](port)
 
-    return async (teamId) => {
+    const start = async (teamId: number): Promise<void> => {
         postMessage.mockClear()
         receive({
             type: 'start',
@@ -39,18 +45,23 @@ function connectPanel(): (teamId: number) => Promise<void> {
         })
         await vi.waitFor(() => expect(postMessage).toHaveBeenCalledWith(expect.objectContaining({ type: 'state' })))
     }
+
+    return { start, postMessage }
 }
 
-test.each([
-    ['keep their data in the same project', 1, [ACTION]],
-    ['drop the data of the previous project', 2, []],
-])('the page tools %s', async (_, teamId, actions) => {
+beforeEach(() => {
     initKeaTests()
     vi.mocked(onPageToolbarConnect).mockClear()
     global.fetch = vi.fn(async () => Response.json({ results: [] }))
     const shadowRoot = document.createElement('div').attachShadow({ mode: 'open' })
     new PageToolbarHost(shadowRoot, initKeaTests).listen()
-    const start = connectPanel()
+})
+
+test.each([
+    ['keep their data in the same project', 1, [ACTION]],
+    ['drop the data of the previous project', 2, []],
+])('the page tools %s', async (_, teamId, actions) => {
+    const { start } = connectPanel()
     await start(1)
     actionsLogic.actions.updateAction({ action: ACTION })
 
@@ -58,4 +69,18 @@ test.each([
 
     expect(actionsLogic.values.allActions).toEqual(actions)
     expect(toolbarConfigLogic.values.project).toEqual({ teamId, projectId: teamId })
+})
+
+test('a panel still gets updates when an earlier one closed without the page hearing of it', async () => {
+    const earlier = connectPanel()
+    await earlier.start(1)
+    const panel = connectPanel()
+    await panel.start(1)
+    earlier.postMessage.mockImplementation(() => {
+        throw new Error('Attempt to postMessage on disconnected port')
+    })
+
+    actionsLogic.actions.updateAction({ action: ACTION })
+
+    await vi.waitFor(() => expect(panel.postMessage).toHaveBeenCalledWith(expect.objectContaining({ type: 'patch' })))
 })

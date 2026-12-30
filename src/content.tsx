@@ -13,10 +13,8 @@ import '~/styles/tailwind.css'
 import { removeOldPageSettings } from '~/shared/oldPageSettings'
 import { TOOLBAR_EXTENSION_ID, TOOLBAR_ROOT_ATTRIBUTE } from '~/shared/utils'
 
-import { answerContentScriptPing } from './browser/extensionBrowser'
+import { claimDocument } from './browser/extensionBrowser'
 import { PageToolbarHost } from './components/page/pageToolbarHost'
-
-const INSTALLED_FLAG = '__posthogToolbarExtensionContent'
 
 function resetPageToolbarContext(): void {
     // The logics persist settings in the page's own localStorage, so the prefix keeps them apart from the page's keys.
@@ -46,11 +44,8 @@ function install(): void {
     const shadowRoot = host.attachShadow({ mode: 'open' })
     document.documentElement.appendChild(host)
     new PageToolbarHost(shadowRoot, resetPageToolbarContext).listen()
-    answerContentScriptPing()
 }
 
-const contentGlobal = globalThis as unknown as Record<string, boolean | undefined>
-if (!contentGlobal[INSTALLED_FLAG]) {
-    contentGlobal[INSTALLED_FLAG] = true
+if (claimDocument()) {
     install()
 }

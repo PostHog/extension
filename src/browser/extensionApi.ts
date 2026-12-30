@@ -64,7 +64,6 @@ interface SharedExtensionApi {
         create: (properties: { url: string; active?: boolean }) => Promise<ExtensionTab>
         remove: (tabId: number) => Promise<void>
         connect: (tabId: number, connectInfo: { name: string }) => ExtensionPort
-        sendMessage: (tabId: number, message: unknown) => Promise<unknown>
         onActivated: ExtensionEvent<(activeInfo: TabActiveInfo) => void>
         onRemoved: ExtensionEvent<(tabId: number) => void>
         onUpdated: ExtensionEvent<

@@ -289,7 +289,12 @@ export class PageToolbarHost {
 
     private broadcast(message: PageToolbarMessage): void {
         for (const port of this.ports) {
-            port.postMessage(message)
+            try {
+                port.postMessage(message)
+            } catch {
+                // It closed while the browser kept this page to go back to, and a page doesn't hear about that.
+                this.ports.delete(port)
+            }
         }
     }
 }

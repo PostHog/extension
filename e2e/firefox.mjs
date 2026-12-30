@@ -127,6 +127,7 @@ try {
     // WebDriver also shows the tab it switches to, and the panel follows the tab that shows.
     const selectWebsite = async () => await inBrowserWindow('gBrowser.selectedTab = gBrowser.tabs[0]')
 
+    // The panel shows another tab for a moment and connects again, so a step about its connection can't use this.
     const onWebsite = async (run) => {
         await driver.switchTo().window(website)
         await run()
@@ -141,8 +142,24 @@ try {
             await selectWebsite()
         },
         reloadSite: async () => await onWebsite(async () => await driver.navigate().refresh()),
-        openSite: async (url) => await onWebsite(async () => await driver.get(url)),
-        goBack: async () => await onWebsite(async () => await driver.navigate().back()),
+        openSite: async (url) => {
+            await inBrowserWindow(
+                `gBrowser.tabs[0].linkedBrowser.loadURI(Services.io.newURI(arguments[0]), {
+                    triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal(),
+                })`,
+                url
+            )
+            await waitFor(
+                async () =>
+                    await inBrowserWindow(
+                        `const [tab] = gBrowser.tabs
+                         return tab.linkedBrowser.currentURI.spec === arguments[0] && !tab.hasAttribute('busy')`,
+                        url
+                    ),
+                'the website loads'
+            )
+        },
+        goBack: async () => await inBrowserWindow('gBrowser.tabs[0].linkedBrowser.goBack()'),
         screenshot,
     }
 
