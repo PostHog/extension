@@ -13,7 +13,7 @@ import { ElementRect } from './types'
 // The content script draws its overlay in this host.
 export const OVERLAY_ID = '__POSTHOG_EXTENSION__'
 // The overlay's root has it, so it doesn't count as page content.
-// pinned: DOM attribute, an update leaves the overlay of the version before it on open pages
+// Toolbar naming exception: after an update, this attribute finds the overlay that the version before it left on the page.
 export const OVERLAY_ROOT_ATTRIBUTE = 'data-posthog-toolbar-root'
 
 export function isOverlayRootElement(element: Element): boolean {

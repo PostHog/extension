@@ -85,7 +85,7 @@ function sendLog(level: LogLevel, context: string, message: string, properties?:
         const distinctId = thisPosthog.get_distinct_id?.()
 
         const attributes = toAttributes({
-            // pinned: this attribute, the service and the scope keep the names that saved log filters use
+            // Toolbar naming exception: saved log filters use the names of this attribute, the service and the scope.
             'toolbar.context': context,
             ...properties,
         })

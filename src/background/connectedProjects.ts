@@ -4,7 +4,7 @@ import type { ConnectedProject, SessionKey } from '~/messaging/backgroundMessage
 
 import { listSessions } from './sessionStore'
 
-// pinned: extension storage key, renaming it makes the panel forget which project it shows
+// Don't rename: a new key makes the panel forget which project it shows.
 const PROJECTS_STORAGE_KEY = 'posthogConnectedProjects'
 
 /** What the extension knows about the connected projects of one PostHog host, next to their sessions. */

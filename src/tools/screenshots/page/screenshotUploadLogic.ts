@@ -204,7 +204,7 @@ export const screenshotUploadLogic = kea<screenshotUploadLogicType>([
             actions.searchEvents({ query: name })
         },
         submitUploadSuccess: () => {
-            // pinned: analytics property value
+            // Toolbar naming exception: charts use this value.
             thisPosthog.capture(ANALYTICS_EVENTS.MEDIA_PREVIEW_UPLOADED, { source: 'toolbar' })
             toast.success({ title: 'Screenshot uploaded successfully' })
             actions.closeModal()

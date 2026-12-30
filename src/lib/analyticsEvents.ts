@@ -1,7 +1,7 @@
 /**
  * Every event the extension sends to PostHog's usage analytics. A new event goes here too.
  *
- * The names start with "toolbar" because the extension grew out of PostHog's toolbar. Existing charts and dashboards
+ * Toolbar naming exception: the names start with "toolbar" because the extension grew out of PostHog's toolbar. Existing charts and dashboards
  * use them, and renaming one would split its history. The same goes for the values of their properties.
  */
 export const ANALYTICS_EVENTS = {

@@ -38,7 +38,8 @@ Write it for users, because it becomes the release notes.
 
 ## Style
 
-- Say "the extension" in the UI, docs and comments. "Toolbar" appears only where something outside this repo has that name, such as a PostHog setting or a saved event name, and a comment there says so.
+- Say "the extension" in the UI, docs and comments. "Toolbar" stays only where something outside this repo has that name, such as a PostHog setting or a saved event name. A comment there starts with "Toolbar naming exception:" and says who else uses the name.
+- When a name without "toolbar" can't change either, such as a storage key, the comment starts with "Don't rename:" and says what breaks.
 - A comment says why, in one or two short sentences. It describes the code as it is, not what changed.
 - Use hyphens or a new sentence, not em dashes.
 - Put a blank line between steps that do different things, also in tests. Keep lines that belong together next to each other.

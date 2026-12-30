@@ -102,7 +102,7 @@ export function captureException(
     additionalProperties?: Record<string, unknown>
 ): void {
     thisPosthog.captureException(error, {
-        // pinned: analytics property, saved error tracking filters use it
+        // Toolbar naming exception: saved error tracking filters use this property.
         toolbar_context: context,
         ...additionalProperties,
     })

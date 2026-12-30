@@ -3,7 +3,7 @@ import type { PageAnalyticsInfo, PageDebugInfo, PageFeatureFlagsSnapshot } from 
 // The content script's isolated world can't call the page's `window.posthog`, so the page agent calls it from the
 // page's own world.
 
-// pinned: page message sources, the page agent and an already injected content script must agree on them
+// Don't rename: after an update, a content script that is already on a page talks to the new page agent.
 export const PAGE_AGENT_REQUEST_SOURCE = 'posthog-extension-page-agent-request'
 export const PAGE_AGENT_REPLY_SOURCE = 'posthog-extension-page-agent-reply'
 

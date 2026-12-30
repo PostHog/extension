@@ -15,7 +15,7 @@ import { AvailableFeature } from '~/types'
 
 export type PageToolMode = Exclude<PageMode, 'none'>
 
-// pinned: sent as the `feature` property of `FEATURE_OPENED`
+// Don't rename: charts use these values, which `FEATURE_OPENED` sends as `feature`.
 export type FeatureKey = 'heatmaps' | 'actions' | 'feature-flags' | 'experiments' | 'web-vitals'
 
 export interface PageToolDefinition {

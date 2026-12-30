@@ -38,7 +38,7 @@ export function SelectorQualityWarning({ selector, compact = false }: SelectorQu
                         size="inline"
                         nativeButton={false}
                         render={
-                            // pinned: the page's address in PostHog's docs
+                            // Toolbar naming exception: PostHog's docs have the page at this address.
                             <LinkPrimitive to="https://posthog.com/docs/toolbar#2-element-filters" target="_blank" />
                         }
                     >

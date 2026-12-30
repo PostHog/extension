@@ -22,7 +22,7 @@ export interface FeatureFlagRowProps {
     onSavePayload: () => void
     onClosePayloadEditor: () => void
     actions?: ReactNode
-    /** pinned: each form's `data-attr` values start with its own prefix */
+    /** The row's `data-attr` values start with this. */
     dataAttrPrefix: string
 }
 

@@ -6,7 +6,7 @@ import { ScreenshotForEvent } from '~/tools/screenshots/panel/ScreenshotForEvent
 
 import { DebugInfo } from './DebugInfo'
 
-// PostHog's docs page and its campaign keep the toolbar's name.
+// Toolbar naming exception: the docs page and its campaign have this address.
 const DOCS_URL = 'https://posthog.com/docs/toolbar?utm_medium=in-product&utm_campaign=toolbar-extension-help'
 
 export function MoreMenu(): JSX.Element {

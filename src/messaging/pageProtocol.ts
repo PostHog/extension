@@ -29,7 +29,7 @@ import type { ActionStepType, ElementType } from '~/types'
  * The content script runs the page tools and draws on the page. The panel shows their controls. A port carries commands to the page and state back to the panel.
  */
 
-// pinned: extension port name, the panel and an already injected content script must agree on it
+// Don't rename: after an update, a content script that is already on a page listens for this name.
 export const PAGE_PORT = 'posthog-extension-page'
 
 export type PageMode =

@@ -3,7 +3,7 @@ import { createQueue } from '~/lib/utils/async'
 
 import { type SafariExtensionApi, extensionBrowser } from './extensionApi'
 
-// pinned: session storage key that the background page and a panel that is already open share
+// Don't rename: a panel that is already open during an update shares this key with the new background script.
 const PANEL_WINDOWS_KEY = 'posthogPanelWindows'
 
 const SITE_WINDOW_PARAM = 'window'

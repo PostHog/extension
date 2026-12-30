@@ -135,7 +135,7 @@ function PanelBody({ panelState }: { panelState: PanelState }): JSX.Element {
                         <CalloutActions>
                             <Button
                                 variant="outline"
-                                // pinned: the section's name in PostHog's settings
+                                // Toolbar naming exception: PostHog's settings call the section that.
                                 onClick={() => openProjectPath(urls.settings('project-toolbar', 'authorized-urls'))}
                                 data-attr="authorized-urls"
                             >

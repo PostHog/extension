@@ -11,7 +11,7 @@ export interface StoredSession {
     expiresAt: number | null
 }
 
-// pinned: extension storage key, renaming it signs people out of every project
+// Don't rename: a new key signs people out of every project.
 const TOKENS_STORAGE_KEY = 'posthogTokens'
 
 export function sessionId({ uiHost, teamId }: SessionKey): string {

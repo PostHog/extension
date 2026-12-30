@@ -17,7 +17,7 @@ import { followedWindowId, openPanelInWindow } from './panelWindow'
 import { readPrivate, writePrivate } from './privateStorage'
 import { connectOrigins } from './siteAccess'
 
-// pinned: extension storage key, renaming it resets the saved PostHog host
+// Don't rename: a new key loses the PostHog host that people saved.
 const UI_HOST_STORAGE_KEY = 'posthogUiHost'
 
 const CONTENT_SCRIPT_FILE = 'content.js'

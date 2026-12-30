@@ -1,7 +1,7 @@
 import { ANALYTICS_EVENTS } from '~/lib/analyticsEvents'
 import { thisPosthog } from '~/lib/thisPosthog'
 
-// pinned: sent as the `tool` property of `PAGE_TOOL_USED`
+// Don't rename: charts use these values, which `PAGE_TOOL_USED` sends as `tool`.
 type PageToolKey =
     | 'heatmap'
     | 'inspect'

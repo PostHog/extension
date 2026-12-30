@@ -17,7 +17,7 @@ export interface PaginatedResponse<T> {
 }
 
 export enum AvailableFeature {
-    // pinned: PostHog's name for the paid feature
+    // Toolbar naming exception: PostHog's name for the paid feature.
     HEATMAPS = 'toolbar_heatmaps',
 }
 

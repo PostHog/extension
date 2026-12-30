@@ -43,8 +43,8 @@ export interface FlagComparison {
     identical: boolean
 }
 
-// pinned: `reason` values of the comparison failed event, which the extension also shows in its panel. Error messages
-// can quote page content, so they are never sent.
+// Don't rename: charts use these values, which the comparison failed event sends as `reason`. It never sends the error
+// message, because that can quote the page.
 export type FlagComparisonFailureReason =
     | 'overrides_changed'
     | 'capture_still_running'

@@ -26,7 +26,7 @@ export type PageMoreCommand =
     | { type: 'upload-screenshot' }
     | { type: 'close-screenshot' }
 
-// pinned: an update leaves the style of the version before it on open pages, and only this ID finds it to remove it
+// Toolbar naming exception: after an update, this ID finds the style that the version before it left on the page.
 const PII_MASKING_STYLESHEET_ID = 'posthog-toolbar-extension-pii-masking'
 
 // The panel shows the screenshot at its own width, so a small copy keeps the message light.
