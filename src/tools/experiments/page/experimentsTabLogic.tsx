@@ -5,6 +5,7 @@ import { subscriptions } from 'kea-subscriptions'
 
 import { toast } from '@posthog/quill'
 
+import { ANALYTICS_EVENTS } from '~/lib/analyticsEvents'
 import { api } from '~/lib/api'
 import { internalPosthog } from '~/lib/internalPosthog'
 import { appUrl, sessionLogic } from '~/lib/sessionLogic'
@@ -677,11 +678,11 @@ export const experimentsTabLogic = kea<experimentsTabLogicType>([
             }
         },
         showButtonExperiments: () => {
-            internalPosthog.capture('toolbar mode triggered', { mode: 'experiments', enabled: true })
+            internalPosthog.capture(ANALYTICS_EVENTS.MODE_TRIGGERED, { mode: 'experiments', enabled: true })
         },
         hideButtonExperiments: () => {
             actions.setShowExperimentsTooltip(false)
-            internalPosthog.capture('toolbar mode triggered', { mode: 'experiments', enabled: false })
+            internalPosthog.capture(ANALYTICS_EVENTS.MODE_TRIGGERED, { mode: 'experiments', enabled: false })
         },
         [experimentsLogic.actionTypes.getExperimentsSuccess]: () => {
             actions.setShowExperimentsTooltip(true)

@@ -15,6 +15,7 @@ import {
 import { onSessionEnd } from '~/browser/sessionEnd'
 import { type SiteAccess, getSiteAccess, requestSitePermission } from '~/browser/siteAccess'
 import { isUsageDataAllowed, onUsageDataConsentChange } from '~/browser/usageDataConsent'
+import { ANALYTICS_EVENTS } from '~/lib/analyticsEvents'
 import { setUsageDataSending, internalPosthog } from '~/lib/internalPosthog'
 import { type Project, projectAppPath } from '~/lib/project'
 import { canonicalizeUiHost, joinWithUiHost } from '~/lib/uiHost'
@@ -375,7 +376,7 @@ export const panelLogic = kea<panelLogicType>([
                 return
             }
 
-            internalPosthog.capture('toolbar extension project switched')
+            internalPosthog.capture(ANALYTICS_EVENTS.PROJECT_SWITCHED)
             actions.loadPanelContext()
         },
         disconnectProject: async ({ teamId }) => {
@@ -385,19 +386,19 @@ export const panelLogic = kea<panelLogicType>([
                 return
             }
 
-            internalPosthog.capture('toolbar extension project disconnected')
+            internalPosthog.capture(ANALYTICS_EVENTS.PROJECT_DISCONNECTED)
             actions.loadPanelContext()
         },
         openProjectPath: ({ path }) => {
             void openTab(values.projectUrl(path))
         },
         openAuthorizedUrl: ({ url }) => {
-            internalPosthog.capture('toolbar extension authorized url opened', { panel_state: values.panelState.kind })
+            internalPosthog.capture(ANALYTICS_EVENTS.AUTHORIZED_URL_OPENED, { panel_state: values.panelState.kind })
             // The panel follows one browser window, so it stays open and shows the new tab.
             void openTab(url)
         },
         openFeature: ({ feature, path }) => {
-            internalPosthog.capture('toolbar extension feature opened', { feature })
+            internalPosthog.capture(ANALYTICS_EVENTS.FEATURE_OPENED, { feature })
             actions.openProjectPath(path)
         },
     })),
@@ -414,8 +415,7 @@ export const panelLogic = kea<panelLogicType>([
                 return
             }
 
-            // pinned: analytics event name, renaming it breaks the extension adoption insights
-            internalPosthog.capture('toolbar extension panel state', {
+            internalPosthog.capture(ANALYTICS_EVENTS.PANEL_STATE, {
                 state: panelState.kind,
                 unsupported_reason: panelState.kind === 'unsupported-page' ? panelState.reason : undefined,
             })

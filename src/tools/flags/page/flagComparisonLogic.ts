@@ -4,6 +4,7 @@ import type { PostHog } from 'posthog-js/dist/module'
 
 import { toast } from '@posthog/quill'
 
+import { ANALYTICS_EVENTS } from '~/lib/analyticsEvents'
 import { internalPosthog } from '~/lib/internalPosthog'
 import { sessionLogic } from '~/lib/sessionLogic'
 import { PromiseTimeoutError } from '~/lib/utils/async'
@@ -175,7 +176,7 @@ export const flagComparisonLogic = kea<flagComparisonLogicType>([
 
                     const states = comparisonStates(flag)
                     const startedAt = performance.now()
-                    internalPosthog.capture('toolbar feature flag comparison started', {
+                    internalPosthog.capture(ANALYTICS_EVENTS.FLAG_COMPARISON_STARTED, {
                         state_count: states.length,
                     })
 
@@ -231,7 +232,7 @@ export const flagComparisonLogic = kea<flagComparisonLogicType>([
                     }
 
                     const identical = captures.every((capture) => capture.sameAsOff)
-                    internalPosthog.capture('toolbar feature flag comparison completed', {
+                    internalPosthog.capture(ANALYTICS_EVENTS.FLAG_COMPARISON_COMPLETED, {
                         state_count: states.length,
                         identical,
                         duration_ms: Math.round(performance.now() - startedAt),
@@ -276,7 +277,7 @@ export const flagComparisonLogic = kea<flagComparisonLogicType>([
     }),
     listeners(() => ({
         compareFlagFailure: ({ errorObject }) => {
-            internalPosthog.capture('toolbar feature flag comparison failed', {
+            internalPosthog.capture(ANALYTICS_EVENTS.FLAG_COMPARISON_FAILED, {
                 reason: comparisonFailureReason(errorObject),
             })
             if (errorObject instanceof FlagOverridesChangedError) {

@@ -1,6 +1,7 @@
+import { ANALYTICS_EVENTS } from '~/lib/analyticsEvents'
 import { internalPosthog } from '~/lib/internalPosthog'
 
-// pinned: sent as the `tool` property of `toolbar extension page tool used`
+// pinned: sent as the `tool` property of `PAGE_TOOL_USED`
 type PageToolKey =
     | 'heatmap'
     | 'inspect'
@@ -26,15 +27,13 @@ type PageToolKey =
     | 'view-session-recording'
 
 export function capturePageToolUsed(tool: PageToolKey, properties?: Record<string, unknown>): void {
-    // pinned: analytics event name
-    internalPosthog.capture('toolbar extension page tool used', { tool, ...properties })
+    internalPosthog.capture(ANALYTICS_EVENTS.PAGE_TOOL_USED, { tool, ...properties })
 }
 
-// pinned: analytics event names, which flagComparisonLogic uses too
 const FLAG_COMPARISON_EVENTS = {
-    started: 'toolbar feature flag comparison started',
-    completed: 'toolbar feature flag comparison completed',
-    failed: 'toolbar feature flag comparison failed',
+    started: ANALYTICS_EVENTS.FLAG_COMPARISON_STARTED,
+    completed: ANALYTICS_EVENTS.FLAG_COMPARISON_COMPLETED,
+    failed: ANALYTICS_EVENTS.FLAG_COMPARISON_FAILED,
 } as const
 
 /** The page's copy of `internalPosthog` never sends, so the panel reports the comparison the page ran. */

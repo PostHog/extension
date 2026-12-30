@@ -15,7 +15,7 @@ import { AvailableFeature } from '~/types'
 
 export type PageToolMode = Exclude<PageMode, 'none'>
 
-// pinned: sent as the `feature` property of `toolbar extension feature opened`
+// pinned: sent as the `feature` property of `FEATURE_OPENED`
 export type FeatureKey = 'heatmaps' | 'actions' | 'feature-flags' | 'experiments' | 'web-vitals'
 
 export interface PageToolDefinition {

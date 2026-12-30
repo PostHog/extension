@@ -1,6 +1,7 @@
 import { expectLogic } from 'kea-test-utils'
 
 import { connect, fetchPanelContext, onSignInFinished } from '~/browser/backgroundClient'
+import { ANALYTICS_EVENTS } from '~/lib/analyticsEvents'
 import { internalPosthog } from '~/lib/internalPosthog'
 import type { SignInResponse } from '~/messaging/backgroundMessages'
 import { initKeaTests } from '~/test/initKeaTests'
@@ -49,7 +50,7 @@ describe('authLogic', () => {
 
         expect(logic.values).toMatchObject({ authenticating: false, failure: null })
         expect(fetchPanelContext).toHaveBeenCalledTimes(2)
-        expect(internalPosthog.capture).toHaveBeenCalledWith('toolbar extension authenticated', {
+        expect(internalPosthog.capture).toHaveBeenCalledWith(ANALYTICS_EVENTS.AUTHENTICATED, {
             status: 'success',
             interactive: true,
             error: undefined,
@@ -64,7 +65,7 @@ describe('authLogic', () => {
         expect(logic.values).toMatchObject({ authenticating: false, failure: 'no-access' })
         expect(fetchPanelContext).toHaveBeenCalledTimes(1)
         expect(internalPosthog.capture).toHaveBeenCalledWith(
-            'toolbar extension authenticated',
+            ANALYTICS_EVENTS.AUTHENTICATED,
             expect.objectContaining({ status: 'error', error: 'no-access' })
         )
 
@@ -91,7 +92,7 @@ describe('authLogic', () => {
         await expectLogic(logic).toFinishAllListeners()
 
         expect(logic.values.failure).toBeNull()
-        expect(internalPosthog.capture).not.toHaveBeenCalledWith('toolbar extension authenticated', expect.anything())
+        expect(internalPosthog.capture).not.toHaveBeenCalledWith(ANALYTICS_EVENTS.AUTHENTICATED, expect.anything())
     })
 
     test('shows no failure of a sign-in to a host the person left', async () => {

@@ -14,7 +14,7 @@ export type PanelState =
     /** This PostHog version is too old for the extension. */
     | { kind: 'unsupported-posthog' }
     | { kind: 'site-permission-needed' }
-    // pinned: analytics property value, sent as the `state` of the panel state event
+    // pinned: analytics property value, sent as the `state` of `PANEL_STATE`
     | { kind: 'no-toolbar-access' }
     /** The origin is null when the browser hides it, because the extension has no access to that site. */
     | { kind: 'unauthorized-url'; origin: string | null }

@@ -2,6 +2,7 @@ import { waitFor } from '@testing-library/react'
 import { expectLogic } from 'kea-test-utils'
 import type { PostHog } from 'posthog-js'
 
+import { ANALYTICS_EVENTS } from '~/lib/analyticsEvents'
 import { internalPosthog } from '~/lib/internalPosthog'
 import { visibleMenuLogic } from '~/page/visibleMenuLogic'
 import { initKeaTests, mountSignedInConfig } from '~/test/initKeaTests'
@@ -44,7 +45,7 @@ const multivariateFlag: FlagInfo = {
 function failureReasons(): unknown[] {
     return vi
         .mocked(internalPosthog.capture)
-        .mock.calls.filter(([event]) => event === 'toolbar feature flag comparison failed')
+        .mock.calls.filter(([event]) => event === ANALYTICS_EVENTS.FLAG_COMPARISON_FAILED)
         .map(([, properties]) => properties?.reason)
 }
 

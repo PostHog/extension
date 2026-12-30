@@ -3,6 +3,7 @@ import { expectLogic } from 'kea-test-utils'
 import { disconnectProject, fetchPanelContext, selectProject } from '~/browser/backgroundClient'
 import { hasHostPermission } from '~/browser/extensionBrowser'
 import { announceSessionEnd } from '~/browser/sessionEnd'
+import { ANALYTICS_EVENTS } from '~/lib/analyticsEvents'
 import { internalPosthog } from '~/lib/internalPosthog'
 import type { PanelContextResponse } from '~/messaging/backgroundMessages'
 import { initKeaTests } from '~/test/initKeaTests'
@@ -84,7 +85,7 @@ describe('panelLogic', () => {
 
         expect(selectProject).toHaveBeenCalledWith({ uiHost: 'https://us.posthog.com', teamId: 2 })
         expect(logic.values.project?.teamId).toBe(2)
-        expect(internalPosthog.capture).toHaveBeenCalledWith('toolbar extension project switched')
+        expect(internalPosthog.capture).toHaveBeenCalledWith(ANALYTICS_EVENTS.PROJECT_SWITCHED)
     })
 
     it('ignores an answer about the previous project that arrives late', async () => {

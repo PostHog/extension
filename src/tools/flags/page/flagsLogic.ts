@@ -2,6 +2,7 @@ import { MakeLogicType, actions, connect, kea, listeners, path, reducers, select
 import { loaders } from 'kea-loaders'
 import type { PostHog } from 'posthog-js'
 
+import { ANALYTICS_EVENTS } from '~/lib/analyticsEvents'
 import { api } from '~/lib/api'
 import { captureException, internalPosthog } from '~/lib/internalPosthog'
 import { logger } from '~/lib/logger'
@@ -408,7 +409,7 @@ export const flagsLogic = kea<flagsLogicType>([
                         flags: { ...values.localOverrides, [flagKey]: overrideValue },
                         payloads: payloads,
                     })
-                    internalPosthog.capture('toolbar feature flag overridden')
+                    internalPosthog.capture(ANALYTICS_EVENTS.FLAG_OVERRIDDEN)
                     actions.checkLocalOverrides()
                     if (payloadOverride) {
                         actions.setPayloadOverride(flagKey, payloadOverride)
@@ -428,7 +429,7 @@ export const flagsLogic = kea<flagsLogicType>([
                         clientPostHog.featureFlags.overrideFeatureFlags(false)
                     }
 
-                    internalPosthog.capture('toolbar feature flag override removed')
+                    internalPosthog.capture(ANALYTICS_EVENTS.FLAG_OVERRIDE_REMOVED)
                     actions.checkLocalOverrides()
                     clientPostHog.featureFlags.reloadFeatureFlags()
                 }
@@ -479,7 +480,7 @@ export const flagsLogic = kea<flagsLogicType>([
                     actions.checkLocalOverrides()
                 }
 
-                internalPosthog.capture('toolbar flags impersonated', { distinct_id: distinctId })
+                internalPosthog.capture(ANALYTICS_EVENTS.FLAGS_IMPERSONATED, { distinct_id: distinctId })
             },
             clearImpersonation: () => {
                 clearFeatureFlagOverrides()

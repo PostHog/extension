@@ -1,6 +1,7 @@
 import { MakeLogicType, actions, afterMount, connect, kea, listeners, path, reducers } from 'kea'
 
 import { connect as connectProject, onSignInFinished } from '~/browser/backgroundClient'
+import { ANALYTICS_EVENTS } from '~/lib/analyticsEvents'
 import { internalPosthog } from '~/lib/internalPosthog'
 import type { SignInFailure, SignInFinished } from '~/messaging/backgroundMessages'
 
@@ -93,8 +94,7 @@ export const authLogic = kea<authLogicType>([
             const uiHost: string | null = cache.signInHost ?? null
             cache.signInHost = null
             if (uiHost !== null) {
-                // pinned: analytics event name
-                internalPosthog.capture('toolbar extension authenticated', {
+                internalPosthog.capture(ANALYTICS_EVENTS.AUTHENTICATED, {
                     status: result.status === 'signed-in' ? 'success' : 'error',
                     // Every sign-in starts with a click. Insights may still filter on this.
                     interactive: true,

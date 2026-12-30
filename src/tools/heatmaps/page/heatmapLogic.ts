@@ -16,6 +16,7 @@ import { windowValues } from 'kea-window-values'
 import { PostHog } from 'posthog-js'
 import { collectAllElementsDeep } from 'query-selector-shadow-dom'
 
+import { ANALYTICS_EVENTS } from '~/lib/analyticsEvents'
 import { api } from '~/lib/api'
 import { ApiRequestError } from '~/lib/apiRequestError'
 import { FEATURE_FLAGS } from '~/lib/constants'
@@ -1244,7 +1245,7 @@ export const heatmapLogic = kea<heatmapLogicType>([
             } finally {
                 // fire on cancelled runs too - the slow pages that get superseded are exactly
                 // the ones we most need to see
-                internalPosthog.capture('toolbar clickmap processed', {
+                internalPosthog.capture(ANALYTICS_EVENTS.CLICKMAP_PROCESSED, {
                     event_count: totalEvents,
                     matched_element_count: allTrimmedElements.length,
                     index_matched_count: indexMatchedCount,
@@ -1279,7 +1280,7 @@ export const heatmapLogic = kea<heatmapLogicType>([
 
             actions.loadAllEnabled()
             flagsLogic.actions.getUserFlags()
-            internalPosthog.capture('toolbar mode triggered', { mode: 'heatmap', enabled: true })
+            internalPosthog.capture(ANALYTICS_EVENTS.MODE_TRIGGERED, { mode: 'heatmap', enabled: true })
         },
 
         disableHeatmap: () => {
@@ -1295,13 +1296,13 @@ export const heatmapLogic = kea<heatmapLogicType>([
                 actions.setHeatmapAreaFilter(null, null)
             }
 
-            internalPosthog.capture('toolbar mode triggered', { mode: 'heatmap', enabled: false })
+            internalPosthog.capture(ANALYTICS_EVENTS.MODE_TRIGGERED, { mode: 'heatmap', enabled: false })
         },
 
         startAreaSelection: () => {
             const candidates = computeAreaCandidates()
             actions.setAreaCandidates(candidates)
-            internalPosthog.capture('toolbar heatmap area selection started', {
+            internalPosthog.capture(ANALYTICS_EVENTS.HEATMAP_AREA_SELECTION_STARTED, {
                 candidate_count: candidates.length,
                 capped: candidates.length === AREA_CANDIDATE_LIMIT,
             })
@@ -1324,7 +1325,7 @@ export const heatmapLogic = kea<heatmapLogicType>([
                 ...values.commonFilters,
                 events: variantFilter ? [variantToEventFilter(variantFilter)] : [],
             })
-            internalPosthog.capture('toolbar heatmap variant filter changed', { enabled: !!variantFilter })
+            internalPosthog.capture(ANALYTICS_EVENTS.HEATMAP_VARIANT_FILTER_CHANGED, { enabled: !!variantFilter })
         },
 
         selectHeatmapAreaFilter: ({ element }) => {
@@ -1333,7 +1334,7 @@ export const heatmapLogic = kea<heatmapLogicType>([
                 : null
             const arrowStepped = values.areaHoverStepped
             actions.setHeatmapAreaFilter(element, selector)
-            internalPosthog.capture('toolbar heatmap area filter changed', {
+            internalPosthog.capture(ANALYTICS_EVENTS.HEATMAP_AREA_FILTER_CHANGED, {
                 enabled: !!element,
                 has_selector: !!selector,
                 tag_name: element?.tagName.toLowerCase() ?? null,
@@ -1370,7 +1371,7 @@ export const heatmapLogic = kea<heatmapLogicType>([
                 // the node is gone and the selector no longer matches anything; clear the
                 // filter visibly rather than degrade silently
                 actions.setHeatmapAreaFilter(null, null)
-                internalPosthog.capture('toolbar heatmap area filter changed', {
+                internalPosthog.capture(ANALYTICS_EVENTS.HEATMAP_AREA_FILTER_CHANGED, {
                     enabled: false,
                     has_selector: !!filter.selector,
                     tag_name: filter.element.tagName.toLowerCase(),
