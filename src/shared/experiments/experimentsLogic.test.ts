@@ -31,6 +31,7 @@ describe('experimentsLogic', () => {
         if (!signedIn) {
             toolbarConfigLogic.actions.tokenExpired()
         }
+
         logic = experimentsLogic()
         logic.mount()
     }

@@ -27,6 +27,7 @@ export function isInToolbarRoot(element: HTMLElement): boolean {
             return true
         }
     }
+
     return false
 }
 
@@ -38,6 +39,7 @@ export function toError(value: unknown, context?: string): Error {
     if (value instanceof Error) {
         return value
     }
+
     const type =
         value === null
             ? 'null'
@@ -54,11 +56,13 @@ function getSafeText(el: HTMLElement): string {
     if (!el.childNodes || !el.childNodes.length) {
         return ''
     }
+
     let elText = ''
     el.childNodes.forEach((child) => {
         if (child.nodeType !== 3 || !child.textContent) {
             return
         }
+
         elText += child.textContent
             .trim()
             .replace(/[\r\n]/g, ' ')
@@ -91,7 +95,7 @@ function computeElementQuery(element: HTMLElement, dataAttributes: string[]): st
         const escapedSelector = `[${CSS.escape(name)}="${CSS.escape(value)}"]`
         const unescapedSelector = `[${name}="${value}"]`
 
-        if (querySelectorAllDeep(escapedSelector).length == 1) {
+        if (querySelectorAllDeep(escapedSelector).length === 1) {
             // if we return the _valid_ escaped CSS,
             // the action matching in PostHog might not match it
             // because it's not really CSS matching
@@ -149,9 +153,11 @@ export function getParent(element: HTMLElement): HTMLElement | null {
     if (parent?.nodeType === window.Node.DOCUMENT_FRAGMENT_NODE) {
         return (parent as ShadowRoot).host as HTMLElement
     }
+
     if (parent?.nodeType === window.Node.ELEMENT_NODE) {
         return parent as HTMLElement
     }
+
     return null
 }
 
@@ -164,6 +170,7 @@ export function trimElement(
     if (!element) {
         return null
     }
+
     const parent = getParent(element)
     if (parent && isInToolbarRoot(parent)) {
         return null
@@ -183,10 +190,12 @@ export function trimElement(
         if (!cursorPointerCache) {
             return window.getComputedStyle(el).getPropertyValue('cursor') === 'pointer'
         }
+
         const cached = cursorPointerCache.get(el)
         if (cached !== undefined) {
             return cached
         }
+
         const result = window.getComputedStyle(el).getPropertyValue('cursor') === 'pointer'
         cursorPointerCache.set(el, result)
         return result
@@ -248,6 +257,7 @@ export function elementIsVisible(element: HTMLElement, cache: WeakMap<HTMLElemen
                 if (!cached) {
                     return false
                 }
+
                 // If cached as visible, skip to next parent
                 parent = parent.parentElement
                 continue
@@ -261,6 +271,7 @@ export function elementIsVisible(element: HTMLElement, cache: WeakMap<HTMLElemen
             if (!parentVisible) {
                 return false
             }
+
             parent = parent.parentElement
         }
 
@@ -293,6 +304,7 @@ export function getAllClickTargets(
         if (CLICK_TARGETS.indexOf(el.tagName.toLowerCase()) >= 0) {
             return false
         }
+
         const compStyles = window.getComputedStyle(el)
         return compStyles.getPropertyValue('cursor') === 'pointer'
     })
@@ -319,6 +331,7 @@ function isParentOf(element: HTMLElement, possibleParent: HTMLElement): boolean 
         if (loopElement !== element && loopElement === possibleParent) {
             return true
         }
+
         loopElement = getParent(loopElement)
     }
 
@@ -347,7 +360,7 @@ export function getElementForStep(step: ActionStepForm, allElements?: HTMLElemen
 
     let elements = [] as HTMLElement[]
     try {
-        elements = [...(querySelectorAllDeep(selector || '*', document, allElements) as unknown as HTMLElement[])]
+        elements = [...querySelectorAllDeep(selector || '*', document, allElements)]
     } catch (e) {
         toolbarLogger.error('element_step_selector', 'Cannot use selector', { selector })
         captureToolbarException(e, 'element_step_selector', { selector })
@@ -383,6 +396,7 @@ export function getBoxColors(color: 'blue' | 'red' | 'green', hover = false, opa
             outline: `hsla(240, 90%, 58%, 0.5) solid 1px`,
         }
     }
+
     if (color === 'red') {
         return {
             backgroundBlendMode: 'multiply',
@@ -391,6 +405,8 @@ export function getBoxColors(color: 'blue' | 'red' | 'green', hover = false, opa
             outline: `hsla(4, 90%, 58%, 0.5) solid 1px`,
         }
     }
+
+    return undefined
 }
 
 export function actionStepToActionStepFormItem(
@@ -403,7 +419,7 @@ export function actionStepToActionStepFormItem(
     }
 
     if (typeof (step as ActionStepForm).selector_selected !== 'undefined') {
-        return step as ActionStepForm
+        return step
     }
 
     if (isNew) {
@@ -425,6 +441,7 @@ export function actionStepToActionStepFormItem(
                 url_selected: includedPropertyKeys?.includes('url') || false,
             }
         }
+
         return {
             ...step,
             selector_selected: hasSelector,
@@ -459,9 +476,11 @@ export function rectEqual(a?: ElementRect, b?: ElementRect): boolean {
     if (a === b) {
         return true
     }
+
     if (!a || !b) {
         return false
     }
+
     return a.top === b.top && a.left === b.left && a.right === b.right && a.bottom === b.bottom
 }
 
@@ -514,10 +533,12 @@ const getZoomLevel = (el: HTMLElement): number[] => {
         if (rzoom !== 1) {
             zooms.push(rzoom)
         }
+
         if (current.parentElement?.parentElement) {
             getZoom(current.parentElement)
         }
     }
+
     getZoom(el)
     zooms.reverse()
 
@@ -528,10 +549,12 @@ const getZoomLevel = (el: HTMLElement): number[] => {
     zoomCache.set(el, zooms)
     return zooms
 }
+
 const getRect = (el: HTMLElement): ElementRect => {
     if (!el) {
         return { x: 0, y: 0, width: 0, height: 0, top: 0, right: 0, bottom: 0, left: 0 }
     }
+
     const rect = el?.getBoundingClientRect()
     const zooms = getZoomLevel(el)
     const rectWithZoom: ElementRect = {
@@ -560,6 +583,7 @@ export function getHeatMapHue(count: number, maxCount: number): number {
     if (maxCount === 0) {
         return 60
     }
+
     return 60 - (count / maxCount) * 40
 }
 
@@ -581,6 +605,7 @@ export function unescapeCssSelector(foundSelector: string): string {
             // guard invalid code points (> U+10FFFF or 0) per CSS spec - fall back to U+FFFD
             return codePoint === 0 || codePoint > 0x10ffff ? '�' : String.fromCodePoint(codePoint)
         }
+
         return escaped
     })
 }
@@ -663,15 +688,19 @@ function getExperimentStatus(experiment: ExperimentStatusInput): ExperimentStatu
     if (!experiment) {
         return ExperimentStatus.Draft
     }
+
     if (experiment.status) {
         return experiment.status
     }
+
     if (experiment.end_date) {
         return ExperimentStatus.Stopped
     }
+
     if (experiment.start_date) {
         return ExperimentStatus.Running
     }
+
     return ExperimentStatus.Draft
 }
 

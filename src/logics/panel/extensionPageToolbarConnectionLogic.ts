@@ -253,6 +253,7 @@ export const extensionPageToolbarConnectionLogic = kea<extensionPageToolbarConne
         const post = (message: PageToolbarRequest): void => {
             cache.port?.postMessage(message)
         }
+
         const sendSelectors = (): void => {
             if (values.requestedSelectors.length > 0) {
                 actions.sendCommand({
@@ -261,6 +262,7 @@ export const extensionPageToolbarConnectionLogic = kea<extensionPageToolbarConne
                 })
             }
         }
+
         return {
             connectPage: async (_, breakpoint) => {
                 cache.port?.disconnect()
@@ -270,6 +272,7 @@ export const extensionPageToolbarConnectionLogic = kea<extensionPageToolbarConne
                     actions.setConnectionStatus('idle')
                     return
                 }
+
                 try {
                     // The page tools make requests as soon as they start, so the worker must know the tab first.
                     await bindTab({ tabId, origin: new URL(tabUrl).origin, uiHost, project })
@@ -278,6 +281,7 @@ export const extensionPageToolbarConnectionLogic = kea<extensionPageToolbarConne
                     actions.setConnectionStatus('failed')
                     return
                 }
+
                 breakpoint()
                 const port: ExtensionPort = connectToPageToolbar(tabId)
                 cache.port = port
@@ -286,6 +290,7 @@ export const extensionPageToolbarConnectionLogic = kea<extensionPageToolbarConne
                     if (!isPageToolbarMessage(message) || cache.port !== port) {
                         return
                     }
+
                     if (message.type === 'state') {
                         actions.receiveState(message.state)
                     } else if (message.type === 'patch') {
@@ -314,6 +319,7 @@ export const extensionPageToolbarConnectionLogic = kea<extensionPageToolbarConne
                 if (values.wantedMode !== 'none') {
                     actions.sendCommand({ tool: 'session', command: { type: 'set-mode', mode: values.wantedMode } })
                 }
+
                 // A fresh content script knows nothing about the selectors the open form counts.
                 sendSelectors()
                 actions.setConnectionStatus('connected')
@@ -328,6 +334,7 @@ export const extensionPageToolbarConnectionLogic = kea<extensionPageToolbarConne
                 if (mode !== 'none') {
                     capturePageToolUsed(mode)
                 }
+
                 actions.sendCommand({ tool: 'session', command: { type: 'set-mode', mode } })
             },
             setTab: ({ tabId, tabUrl }) => {
@@ -336,6 +343,7 @@ export const extensionPageToolbarConnectionLogic = kea<extensionPageToolbarConne
                     actions.sendCommand({ tool: 'session', command: { type: 'set-href', href: tabUrl } })
                     return
                 }
+
                 actions.connectPage()
             },
             setSession: ({ signedIn }) => {

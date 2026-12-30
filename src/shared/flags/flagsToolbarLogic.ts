@@ -224,6 +224,7 @@ export const flagsToolbarLogic = kea<flagsToolbarLogicType>([
                     if (!result.ok) {
                         return values.userFlags
                     }
+
                     return result.data
                 },
             },
@@ -420,6 +421,7 @@ export const flagsToolbarLogic = kea<flagsToolbarLogicType>([
                     if (payloadOverride) {
                         actions.setPayloadOverride(flagKey, payloadOverride)
                     }
+
                     clientPostHog.featureFlags.reloadFeatureFlags()
                 }
             },
@@ -433,6 +435,7 @@ export const flagsToolbarLogic = kea<flagsToolbarLogicType>([
                     } else {
                         clientPostHog.featureFlags.overrideFeatureFlags(false)
                     }
+
                     toolbarPosthogJS.capture('toolbar feature flag override removed')
                     actions.checkLocalOverrides()
                     clientPostHog.featureFlags.reloadFeatureFlags()
@@ -474,6 +477,7 @@ export const flagsToolbarLogic = kea<flagsToolbarLogicType>([
                 for (const [key, entry] of Object.entries(data)) {
                     flagValues[key] = entry.value
                 }
+
                 actions.setImpersonatedFlagValues(flagValues)
 
                 // Apply as overrides so the page actually re-renders with these flags
@@ -482,6 +486,7 @@ export const flagsToolbarLogic = kea<flagsToolbarLogicType>([
                     clientPostHog.featureFlags.overrideFeatureFlags({ flags: flagValues })
                     actions.checkLocalOverrides()
                 }
+
                 toolbarPosthogJS.capture('toolbar flags impersonated', { distinct_id: distinctId })
             },
             clearImpersonation: () => {

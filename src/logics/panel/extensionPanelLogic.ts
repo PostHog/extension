@@ -64,10 +64,12 @@ async function fetchSessionUser(uiHost: string): Promise<SessionUserResult> {
     if (status === 401 || status === 403) {
         return { status: 'signed-out' }
     }
+
     const user = data as SessionUser | null
     if (status !== 200 || !user?.team) {
         return { status: 'error' }
     }
+
     return { status: 'signed-in', user }
 }
 
@@ -293,13 +295,16 @@ export const extensionPanelLogic = kea<extensionPanelLogicType>([
                     if (values.uiHost !== uiHost) {
                         return null
                     }
+
                     if (status === 200) {
                         const entitlements = (data as { entitlements?: ToolbarEntitlements } | null)?.entitlements
                         return { status: 'allowed', entitlements: entitlements ?? null }
                     }
+
                     if (status === 401) {
                         return { status: 'signed-out' }
                     }
+
                     return status === 403 ? { status: 'denied' } : { status: 'error' }
                 },
             },
@@ -322,9 +327,11 @@ export const extensionPanelLogic = kea<extensionPanelLogicType>([
                     if (values.uiHost !== uiHost) {
                         return null
                     }
+
                     if (status !== 200 || !data) {
                         return 'error'
                     }
+
                     const project = data as ProjectSettings
                     if (Array.isArray(project.data_attributes)) {
                         actions.setDataAttributes(
@@ -333,6 +340,7 @@ export const extensionPanelLogic = kea<extensionPanelLogicType>([
                             )
                         )
                     }
+
                     return (project.app_urls ?? []).filter(
                         (url): url is string => typeof url === 'string' && url.length > 0
                     )
@@ -431,6 +439,7 @@ export const extensionPanelLogic = kea<extensionPanelLogicType>([
                 actions.retry()
                 return
             }
+
             if (values.hostPermission && Date.now() - (cache.lastRefresh ?? 0) > REFRESH_ON_TAB_CHANGE_MS) {
                 cache.lastRefresh = Date.now()
                 actions.loadSessionUser()
@@ -444,16 +453,19 @@ export const extensionPanelLogic = kea<extensionPanelLogicType>([
             if (sessionUser?.status !== 'signed-in') {
                 return
             }
+
             const { user } = sessionUser
             if (cache.teamId !== undefined && cache.teamId !== user.team.id) {
                 // The entitlements belong to the project that was open before.
                 actions.loadToolbarAccess()
             }
+
             cache.teamId = user.team.id
             if (user.distinct_id && values.usageDataAllowed) {
                 // Evaluates rollout flags for this person, which sends the ID to PostHog.
                 toolbarPosthogJS.identify(user.distinct_id)
             }
+
             actions.loadAuthorizedUrls({ organizationId: user.organization.id, projectId: user.team.project_id })
         },
         switchProject: async ({ teamId }) => {
@@ -466,11 +478,13 @@ export const extensionPanelLogic = kea<extensionPanelLogicType>([
             if (values.uiHost !== uiHost) {
                 return
             }
+
             if (sessionUser.status === 'signed-in' && sessionUser.user.team.id === teamId) {
                 toolbarPosthogJS.capture('toolbar extension project switched')
             } else {
                 actions.setProjectSwitchFailed(true)
             }
+
             cache.teamId = undefined
             actions.loadSessionUserSuccess(sessionUser)
             actions.loadToolbarAccess()
@@ -503,6 +517,7 @@ export const extensionPanelLogic = kea<extensionPanelLogicType>([
             if (panelState.kind === 'checking' || panelState.kind === previous?.kind) {
                 return
             }
+
             // pinned: analytics event name, renaming it breaks the extension adoption insights
             toolbarPosthogJS.capture('toolbar extension panel state', {
                 state: panelState.kind,

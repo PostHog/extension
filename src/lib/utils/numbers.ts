@@ -9,6 +9,7 @@ function validateFractionDigits(maximumFractionDigits: number, fallback: number)
     ) {
         return fallback
     }
+
     return maximumFractionDigits
 }
 
@@ -21,6 +22,7 @@ export function humanFriendlyNumber(
     if (d == null) {
         return '-'
     }
+
     return d.toLocaleString('en-US', {
         maximumFractionDigits: validateFractionDigits(maximumFractionDigits, DEFAULT_DECIMAL_PLACES),
         minimumFractionDigits: validateFractionDigits(minimumFractionDigits, 0),
@@ -43,5 +45,6 @@ export function compactNumber(value: number | null): string {
         magnitude++
         value /= 1000
     }
+
     return magnitude > 0 ? `${value} ${COMPACT_NUMBER_MAGNITUDES[magnitude]}` : value.toString()
 }

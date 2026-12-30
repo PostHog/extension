@@ -16,6 +16,7 @@ export class PageFormSync {
         if (this.adopted?.selectedId === selectedId && this.adopted.revision === revision) {
             return false
         }
+
         this.adopted = { selectedId, revision }
         // A pending edit belongs to the form the page just replaced.
         this.cancel()
@@ -39,6 +40,7 @@ export class PageFormSync {
         if (this.timeout === null) {
             return
         }
+
         this.cancel()
         this.sendForm()
     }

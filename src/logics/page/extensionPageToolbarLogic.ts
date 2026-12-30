@@ -58,6 +58,7 @@ function inspectedElementInfo(meta: ElementWithMetadata | null): InspectedElemen
     if (!meta) {
         return null
     }
+
     return {
         tagName: meta.element.tagName.toLowerCase(),
         actionStep: meta.actionStep ?? null,
@@ -224,6 +225,7 @@ export const extensionPageToolbarLogic = kea<extensionPageToolbarLogicType>([
             if (values.buttonExperimentsVisible) {
                 extensionPageExperimentsLogic.actions.closeExperiments()
             }
+
             extensionPageEventsLogic.findMounted()?.actions.setOpen(mode === 'events')
             // Each tool loads its data the first time it opens, and keeps it while the page tools run.
             const firstOpen = !cache.openedModes.has(mode)
@@ -275,6 +277,7 @@ export const extensionPageToolbarLogic = kea<extensionPageToolbarLogicType>([
                         actionsTabLogic.actions.newAction(element ?? undefined)
                         return
                     }
+
                     extensionPageActionsLogic.actions.handleCommand(command)
                 },
                 flags: (command) => extensionPageFlagsLogic.actions.handleCommand(command),
@@ -294,6 +297,7 @@ export const extensionPageToolbarLogic = kea<extensionPageToolbarLogicType>([
                 if (values.countedSelectors.length === 0) {
                     return
                 }
+
                 clearTimeout(timeout)
                 timeout = setTimeout(actions.recountSelectors, SELECTOR_RECOUNT_DEBOUNCE_MS)
             })

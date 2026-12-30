@@ -25,6 +25,7 @@ const normalizeUrlPath = (urlObj: URL): string => {
     if (urlObj.pathname === '') {
         urlObj.pathname = '/'
     }
+
     return urlObj.toString()
 }
 
@@ -41,6 +42,7 @@ export const resolveHeatmapUrlFilter = (
     if (!trimmed) {
         return null
     }
+
     if (hasWildcard(trimmed)) {
         const segments = trimmed
             .replace(/^\^|\$$/g, '')
@@ -50,15 +52,18 @@ export const resolveHeatmapUrlFilter = (
         const href = segments.join('*')
         return { href, matchType: 'pattern', regex: heatmapUrlPatternToRegex(href) }
     }
+
     const parsed = parseUrl(trimmed)
     const page = heatmapPageUrl(trimmed)
     if (!parsed || !page) {
         return null
     }
+
     if (mode === 'page') {
         const regex = `^${escapeUnescapedRegex(page)}\\/?(\\?.*)?(#.*)?$`
         return { href: regex, matchType: 'pattern', regex }
     }
+
     return { href: normalizeUrlPath(parsed), matchType: 'exact', regex: null }
 }
 
@@ -67,9 +72,11 @@ export function heatmapUrlPatternToRegex(value: string): string {
     if (!normalized.startsWith('^')) {
         normalized = `^${normalized}`
     }
+
     if (!normalized.endsWith('$')) {
         normalized = `${normalized}$`
     }
+
     return Array.from(normalized)
         .map((character, index) => (character === '*' && index > 0 && normalized[index - 1] !== '.' ? '.+' : character))
         .join('')

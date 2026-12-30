@@ -31,6 +31,7 @@ function mockPostHog(validToken: string | null, answerToken: () => Response | Pr
         if (String(url) === TOKEN_URL) {
             return await answerToken()
         }
+
         const authorized = new Headers(init?.headers).get('Authorization') === `Bearer ${validToken}`
         return authorized ? Response.json({ results: [] }) : new Response('{}', { status: 401 })
     })
@@ -49,6 +50,7 @@ describe('signIn', () => {
     const answerConsent = (answer: (authorizeUrl: URL) => string | Promise<string>): void => {
         extension.identity.launchWebAuthFlow.mockImplementation(async ({ url }) => await answer(new URL(url)))
     }
+
     const approve = (authorizeUrl: URL): string =>
         `${extension.identity.getRedirectURL()}?code=the-code&state=${authorizeUrl.searchParams.get('state')}`
 

@@ -150,5 +150,6 @@ type ExtensionBrowserApi = ChromeExtensionApi | FirefoxExtensionApi
 
 // Previews of the panel outside the extension install a fake extension API as `browser`, because every Chrome page already
 // has a `chrome` object of its own.
-export const extensionBrowser = ((globalThis as unknown as { browser?: ExtensionBrowserApi }).browser ??
-    (globalThis as unknown as { chrome: ExtensionBrowserApi }).chrome) as ExtensionBrowserApi
+export const extensionBrowser =
+    (globalThis as unknown as { browser?: ExtensionBrowserApi }).browser ??
+    (globalThis as unknown as { chrome: ExtensionBrowserApi }).chrome

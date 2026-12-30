@@ -59,8 +59,10 @@ function getPosition(
             typeCounts.set(child.tagName, nthOfType)
             positions.set(child, { nthChild, nthOfType })
         }
+
         positionsByParent.set(parent, positions)
     }
+
     return positions.get(element) ?? { nthChild: -1, nthOfType: -1 }
 }
 
@@ -122,6 +124,7 @@ export function buildDOMIndex(pageElements: HTMLElement[]): DOMIndex {
             if (!index.byDataAttr.has(name)) {
                 index.byDataAttr.set(name, new Map())
             }
+
             addToIndex(index.byDataAttr.get(name)!, value, element)
         }
 
@@ -142,9 +145,11 @@ function matchesPosition(fingerprint: ElementFingerprint, eventElement: ElementT
     if (eventElement.nth_child && fingerprint.nthChild !== eventElement.nth_child) {
         return false
     }
+
     if (eventElement.nth_of_type && fingerprint.nthOfType !== eventElement.nth_of_type) {
         return false
     }
+
     return true
 }
 
@@ -161,6 +166,7 @@ function preferPositionMatches(candidates: HTMLElement[], eventElement: ElementT
     if (candidates.length <= 1) {
         return candidates
     }
+
     const positioned = filterByPosition(candidates, eventElement, index)
     return positioned.length ? positioned : candidates
 }
@@ -174,6 +180,7 @@ function getMatchedDataAttribute(
     if (!matchedAttr) {
         return null
     }
+
     const value = eventElement.attributes?.[`attr__${matchedAttr}`]
     return value === undefined ? null : { name: matchedAttr, value }
 }
@@ -230,17 +237,21 @@ function fingerprintMatchesEventElement(
     if (!fingerprint) {
         return false
     }
+
     if (eventElement.tag_name && fingerprint.tagName !== eventElement.tag_name.toLowerCase()) {
         return false
     }
+
     if (eventElement.attr_id && fingerprint.id !== eventElement.attr_id) {
         return false
     }
+
     for (const cls of eventElement.attr_class ?? []) {
         if (cls && !fingerprint.classes.has(cls)) {
             return false
         }
     }
+
     // an id or configured data attribute identifies the ancestor on its own, so DOM drift that
     // shifts sibling positions (cookie banners, injected wrappers) shouldn't kill the match -
     // mirroring elementToSelector, which early-returns on these without position; the id guard
@@ -258,6 +269,7 @@ function textCompatible(capturedText: string, element: HTMLElement): boolean {
     if (!live) {
         return true
     }
+
     return capturedText === live || capturedText.startsWith(live) || live.startsWith(capturedText)
 }
 
@@ -277,12 +289,14 @@ function discriminateCandidates(
             remaining = byHref
         }
     }
+
     if (remaining.length > 1 && capturedText) {
         const byText = remaining.filter((element) => textCompatible(capturedText, element))
         if (byText.length === 1) {
             remaining = byText
         }
     }
+
     return remaining
 }
 
@@ -296,6 +310,7 @@ function resolveMatchedElement(
     if (!useDiscriminators) {
         return chainMatch
     }
+
     const capturedText = normalizeText(eventElement.text)
     if (
         chainMatch &&
@@ -304,6 +319,7 @@ function resolveMatchedElement(
     ) {
         return chainMatch
     }
+
     const pool = walkers.length > 1 ? walkers.map((walker) => walker.candidate) : candidates
     const narrowed = discriminateCandidates(pool, eventElement, capturedText)
     return narrowed.length === 1 ? narrowed[0] : null
@@ -314,9 +330,11 @@ function liveNodeMatchesLevel(node: HTMLElement, level: ElementType, index: DOMI
     if (level.tag_name && (fingerprint?.tagName ?? node.tagName.toLowerCase()) !== level.tag_name.toLowerCase()) {
         return false
     }
+
     if (level.attr_id && node.id !== level.attr_id) {
         return false
     }
+
     return !fingerprint || !node.parentElement || matchesPosition(fingerprint, level)
 }
 
@@ -326,8 +344,10 @@ export function matchIsChainConsistent(element: HTMLElement, chain: ElementType[
         if (!node || !liveNodeMatchesLevel(node, level, index)) {
             return false
         }
+
         node = node.parentElement
     }
+
     return true
 }
 
@@ -393,6 +413,7 @@ export function matchEventToElementUsingIndex(
             ) {
                 return []
             }
+
             return [{ candidate, ancestor: ancestor.parentElement }]
         })
     }

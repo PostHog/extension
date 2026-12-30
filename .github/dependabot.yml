@@ -1,0 +1,39 @@
+version: 2
+
+updates:
+    - package-ecosystem: npm
+      directory: /
+      schedule:
+          interval: weekly
+      # A bad release is usually found within days. Security updates don't wait.
+      cooldown:
+          default-days: 7
+      commit-message:
+          prefix: chore(deps)
+      groups:
+          minor-and-patch:
+              update-types: [minor, patch]
+      ignore:
+          # These have a patch in `patches` for one exact version, so update both by hand.
+          - dependency-name: '@base-ui/*'
+          - dependency-name: dayjs
+          - dependency-name: heatmap.js
+          - dependency-name: html-to-image
+          - dependency-name: kea
+          # pnpm-workspace.yaml pins one React for every package.
+          - dependency-name: react
+          - dependency-name: react-dom
+          - dependency-name: '@types/react'
+          - dependency-name: '@types/react-dom'
+
+    - package-ecosystem: github-actions
+      directory: /
+      schedule:
+          interval: weekly
+      cooldown:
+          default-days: 7
+      commit-message:
+          prefix: chore(deps)
+      groups:
+          actions:
+              patterns: ['*']

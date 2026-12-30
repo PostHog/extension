@@ -22,6 +22,7 @@ async function fetchChromeVersion() {
     if (!response.ok) {
         throw new Error(`The Chrome Web Store answered with ${response.status}`)
     }
+
     return (await response.text()).match(/<updatecheck [^>]*\bversion="([^"]+)"/)?.[1] ?? null
 }
 
@@ -31,9 +32,11 @@ async function fetchFirefoxVersion() {
     if (response.status === 401 || response.status === 404) {
         return null
     }
+
     if (!response.ok) {
         throw new Error(`addons.mozilla.org answered with ${response.status}`)
     }
+
     return (await response.json()).current_version?.version ?? null
 }
 

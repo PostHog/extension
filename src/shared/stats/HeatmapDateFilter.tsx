@@ -96,6 +96,7 @@ function dateLabel({ date_from: from, date_to: to }: CommonFilters): string {
     if (from && isDate.test(from)) {
         return to ? formatDateRange(dayjs(from), dayjs(to)) : `${formatDate(dayjs(from))} to now`
     }
+
     return dateFilterToText(from, to, null, heatmapDateOptions) ?? 'Date range'
 }
 
@@ -108,6 +109,7 @@ export function HeatmapDateFilter({ filters, onChange }: HeatmapDateFilterProps)
         onChange({ ...filters, date_from: dateFrom, date_to: dateTo })
         setOpen(false)
     }
+
     const returnToPresets = (): void => setView('presets')
     const start = from && isDate.test(from) ? dayjs(from).toDate() : new Date()
     const end = to && isDate.test(to) ? dayjs(to).toDate() : new Date()
@@ -119,6 +121,7 @@ export function HeatmapDateFilter({ filters, onChange }: HeatmapDateFilterProps)
                 if (next) {
                     returnToPresets()
                 }
+
                 setOpen(next)
             }}
         >
@@ -164,6 +167,7 @@ export function HeatmapDateFilter({ filters, onChange }: HeatmapDateFilterProps)
                             if (inactive && !active) {
                                 return null
                             }
+
                             return (
                                 <Button
                                     key={key}

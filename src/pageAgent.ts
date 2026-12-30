@@ -143,6 +143,7 @@ function readDebugInfo(posthog: PagePosthog): Promise<PageDebugInfo> {
             finish(null)
             return
         }
+
         const timeout = setTimeout(() => finish(null), SURVEYS_TIMEOUT_MS)
         try {
             getSurveys.call(
@@ -188,6 +189,7 @@ function install(): void {
                     )
                     unsubscribeEvents = typeof unsubscribe === 'function' ? (unsubscribe as () => void) : () => {}
                 }
+
                 return
             }
             case 'unsubscribe-events':
@@ -214,6 +216,7 @@ function install(): void {
                     } else {
                         posthog.featureFlags?.reloadFeatureFlags?.()
                     }
+
                     reply({ kind: 'result', id, ok: true, featureFlags: featureFlagsSnapshot(posthog) })
                 } catch (error) {
                     reply({
@@ -223,6 +226,7 @@ function install(): void {
                         error: error instanceof Error ? error.message : String(error),
                     })
                 }
+
                 return
         }
     }
@@ -231,6 +235,7 @@ function install(): void {
         if (event.source !== window || !isPageAgentRequestMessage(event.data)) {
             return
         }
+
         const { id, request } = event.data
         const posthog = pagePosthog()
         if (posthog) {
@@ -249,10 +254,12 @@ function install(): void {
         if (!posthog || !restore?.applied) {
             return
         }
+
         const current = read(() => posthog.get_property?.('$override_feature_flags') as FlagOverrides, {})
         if (!sameOverrides(current, restore.applied)) {
             return
         }
+
         try {
             posthog.featureFlags?.overrideFeatureFlags?.({ flags: restore.flags })
         } catch {
@@ -265,6 +272,7 @@ function install(): void {
         subscribeToFlags(posthog)
         return
     }
+
     const startedAt = Date.now()
     const interval = setInterval(() => {
         const loaded = pagePosthog()
@@ -272,6 +280,7 @@ function install(): void {
             subscribeToFlags(loaded)
             reply({ kind: 'analytics', id: null, info: analyticsInfo(loaded) })
         }
+
         if (loaded || Date.now() - startedAt > POSTHOG_CHECK_DURATION_MS) {
             clearInterval(interval)
         }

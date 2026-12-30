@@ -25,6 +25,7 @@ export function useScrollSync(): {
                     inner.style.transform = `translateY(${-scrollY}px)`
                 }
             }
+
             rafId = requestAnimationFrame(onFrame)
         }
 

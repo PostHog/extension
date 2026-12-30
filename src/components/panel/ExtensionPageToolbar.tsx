@@ -25,6 +25,7 @@ export function ExtensionPageToolbar(): JSX.Element {
     if (authStatus === 'authenticated') {
         return <ExtensionPageToolbarTools />
     }
+
     if (authStatus === 'signed-out' || authStatus === 'failed') {
         return (
             <Callout tone={failure ? 'warning' : 'info'}>
@@ -41,6 +42,7 @@ export function ExtensionPageToolbar(): JSX.Element {
             </Callout>
         )
     }
+
     return (
         <div data-quill className="flex items-center gap-2 text-muted-foreground text-xs">
             <Spinner />

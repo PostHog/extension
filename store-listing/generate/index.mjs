@@ -45,6 +45,7 @@ const SHOTS = {
             await site.evaluate(([name, props]) => window.posthog.capture(name, props), [event, properties])
             await site.waitForTimeout(700)
         }
+
         await panel.getByRole('button', { name: 'Hide', exact: true }).click()
         await panel.getByText('Hide PostHog properties').click()
         await panel.getByText('Hide PostHog flags').click()

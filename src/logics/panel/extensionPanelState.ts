@@ -49,21 +49,26 @@ function unsupportedPageReason(tabUrl: string | null): UnsupportedPageReason | n
     if (!tabUrl) {
         return 'browser-page'
     }
+
     let parsed: URL
     try {
         parsed = new URL(tabUrl)
     } catch {
         return 'browser-page'
     }
+
     if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
         return 'browser-page'
     }
+
     if (parsed.protocol === 'http:' && !LOOPBACK_HOSTNAMES.has(parsed.hostname)) {
         return 'insecure-page'
     }
+
     if (EXTENSION_STORE_HOSTNAMES.has(parsed.hostname)) {
         return 'extension-store'
     }
+
     return null
 }
 
@@ -71,15 +76,18 @@ export function getExtensionPanelState(inputs: ExtensionPanelInputs): ExtensionP
     if (inputs.tabUrl === undefined) {
         return { kind: 'checking' }
     }
+
     const reason = unsupportedPageReason(inputs.tabUrl)
     if (reason || !inputs.tabUrl) {
         return { kind: 'unsupported-page', reason: reason ?? 'browser-page' }
     }
+
     const origin = new URL(inputs.tabUrl).origin
 
     if (inputs.hostPermission === null) {
         return { kind: 'checking' }
     }
+
     if (!inputs.hostPermission) {
         return { kind: 'host-permission-needed' }
     }
@@ -87,9 +95,11 @@ export function getExtensionPanelState(inputs: ExtensionPanelInputs): ExtensionP
     if (!inputs.sessionStatus) {
         return { kind: 'checking' }
     }
+
     if (inputs.sessionStatus === 'signed-out') {
         return { kind: 'signed-out' }
     }
+
     if (inputs.sessionStatus === 'error') {
         return { kind: 'error' }
     }
@@ -97,12 +107,15 @@ export function getExtensionPanelState(inputs: ExtensionPanelInputs): ExtensionP
     if (!inputs.toolbarAccess) {
         return { kind: 'checking' }
     }
+
     if (inputs.toolbarAccess.status === 'signed-out') {
         return { kind: 'signed-out' }
     }
+
     if (inputs.toolbarAccess.status === 'denied') {
         return { kind: 'no-toolbar-access' }
     }
+
     if (inputs.toolbarAccess.status === 'error') {
         return { kind: 'error' }
     }
@@ -110,13 +123,16 @@ export function getExtensionPanelState(inputs: ExtensionPanelInputs): ExtensionP
     if (inputs.authorizedUrls === null) {
         return { kind: 'checking' }
     }
+
     if (inputs.authorizedUrls === 'error') {
         return { kind: 'error' }
     }
+
     if (!checkUrlIsAuthorized(inputs.tabUrl, inputs.authorizedUrls)) {
         // Only a website the user owns belongs in the list, so the PostHog app never asks to be added to it.
         return origin === inputs.uiHost ? { kind: 'posthog-app' } : { kind: 'unauthorized-url', origin }
     }
+
     return { kind: 'ready', origin }
 }
 
@@ -125,6 +141,7 @@ export function openableAuthorizedUrls(authorizedUrls: string[] | 'error' | null
     if (!Array.isArray(authorizedUrls)) {
         return []
     }
+
     const urls = authorizedUrls.filter((url) => !url.includes('*') && isAbsoluteUrl(url))
     return [...new Set(urls)]
 }

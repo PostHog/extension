@@ -287,6 +287,7 @@ export const extensionPageExperimentsLogic = kea<extensionPageExperimentsLogicTy
                     } else {
                         tab.selectExperiment(command.id)
                     }
+
                     return
                 case 'set-experiment-form':
                     tab.setExperimentFormValues(command.form)
@@ -300,6 +301,7 @@ export const extensionPageExperimentsLogic = kea<extensionPageExperimentsLogicTy
                         restoreOriginalHtmlState(values.experimentForm.original_html_state)
                         return
                     }
+
                     tab.selectVariant(command.variant)
                     tab.applyVariant(command.variant)
                     return
@@ -329,6 +331,7 @@ export const extensionPageExperimentsLogic = kea<extensionPageExperimentsLogicTy
                     if (element) {
                         tab.inspectElementSelected(element, command.variant, command.index, command.selector)
                     }
+
                     return
                 }
                 case 'save-experiment':

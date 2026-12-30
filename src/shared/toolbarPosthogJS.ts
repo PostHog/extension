@@ -62,6 +62,7 @@ const initResult = posthog.init(
 if (!initResult) {
     throw new Error('Failed to initialize PostHog toolbar instance')
 }
+
 export const toolbarPosthogJS = initResult
 
 /** Until this is called with `true`, posthog-js sends nothing at all. */

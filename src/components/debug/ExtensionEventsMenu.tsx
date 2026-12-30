@@ -31,6 +31,7 @@ export function ExtensionEventsMenu(): JSX.Element {
     if (!eventsState) {
         return <ExtensionToolLoading />
     }
+
     const { rows, totalCount, filteredCount, isPaused, bufferedCount } = eventsState
     const pinnedRows = rows.filter((row) => row.pinned)
     const unpinnedRows = rows.filter((row) => !row.pinned)

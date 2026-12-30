@@ -40,6 +40,7 @@ export function SelectorElement({ element, depth, selected, onChange }: Selector
             </Button>
         )
     }
+
     return (
         <div className="whitespace-pre-wrap wrap-anywhere">
             {'  '.repeat(depth)}&lt;{part('tag', element.tag_name)}
@@ -49,9 +50,11 @@ export function SelectorElement({ element, depth, selected, onChange }: Selector
                 if (name === 'style' || name === 'value' || (name === 'id' && element.attr_id)) {
                     return null
                 }
+
                 if (!value) {
                     return <span key={key}>{` ${name}=""`}</span>
                 }
+
                 const parts = name === 'class' ? value.split(/\s+/).filter(Boolean) : [value]
                 return (
                     <Fragment key={key}>

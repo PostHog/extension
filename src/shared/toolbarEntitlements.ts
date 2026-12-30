@@ -23,6 +23,7 @@ export function toolbarFeatureGateStatus(
     if (!rolloutEnabled) {
         return 'available'
     }
+
     if (entitlementsLoading) {
         return 'checking'
     }
@@ -31,5 +32,6 @@ export function toolbarFeatureGateStatus(
     if (entitled === true) {
         return 'available'
     }
+
     return entitled === false ? 'locked' : 'unknown'
 }

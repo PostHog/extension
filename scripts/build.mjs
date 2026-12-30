@@ -101,6 +101,7 @@ function copyStaticFiles() {
         fs.mkdirSync(path.dirname(path.join(outDir, icon)), { recursive: true })
         fs.copyFileSync(path.join(root, 'public', icon), path.join(outDir, icon))
     }
+
     const manifest = { ...buildManifest(version, 'chrome'), key: STORE_PUBLIC_KEY }
     fs.writeFileSync(path.join(outDir, 'manifest.json'), toJson(manifest))
 }
@@ -145,7 +146,7 @@ const firefoxFolderPlugin = {
 
 const contexts = await Promise.all(
     builds.map((options) =>
-        context(watch ? { ...options, plugins: [...options.plugins, firefoxFolderPlugin] } : options)
+        context(watch ? { ...options, plugins: [...(options.plugins ?? []), firefoxFolderPlugin] } : options)
     )
 )
 if (watch) {
@@ -156,6 +157,7 @@ if (watch) {
     } finally {
         await Promise.all(contexts.map((build) => build.dispose()))
     }
+
     writeFirefoxFolder()
     writeZip('chrome', outDir)
     writeZip('firefox', firefoxDir)

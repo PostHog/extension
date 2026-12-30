@@ -6,6 +6,7 @@ function positionIn(e: MouseEvent, container?: HTMLElement | null): MousePositio
     if (!container) {
         return { x: e.clientX, y: e.clientY }
     }
+
     const rect = container.getBoundingClientRect()
     const x = e.clientX - rect.left
     const y = e.clientY - rect.top

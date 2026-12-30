@@ -44,6 +44,7 @@ function parseSessionKey(value: unknown): SessionKey | null {
     if (!isRecord(value) || typeof value.uiHost !== 'string' || !Number.isSafeInteger(value.teamId)) {
         return null
     }
+
     return canonicalizeUiHost(value.uiHost) === value.uiHost
         ? { uiHost: value.uiHost, teamId: value.teamId as number }
         : null
@@ -59,6 +60,7 @@ function parseBinding(value: unknown): TabBinding | null {
     if (!project || typeof uiHost !== 'string' || canonicalizeUiHost(uiHost) !== uiHost || typeof origin !== 'string') {
         return null
     }
+
     return { tabId: value.tabId as number, origin, uiHost, project }
 }
 
@@ -66,6 +68,7 @@ function isFormField(field: unknown): field is FormField {
     if (!isRecord(field) || typeof field.name !== 'string') {
         return false
     }
+
     return (
         typeof field.value === 'string' ||
         [field.base64, field.contentType, field.fileName].every((part) => typeof part === 'string')
@@ -76,6 +79,7 @@ function isRequestBody(body: unknown): body is ApiRequestBody {
     if (!isRecord(body)) {
         return false
     }
+
     return body.kind === 'json'
         ? typeof body.json === 'string'
         : body.kind === 'form' && Array.isArray(body.fields) && body.fields.every(isFormField)

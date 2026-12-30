@@ -96,7 +96,7 @@ export type screenshotUploadLogicType = MakeLogicType<
 
 export const screenshotUploadLogic = kea<screenshotUploadLogicType>([
     path(['toolbar', 'screenshot-upload', 'screenshotUploadLogic']),
-    props({} as ScreenshotUploadLogicProps),
+    props({}),
 
     actions({
         setEventName: (name: string) => ({ name }),
@@ -140,6 +140,7 @@ export const screenshotUploadLogic = kea<screenshotUploadLogicType>([
                     if (!query.trim()) {
                         return []
                     }
+
                     await breakpoint(300)
                     const result = await toolbarApi.eventDefinitions.search(query, {
                         context: 'search_event_definitions',
@@ -149,6 +150,7 @@ export const screenshotUploadLogic = kea<screenshotUploadLogicType>([
                     if (!result.ok) {
                         return []
                     }
+
                     return result.data.results ?? []
                 },
             },
@@ -166,6 +168,7 @@ export const screenshotUploadLogic = kea<screenshotUploadLogicType>([
                     if (!previewResponse.ok) {
                         throw new ToolbarRequestError('Failed to read screenshot preview', previewResponse.status)
                     }
+
                     const blob = await previewResponse.blob()
                     const { mediaId } = await uploadScreenshot(blob)
                     breakpoint()

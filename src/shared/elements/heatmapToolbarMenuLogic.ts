@@ -88,7 +88,7 @@ const AREA_TARGET_SELECTOR = [
 ].join(', ')
 
 export function resolveAreaTarget(target: HTMLElement): HTMLElement {
-    return (target.closest(AREA_TARGET_SELECTOR) as HTMLElement | null) ?? target
+    return target.closest<HTMLElement>(AREA_TARGET_SELECTOR) ?? target
 }
 
 // area candidates smaller than this are noise - tiny elements stay reachable via the
@@ -106,17 +106,20 @@ export function computeAreaCandidates(): HTMLElement[] {
     const visibilityCache = new WeakMap<HTMLElement, boolean>()
     const byRectKey = new Map<string, { element: HTMLElement; area: number }>()
 
-    for (const element of collectAllElementsDeep('*', document) as HTMLElement[]) {
+    for (const element of collectAllElementsDeep('*', document)) {
         if (isInToolbarRoot(element) || !element.matches(`${AREA_TARGET_SELECTOR}, div`)) {
             continue
         }
+
         const rect = element.getBoundingClientRect()
         if (rect.width < AREA_CANDIDATE_MIN_WIDTH_PX || rect.height < AREA_CANDIDATE_MIN_HEIGHT_PX) {
             continue
         }
+
         if (!elementIsVisible(element, visibilityCache)) {
             continue
         }
+
         const key = `${Math.round(rect.top)}:${Math.round(rect.left)}:${Math.round(rect.width)}:${Math.round(rect.height)}`
         // document order visits parents before children, so the last write per rect key
         // keeps the deepest element of a zero-layout wrapper chain
@@ -150,12 +153,14 @@ export function stepAreaCandidate(anchor: HTMLElement, candidate: HTMLElement, d
         while (next && next !== document.body && rectsMatch(next.getBoundingClientRect(), candidateRect)) {
             next = getParent(next)
         }
+
         return next && next !== document.body && next !== document.documentElement ? next : candidate
     }
 
     if (candidate === anchor) {
         return candidate
     }
+
     // pointer hover keeps the anchor a descendant of the candidate, so the way down is
     // the chain from the anchor up to just below the candidate; hovering an overlapping
     // candidate box can break that, in which case the guard below makes "down" a no-op
@@ -165,13 +170,16 @@ export function stepAreaCandidate(anchor: HTMLElement, candidate: HTMLElement, d
         path.push(current)
         current = getParent(current)
     }
+
     if (current !== candidate || path.length === 0) {
         return candidate
     }
+
     let index = path.length - 1
     while (index > 0 && rectsMatch(path[index].getBoundingClientRect(), candidateRect)) {
         index--
     }
+
     return path[index]
 }
 
@@ -206,6 +214,7 @@ export function buildElementStatsProperties(
             type: PropertyFilterType.Element,
         })
     }
+
     return properties
 }
 
@@ -222,8 +231,10 @@ export function isInFixedContainer(element: HTMLElement): boolean {
         if (position === 'fixed' || position === 'sticky') {
             return true
         }
+
         current = getParent(current)
     }
+
     return false
 }
 
@@ -235,8 +246,10 @@ function containsInComposedTree(container: HTMLElement, element: HTMLElement): b
         if (current === container) {
             return true
         }
+
         current = getParent(current)
     }
+
     return false
 }
 
@@ -244,8 +257,9 @@ function findElementBySelector(selector: string | null): HTMLElement | null {
     if (!selector) {
         return null
     }
+
     try {
-        return document.querySelector(selector) as HTMLElement | null
+        return document.querySelector<HTMLElement>(selector)
     } catch {
         // toolbar-derived selectors are not guaranteed to be valid querySelector input
         return null
@@ -969,6 +983,7 @@ export const heatmapToolbarMenuLogic = kea<heatmapToolbarMenuLogicType>([
                     if (!result.ok) {
                         throw new ToolbarRequestError('Error loading HeatMap data!', result.status)
                     }
+
                     // A 2xx body without a results array is a contract violation - a real bug.
                     if (!Array.isArray(result.data.results)) {
                         throw new Error('Error loading HeatMap data!')
@@ -984,7 +999,7 @@ export const heatmapToolbarMenuLogic = kea<heatmapToolbarMenuLogicType>([
                             : result.data.results || [],
                         next: result.data.next,
                         previous: result.data.previous,
-                    } as PaginatedResponse<ElementsEventType>
+                    }
                 },
             },
         ],
@@ -1096,6 +1111,7 @@ export const heatmapToolbarMenuLogic = kea<heatmapToolbarMenuLogicType>([
                 actions.updateAreaBounds()
             }
         }
+
         return {
             viewportRange: () => {
                 actions.maybeLoadHeatmap()
@@ -1189,6 +1205,7 @@ export const heatmapToolbarMenuLogic = kea<heatmapToolbarMenuLogicType>([
                                 fallbackMatchedCount += 1
                             }
                         }
+
                         if (identity) {
                             matchedElementByIdentity.set(identity, matched?.element ?? null)
                         }
@@ -1200,6 +1217,7 @@ export const heatmapToolbarMenuLogic = kea<heatmapToolbarMenuLogicType>([
                         } else {
                             inconsistentClicks += event.count
                         }
+
                         const trimmed = trimElement(matched.element, { cursorPointerCache })
                         // the server already filters chains by the area selector, but chains can
                         // match DOM nodes outside the chosen area (stale markup, repeated
@@ -1261,6 +1279,7 @@ export const heatmapToolbarMenuLogic = kea<heatmapToolbarMenuLogicType>([
                 actions.setHrefMatchType(urlFilter?.matchType ?? 'exact')
                 actions.setDataHref(urlFilter?.href ?? '')
             }
+
             actions.loadAllEnabled()
             flagsToolbarLogic.actions.getUserFlags()
             toolbarPosthogJS.capture('toolbar mode triggered', { mode: 'heatmap', enabled: true })
@@ -1272,11 +1291,13 @@ export const heatmapToolbarMenuLogic = kea<heatmapToolbarMenuLogicType>([
             if (values.areaSelectionActive) {
                 actions.cancelAreaSelection()
             }
+
             // route the clear through the one action whose listener owns the
             // "filter null => pushed bounds null" invariant
             if (values.heatmapAreaFilter) {
                 actions.setHeatmapAreaFilter(null, null)
             }
+
             toolbarPosthogJS.capture('toolbar mode triggered', { mode: 'heatmap', enabled: false })
         },
 
@@ -1294,6 +1315,7 @@ export const heatmapToolbarMenuLogic = kea<heatmapToolbarMenuLogicType>([
             if (!areaHoverAnchor || !areaHoverElement) {
                 return
             }
+
             const next = stepAreaCandidate(areaHoverAnchor, areaHoverElement, direction)
             if (next !== areaHoverElement) {
                 actions.setAreaHoverCandidate(next)
@@ -1329,6 +1351,7 @@ export const heatmapToolbarMenuLogic = kea<heatmapToolbarMenuLogicType>([
             } else {
                 actions.setHeatmapBoundsFilter(null)
             }
+
             // apply the containment check to the already-loaded stats immediately so the
             // selection feels instant, then fetch the server-filtered data
             actions.processElements('toggle')
@@ -1344,6 +1367,7 @@ export const heatmapToolbarMenuLogic = kea<heatmapToolbarMenuLogicType>([
             if (!filter) {
                 return
             }
+
             const resolved = resolveAreaElement(filter)
             if (!resolved) {
                 // the node is gone and the selector no longer matches anything; clear the
@@ -1357,11 +1381,13 @@ export const heatmapToolbarMenuLogic = kea<heatmapToolbarMenuLogicType>([
                 })
                 return
             }
+
             if (resolved !== filter.element) {
                 // a re-render replaced the node; follow it via the stored selector
                 actions.rebindAreaElement(resolved)
                 return
             }
+
             actions.setHeatmapBoundsFilter(computeAreaBounds(filter.element))
         },
 
@@ -1406,14 +1432,17 @@ export const heatmapToolbarMenuLogic = kea<heatmapToolbarMenuLogicType>([
                 actions.setHrefMatchType('exact')
                 actions.setDataHref(href)
             }
+
             // the area filter describes an element on the page it was picked on; carrying it
             // across navigation would filter the new page by the old page's selector and bounds
             if (values.areaSelectionActive) {
                 actions.cancelAreaSelection()
             }
+
             if (values.heatmapAreaFilter) {
                 actions.setHeatmapAreaFilter(null, null)
             }
+
             actions.maybeLoadClickmap()
         },
 
@@ -1423,6 +1452,7 @@ export const heatmapToolbarMenuLogic = kea<heatmapToolbarMenuLogicType>([
                 actions.setHrefMatchType(urlFilter?.matchType ?? 'exact')
                 actions.setDataHref(urlFilter?.href ?? '')
             }
+
             actions.maybeLoadClickmap()
         },
         setCommonFilters: () => {
@@ -1493,6 +1523,7 @@ export const heatmapToolbarMenuLogic = kea<heatmapToolbarMenuLogicType>([
             if (!values.clickmapsEnabled) {
                 return
             }
+
             actions.setIsRefreshing(true)
             invalidatePageElementsCache(cache as ElementProcessingCache)
             actions.processElements('refresh')
@@ -1502,6 +1533,7 @@ export const heatmapToolbarMenuLogic = kea<heatmapToolbarMenuLogicType>([
             if (filters.type) {
                 actions.resetHeatmapData()
             }
+
             actions.maybeLoadHeatmap()
         },
     })),
@@ -1532,6 +1564,7 @@ export const heatmapToolbarMenuLogic = kea<heatmapToolbarMenuLogicType>([
                 if (debounceTimer) {
                     clearTimeout(debounceTimer)
                 }
+
                 debounceTimer = setTimeout(() => {
                     invalidatePageElementsCache(cache as ElementProcessingCache)
                     invalidateZoomCache()
@@ -1539,11 +1572,13 @@ export const heatmapToolbarMenuLogic = kea<heatmapToolbarMenuLogicType>([
                     if (values.areaSelectionActive) {
                         actions.setAreaCandidates(computeAreaCandidates())
                     }
+
                     // layout shifts move the filtered area; this also re-resolves or clears
                     // the filter when the picked node was replaced by a re-render
                     if (values.heatmapAreaFilter) {
                         actions.updateAreaBounds()
                     }
+
                     debounceTimer = null
                 }, 500)
             })
@@ -1559,6 +1594,7 @@ export const heatmapToolbarMenuLogic = kea<heatmapToolbarMenuLogicType>([
                 if (debounceTimer) {
                     clearTimeout(debounceTimer)
                 }
+
                 mutationObserver.disconnect()
             }
         }, 'mutationObserver')
@@ -1572,10 +1608,12 @@ export const heatmapToolbarMenuLogic = kea<heatmapToolbarMenuLogicType>([
                 if (!values.areaSelectionActive) {
                     return
                 }
+
                 const target = e.target as HTMLElement | null
                 if (!target || isToolbarElement(target)) {
                     return
                 }
+
                 // moving the mouse resets any arrow-key refinement to the new hover's snap
                 actions.setAreaHover(target, resolveAreaTarget(target))
             }
@@ -1584,10 +1622,12 @@ export const heatmapToolbarMenuLogic = kea<heatmapToolbarMenuLogicType>([
                 if (!values.areaSelectionActive) {
                     return
                 }
+
                 const target = e.target as HTMLElement | null
                 if (!target || isToolbarElement(target)) {
                     return
                 }
+
                 e.preventDefault()
                 e.stopPropagation()
                 // the highlighted candidate, not the click target: arrow keys may have
@@ -1599,6 +1639,7 @@ export const heatmapToolbarMenuLogic = kea<heatmapToolbarMenuLogicType>([
                 if (!values.areaSelectionActive || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) {
                     return
                 }
+
                 // The shadow host hides the focused control from document listeners.
                 const composedTarget = e.composedPath()[0]
                 if (
@@ -1610,6 +1651,7 @@ export const heatmapToolbarMenuLogic = kea<heatmapToolbarMenuLogicType>([
                 ) {
                     return
                 }
+
                 // arrows refine the selection, so they must not scroll the page mid-pick
                 e.preventDefault()
                 e.stopPropagation()
@@ -1664,9 +1706,11 @@ export function dedupeByChainIdentity(events: ElementsEventType[]): ElementsEven
         if (seen.has(identity)) {
             continue
         }
+
         seen.add(identity)
         deduped.push(event)
     }
+
     return deduped
 }
 

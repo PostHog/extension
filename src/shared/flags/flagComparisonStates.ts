@@ -11,6 +11,7 @@ export function comparisonStates(flag: FlagInfo): ComparisonState[] {
     if (flag.variants.length === 0) {
         return [off, { value: true, label: 'On' }]
     }
+
     return [off, ...flag.variants.map((variant) => ({ value: variant.key, label: variant.key }))]
 }
 

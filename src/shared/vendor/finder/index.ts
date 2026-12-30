@@ -123,9 +123,11 @@ export function finder(input: Element, options?: Partial<Options>): string {
     if (input.nodeType !== Node.ELEMENT_NODE) {
         throw new Error(`Can't generate CSS selector for non-element node type.`)
     }
+
     if (input.tagName.toLowerCase() === 'html') {
         return 'html'
     }
+
     const defaults: Options = {
         root: document.body,
         idName: idName,
@@ -152,8 +154,10 @@ export function finder(input: Element, options?: Partial<Options>): string {
             if (!fPath) {
                 throw new Error(`Timeout: Can't find a unique selector after ${config.timeoutMs}ms`)
             }
+
             return selector(fPath)
         }
+
         count++
         if (unique(candidate, rootDocument)) {
             foundPath = candidate
@@ -171,6 +175,7 @@ export function finder(input: Element, options?: Partial<Options>): string {
         if (fPath) {
             return selector(fPath)
         }
+
         throw new Error(`Selector was not found.`)
     }
 
@@ -179,6 +184,7 @@ export function finder(input: Element, options?: Partial<Options>): string {
     if (optimized.length > 0) {
         return selector(optimized[0])
     }
+
     return selector(foundPath)
 }
 
@@ -192,6 +198,7 @@ function* search(input: Element, config: Options, rootDocument: Element | Docume
         for (const node of level) {
             node.level = i
         }
+
         stack.push(level)
         current = current.parentElement
         i++
@@ -215,6 +222,7 @@ function* search(input: Element, config: Options, rootDocument: Element | Docume
             for (const candidate of paths) {
                 yield candidate
             }
+
             paths = []
         }
     }
@@ -232,12 +240,15 @@ function wordLike(name: string): boolean {
             if (word.length <= 2) {
                 return false
             }
+
             if (/[^aeiou]{4,}/i.test(word)) {
                 return false
             }
         }
+
         return true
     }
+
     return false
 }
 
@@ -309,8 +320,10 @@ function selector(path: Knot[]): string {
         } else {
             query = `${path[i].name} ${query}`
         }
+
         node = path[i]
     }
+
     return query
 }
 
@@ -327,10 +340,12 @@ function indexOf(input: Element, tagName?: string): number | undefined {
     if (!parent) {
         return undefined
     }
+
     let child = parent.firstChild
     if (!child) {
         return undefined
     }
+
     let i = 0
     while (child) {
         if (
@@ -339,11 +354,14 @@ function indexOf(input: Element, tagName?: string): number | undefined {
         ) {
             i++
         }
+
         if (child === input) {
             break
         }
+
         child = child.nextSibling
     }
+
     return i
 }
 
@@ -355,8 +373,9 @@ function fallback(input: Element, rootDocument: Element | Document): Knot[] | un
         const tagName = current.tagName.toLowerCase()
         const index = indexOf(current, tagName)
         if (index === undefined) {
-            return
+            return undefined
         }
+
         path.push({
             name: nthOfType(tagName, index),
             penalty: NaN,
@@ -365,15 +384,19 @@ function fallback(input: Element, rootDocument: Element | Document): Knot[] | un
         current = current.parentElement
         i++
     }
+
     if (unique(path, rootDocument)) {
         return path
     }
+
+    return undefined
 }
 
 function nthChild(tagName: string, index: number): string {
     if (tagName === 'html') {
         return 'html'
     }
+
     return `${tagName}:nth-child(${index})`
 }
 
@@ -381,6 +404,7 @@ function nthOfType(tagName: string, index: number): string {
     if (tagName === 'html') {
         return 'html'
     }
+
     return `${tagName}:nth-of-type(${index})`
 }
 
@@ -398,9 +422,11 @@ function findRootDocument(rootNode: Element | Document, defaults: Options): Elem
     if (rootNode.nodeType === Node.DOCUMENT_NODE) {
         return rootNode
     }
+
     if (rootNode === defaults.root) {
-        return rootNode.ownerDocument as Document
+        return rootNode.ownerDocument
     }
+
     return rootNode
 }
 
@@ -429,6 +455,7 @@ function* optimize(
             if (elapsedTimeMs > config.timeoutMs) {
                 return
             }
+
             const newPath = [...path]
             newPath.splice(i, 1)
             if (unique(newPath, rootDocument) && rootDocument.querySelector(selector(newPath)) === input) {

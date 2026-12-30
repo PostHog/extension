@@ -9,7 +9,7 @@ const FUSE_DEFAULTS = {
 }
 
 export function createFuse<T>(items: T[], options: IFuseOptions<T>): FuseClass<T> {
-    return new FuseClass<T>(items, { ...FUSE_DEFAULTS, ...options } as IFuseOptions<T>)
+    return new FuseClass<T>(items, { ...FUSE_DEFAULTS, ...options })
 }
 
 export type FuseSearch<T> = (items: T[], term: string) => T[]
@@ -24,6 +24,7 @@ export function createFuseSearch<T>(keys: (keyof T & string)[]): FuseSearch<T> {
         if (!trimmed) {
             return items
         }
+
         fuse.setCollection(items)
         return fuse.search(trimmed).map((r) => r.item)
     }

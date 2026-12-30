@@ -13,6 +13,7 @@ export function lockStorage(): Promise<void> {
     if ('sidebarAction' in extensionBrowser) {
         return Promise.resolve()
     }
+
     locked ??= extensionBrowser.storage.local.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' })
     return locked
 }
@@ -25,6 +26,7 @@ export async function readPrivate(key: string): Promise<unknown> {
     if (!('sidebarAction' in extensionBrowser)) {
         return (await extensionBrowser.storage.local.get(key))[key]
     }
+
     return await inObjectStore('readonly', (store) => store.get(key))
 }
 
@@ -34,6 +36,7 @@ export async function writePrivate(key: string, value: unknown): Promise<void> {
         await extensionBrowser.storage.local.set({ [key]: value })
         return
     }
+
     await inObjectStore('readwrite', (store) => store.put(value, key))
 }
 

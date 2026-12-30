@@ -237,6 +237,7 @@ export const extensionPageFlagsLogic = kea<extensionPageFlagsLogicType>([
                 const variants = posthog.featureFlags.getFlagVariants()
                 flags.setFeatureFlagValueFromPostHogClient(Object.keys(variants), variants)
             }
+
             flags.getUserFlags()
             flags.checkLocalOverrides()
         },
@@ -260,16 +261,19 @@ export const extensionPageFlagsLogic = kea<extensionPageFlagsLogicType>([
                     actions.setComparison(null)
                     return
                 }
+
                 restoreFlagsOnUnload(null)
                 const captures: FlagComparisonCapture[] = []
                 // One at a time, because each conversion holds a decoded full-page image and its canvas.
                 for (const capture of comparison.captures) {
                     captures.push({ ...capture, url: await jpegDataUrl(capture.url, COMPARISON_MAX_WIDTH) })
                 }
+
                 if (captures.reduce((length, { url }) => length + url.length, 0) > COMPARISON_MAX_MESSAGE_LENGTH) {
                     actions.setComparisonError('captures_too_large')
                     return
                 }
+
                 actions.setComparison({ ...comparison, captures })
             } catch {
                 actions.setComparisonError('capture_failed')
@@ -289,8 +293,10 @@ export const extensionPageFlagsLogic = kea<extensionPageFlagsLogicType>([
                 if (command.type !== 'compare-flag') {
                     actions.finishRefusedMutation()
                 }
+
                 return
             }
+
             switch (command.type) {
                 case 'set-flag-override':
                     flags.setOverriddenUserFlag(command.flagKey, command.value)
@@ -305,6 +311,7 @@ export const extensionPageFlagsLogic = kea<extensionPageFlagsLogicType>([
                         // Invalid JSON never reaches the page's posthog-js, so the change ends here with its error.
                         actions.finishRefusedMutation()
                     }
+
                     return
                 case 'clear-flag-overrides':
                     flags.clearAllOverrides()
@@ -324,9 +331,11 @@ export const extensionPageFlagsLogic = kea<extensionPageFlagsLogicType>([
                     if (!flag) {
                         return
                     }
+
                     if (values.posthog) {
                         restoreFlagsOnUnload(readFlagOverrides(values.posthog) ?? {})
                     }
+
                     actions.compareFlag(flag)
                     return
                 }

@@ -46,29 +46,28 @@ function toElementsChain(element: HTMLElement): ElementType[] {
         chain.push(currentElement)
         currentElement = currentElement.parentElement
     }
-    return chain.map(
-        (element, index) =>
-            ({
-                attr_class: element.getAttribute('class')?.split(' '),
-                attr_id: element.getAttribute('id') || undefined,
 
-                attributes: Array.from(element.attributes).reduce(
-                    (acc, attr) => {
-                        if (!acc[attr.name]) {
-                            acc[attr.name] = attr.value
-                        } else {
-                            acc[attr.name] += ` ${attr.value}`
-                        }
-                        return acc
-                    },
-                    {} as Record<string, string>
-                ),
+    return chain.map((element, index) => ({
+        attr_class: element.getAttribute('class')?.split(' '),
+        attr_id: element.getAttribute('id') || undefined,
 
-                href: element.getAttribute('href') || undefined,
-                tag_name: element.tagName.toLowerCase(),
-                text: index === 0 ? element.innerText : undefined,
-            }) as ElementType
-    )
+        attributes: Array.from(element.attributes).reduce(
+            (acc, attr) => {
+                if (!acc[attr.name]) {
+                    acc[attr.name] = attr.value
+                } else {
+                    acc[attr.name] += ` ${attr.value}`
+                }
+
+                return acc
+            },
+            {} as Record<string, string>
+        ),
+
+        href: element.getAttribute('href') || undefined,
+        tag_name: element.tagName.toLowerCase(),
+        text: index === 0 ? element.innerText : undefined,
+    }))
 }
 
 export interface actionsTabLogicValues {
@@ -368,6 +367,7 @@ export const actionsTabLogic = kea<actionsTabLogicType>([
                     if (!values.allActions.find((action) => action.name === proposedName)) {
                         return proposedName
                     }
+
                     return findUniqueActionName(baseName, index + 1)
                 }
 
@@ -390,6 +390,7 @@ export const actionsTabLogic = kea<actionsTabLogicType>([
                     // Throwing makes the form report a failure instead of a successful submit.
                     throw new Error(result.error.detail)
                 }
+
                 const response = result.data
                 breakpoint() // guard against stale async after unmount
 
@@ -423,6 +424,7 @@ export const actionsTabLogic = kea<actionsTabLogicType>([
                 if (editingSelector === null) {
                     return null
                 }
+
                 const selector = actionForm.steps?.[editingSelector].selector
                 return selector || null
             },
@@ -433,6 +435,7 @@ export const actionsTabLogic = kea<actionsTabLogicType>([
                 if (editingSelector === null) {
                     return []
                 }
+
                 return elementChains[editingSelector] || []
             },
         ],
@@ -461,6 +464,7 @@ export const actionsTabLogic = kea<actionsTabLogicType>([
                         automaticCreationIncludedPropertyKeys
                     )
                 }
+
                 return allActions.find((a) => a.id === selectedActionId) || null
             },
         ],
@@ -506,6 +510,7 @@ export const actionsTabLogic = kea<actionsTabLogicType>([
                 if (steps && steps[index]) {
                     steps[index].selector = selector
                 }
+
                 actions.setActionFormValue('steps', steps)
             }
         },

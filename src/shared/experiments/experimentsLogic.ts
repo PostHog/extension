@@ -112,6 +112,7 @@ export const experimentsLogic = kea<experimentsLogicType>([
                     if (!result.ok || !Array.isArray(result.data.results)) {
                         return values.allExperiments
                     }
+
                     return result.data.results
                 },
                 updateExperiment: ({ experiment }: { experiment: WebExperiment }) => {

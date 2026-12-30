@@ -82,6 +82,7 @@ export class PageToolbarHost {
             if (!isPageToolbarRequest(message)) {
                 return
             }
+
             if ('tool' in message) {
                 void this.starting?.then(() => {
                     if (this.unmountLogics) {
@@ -90,6 +91,7 @@ export class PageToolbarHost {
                 })
                 return
             }
+
             this.queueStart(message.session, message.href, [port])
         })
         port.onDisconnect.addListener(() => {
@@ -115,6 +117,7 @@ export class PageToolbarHost {
                 if (mode && mode !== 'none') {
                     extensionPageToolbarLogic.actions.setMode(mode)
                 }
+
                 ports.forEach((port) => this.postFullState(port))
             })
     }
@@ -126,6 +129,7 @@ export class PageToolbarHost {
             extensionPageToolbarLogic.actions.handleCommand({ tool: 'session', command: { type: 'set-href', href } })
             return
         }
+
         this.stop()
         const pageAnalytics = await requestPageAnalytics()
         this.posthogBridge = pageAnalytics
@@ -149,6 +153,7 @@ export class PageToolbarHost {
             // mounted. A fresh context makes the next start use the new session.
             this.resetLogics()
         }
+
         this.uiHost = session.uiHost
         this.wasAuthenticated = true
         extensionPageToolbarLogic.actions.handleCommand({ tool: 'session', command: { type: 'set-href', href } })
@@ -163,6 +168,7 @@ export class PageToolbarHost {
             clearTimeout(this.postTimeout)
             this.postTimeout = null
         }
+
         this.shadowRoot
             .querySelectorAll(`link[href="${extensionFileUrl('content.css')}"]`)
             .forEach((link) => link.remove())
@@ -200,6 +206,7 @@ export class PageToolbarHost {
                 overlayRoot.render(<PageToolbarOverlays container={container} />)
             }
         }
+
         stylesheet.addEventListener('load', render, { once: true })
         stylesheet.addEventListener('error', render, { once: true })
         this.shadowRoot.append(stylesheet, container)
@@ -219,6 +226,7 @@ export class PageToolbarHost {
         if (!this.unmountLogics) {
             return
         }
+
         const state = getPageToolbarState()
         this.lastState = state
         port.postMessage({ type: 'state', state } satisfies PageToolbarMessage)
@@ -226,6 +234,7 @@ export class PageToolbarHost {
         if (preview) {
             port.postMessage({ type: 'screenshot-preview', dataUrl: preview } satisfies PageToolbarMessage)
         }
+
         const comparison = this.flagComparison()
         if (comparison) {
             port.postMessage({ type: 'flag-comparison', comparison } satisfies PageToolbarMessage)
@@ -236,10 +245,12 @@ export class PageToolbarHost {
         if (!this.unmountLogics) {
             return
         }
+
         const { isAuthenticated } = toolbarConfigLogic.values
         if (this.wasAuthenticated && !isAuthenticated) {
             this.broadcast({ type: 'token-expired' })
         }
+
         this.wasAuthenticated = isAuthenticated
         const state = getPageToolbarState()
         const previous = this.lastState
@@ -252,10 +263,12 @@ export class PageToolbarHost {
         if (Object.keys(patch).length > 0) {
             this.broadcast({ type: 'patch', patch })
         }
+
         const preview = this.screenshotPreview()
         if (preview && preview !== this.lastScreenshotPreview) {
             this.broadcast({ type: 'screenshot-preview', dataUrl: preview })
         }
+
         this.lastScreenshotPreview = preview
         const comparison = this.flagComparison()
         // Unlike the preview, a closed comparison goes out too, so every panel on the tab closes it.

@@ -43,6 +43,7 @@ const autoWildcardHref = (url: string): string => {
 
     return url
 }
+
 /**
  * Sometimes we are able to set the href before the posthog init fragment is removed
  * we never want to store it as it will mean the heatmap URL is too specific and doesn't match
@@ -56,6 +57,7 @@ export function withoutPostHogInit(href: string): string {
         if (firstHash === -1) {
             return href
         }
+
         // The OAuth callback parameter in the fragment carries an authorization code, which must not leave the page.
         const fragment = href
             .slice(firstHash)
@@ -169,6 +171,7 @@ export const currentPageLogic = kea<currentPageLogicType>([
         if (values.autoWildcardEnabled) {
             actions.autoWildcardHref()
         }
+
         cache.disposables.add(
             makeNavigateWrapper((): void => {
                 if (window.location.href !== values.href) {

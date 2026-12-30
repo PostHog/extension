@@ -55,6 +55,7 @@ async function send(message: Message): Promise<unknown> {
     if (response === undefined || response === null) {
         throw new Error('The extension did not answer')
     }
+
     return response
 }
 

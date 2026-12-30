@@ -43,6 +43,7 @@ function onPageAgentReply(handler: (reply: PageAgentReply) => void): () => void 
             handler(structuredClone(event.data.reply))
         }
     }
+
     window.addEventListener('message', listener)
     return () => window.removeEventListener('message', listener)
 }
@@ -56,6 +57,7 @@ export function requestPageAnalytics(): Promise<PageAnalyticsInfo | null> {
             removeListener()
             resolve(info)
         }
+
         const timeout = setTimeout(() => finish(null), ANALYTICS_TIMEOUT_MS)
         const removeListener = onPageAgentReply((reply) => {
             if (reply.kind === 'analytics' && reply.id === id) {
@@ -112,13 +114,16 @@ export class PagePosthogBridge {
         if (this.eventCapturedCallbacks.length > 0) {
             postToPageAgent({ method: 'unsubscribe-events' })
         }
+
         for (const timeout of this.pendingMutations.values()) {
             clearTimeout(timeout)
         }
+
         this.pendingMutations.clear()
         for (const resolve of this.debugInfoRequests.values()) {
             resolve(null)
         }
+
         this.debugInfoRequests.clear()
     }
 
@@ -166,12 +171,14 @@ export class PagePosthogBridge {
                 if (event !== 'eventCaptured') {
                     return () => {}
                 }
+
                 if (this.eventCapturedCallbacks.length === 0) {
                     postToPageAgent({
                         method: 'subscribe-events',
                         forwardSnapshotPayloads: this.forwardSnapshotPayloads,
                     })
                 }
+
                 this.eventCapturedCallbacks.push(callback)
                 return () => {
                     this.eventCapturedCallbacks = this.eventCapturedCallbacks.filter((c) => c !== callback)
@@ -228,6 +235,7 @@ export class PagePosthogBridge {
         if (timeout === undefined) {
             return
         }
+
         clearTimeout(timeout)
         this.pendingMutations.delete(id)
         this.setMutationStatus({
@@ -248,31 +256,39 @@ export class PagePosthogBridge {
             for (const callback of this.eventCapturedCallbacks) {
                 callback(reply.event)
             }
+
             return
         }
+
         if (reply.kind === 'debug-info') {
             this.resolveDebugInfo(reply.id, reply.info)
             return
         }
+
         if (reply.kind === 'feature-flags') {
             this.setFeatureFlags(reply.featureFlags)
             this.onChange(this.mutationStatus)
             return
         }
+
         if (reply.kind !== 'result') {
             return
         }
+
         if (this.debugInfoRequests.has(reply.id)) {
             // The page agent answers with a failed result when the page has no posthog-js.
             this.resolveDebugInfo(reply.id, null)
             return
         }
+
         if (!this.pendingMutations.has(reply.id)) {
             return
         }
+
         if (reply.ok) {
             this.setFeatureFlags(reply.featureFlags)
         }
+
         this.finishMutation(reply.id, reply.ok ? null : reply.error)
     }
 
@@ -300,5 +316,6 @@ function scrollRoot(selector: string | string[] | null): Element | null {
             // The page's config names an invalid selector, which posthog-js skips too.
         }
     }
+
     return null
 }

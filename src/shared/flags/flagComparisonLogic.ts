@@ -54,12 +54,15 @@ export function comparisonFailureReason(error: unknown): FlagComparisonFailureRe
     if (error instanceof FlagOverridesChangedError) {
         return 'overrides_changed'
     }
+
     if (error instanceof CaptureStillRunningError) {
         return 'capture_still_running'
     }
+
     if (error instanceof PromiseTimeoutError) {
         return 'capture_timeout'
     }
+
     return 'capture_failed'
 }
 
@@ -167,10 +170,12 @@ export const flagComparisonLogic = kea<flagComparisonLogicType>([
                     if (!posthog) {
                         throw new Error('The page has no PostHog client to override flags with')
                     }
+
                     // Checked before any override is written, so a refused run leaves the page as it is.
                     if (isCaptureRunning()) {
                         throw new CaptureStillRunningError()
                     }
+
                     revokeComparison(values.comparison)
 
                     const states = comparisonStates(flag)
@@ -189,6 +194,7 @@ export const flagComparisonLogic = kea<flagComparisonLogicType>([
                             writeFlagOverrides(posthog, previousOverrides)
                         }
                     }
+
                     // The SDK persists overrides, and a reload or a link click during the run skips the `finally` below.
                     cache.disposables.add(
                         () => {
@@ -205,6 +211,7 @@ export const flagComparisonLogic = kea<flagComparisonLogicType>([
                             if (!ownsOverrides()) {
                                 throw new FlagOverridesChangedError()
                             }
+
                             lastWritten = { ...previousOverrides, [flag.key]: state.value }
                             writeFlagOverrides(posthog, lastWritten)
                             await waitForPageToSettle()
@@ -212,6 +219,7 @@ export const flagComparisonLogic = kea<flagComparisonLogicType>([
                             if (!ownsOverrides()) {
                                 throw new FlagOverridesChangedError()
                             }
+
                             offBlob ??= blob
                             captures.push({
                                 ...state,
@@ -288,10 +296,12 @@ export const flagComparisonLogic = kea<flagComparisonLogicType>([
                 })
                 return
             }
+
             if (errorObject instanceof CaptureStillRunningError) {
                 toast.info({ title: 'The last capture is still finishing. Try again in a few seconds.' })
                 return
             }
+
             toast.error({
                 title: "Couldn't capture the page. Images or fonts from other sites can block the capture. Try again on a page without them.",
             })

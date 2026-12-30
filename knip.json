@@ -1,0 +1,15 @@
+{
+    "$schema": "./node_modules/knip/schema.json",
+    "entry": [
+        "src/panel.tsx",
+        "src/background.ts",
+        "src/content.tsx",
+        "src/pageAgent.ts",
+        "scripts/*.mjs",
+        "e2e/*.mjs"
+    ],
+    "project": ["src/**/*.{ts,tsx}", "scripts/**/*.mjs", "e2e/**/*.mjs", "store-listing/generate/**/*.mjs"],
+    "exclude": ["types", "enumMembers"],
+    "ignoreBinaries": ["openssl"],
+    "ignoreDependencies": ["@tailwindcss/container-queries", "tailwindcss-scroll-mask", "addons-linter"]
+}

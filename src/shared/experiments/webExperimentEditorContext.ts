@@ -50,6 +50,7 @@ export function variantsWithUrlCondition(
     if (!webVariant) {
         return null
     }
+
     return {
         ...variants,
         [variant]: {
@@ -66,5 +67,6 @@ export function useWebExperimentEditor(): WebExperimentEditor {
     if (!editor) {
         throw new Error('The web experiment editor components need a WebExperimentEditorContext provider')
     }
+
     return editor
 }

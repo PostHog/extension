@@ -28,11 +28,14 @@ describe('waitForPageToSettle', () => {
             if (settled) {
                 return elapsed
             }
+
             if (mutateAtMs.includes(elapsed)) {
                 target().append(document.createElement('span'))
             }
+
             await vi.advanceTimersByTimeAsync(STEP_MS)
         }
+
         throw new Error('The page never settled')
     }
 

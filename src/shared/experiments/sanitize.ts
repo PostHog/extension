@@ -17,6 +17,7 @@ export function sanitizeExperimentHTML(html: string | undefined | null): string 
     if (!html) {
         return ''
     }
+
     return DOMPurify.sanitize(html, HTML_CONFIG)
 }
 
@@ -29,6 +30,7 @@ export function sanitizeExperimentStyle(css: string | undefined | null): string 
     if (!css) {
         return ''
     }
+
     // Always normalize through CSSOM and test the parsed value. A raw-string check
     // would miss CSS character escapes like `ur\l(...)` and vendor-prefixed wrappers
     // that don't embed `url(` - the browser resolves both into a real url() fetch.
@@ -42,6 +44,7 @@ export function sanitizeExperimentStyle(css: string | undefined | null): string 
             safe.style.setProperty(prop, value)
         }
     }
+
     return safe.getAttribute('style') || ''
 }
 
@@ -66,6 +69,7 @@ export function htmlSanitizationWouldStrip(html: string | undefined | null): boo
     if (!html) {
         return false
     }
+
     return sanitizeExperimentHTML(html).length < html.length
 }
 
@@ -73,6 +77,7 @@ export function styleSanitizationWouldStrip(css: string | undefined | null): boo
     if (!css) {
         return false
     }
+
     // Compare property counts on the normalized form so CSS escapes / vendor wrappers
     // are correctly flagged. Whitespace-only and string-shape differences don't trip it.
     const probe = document.createElement('div')
@@ -84,5 +89,6 @@ export function styleSanitizationWouldStrip(css: string | undefined | null): boo
             after++
         }
     }
+
     return after < before
 }

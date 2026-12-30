@@ -91,6 +91,7 @@ function formatDiffPercentage(diffPercentage: number | null): string | null {
     if (diffPercentage === null || Number.isNaN(diffPercentage)) {
         return null
     }
+
     const decimals = Math.abs(diffPercentage) < 10 ? 2 : 1
     return `${Math.abs(diffPercentage).toFixed(decimals)}% different`
 }
@@ -151,8 +152,8 @@ function ImagePanel({
                 <BboxOverlay
                     boxes={overlayBoxes ?? []}
                     bands={overlayBands}
-                    width={overlayWidth!}
-                    height={overlayHeight!}
+                    width={overlayWidth}
+                    height={overlayHeight}
                     highlightedIndex={highlightedOverlayIndex ?? null}
                     onHover={onOverlayHover}
                 />
@@ -325,9 +326,11 @@ function effectiveMode(requested: ComparisonMode, supportsComparison: boolean, h
     if (!supportsComparison) {
         return 'blend'
     }
+
     if (!hasDiffImage && requested === 'diff') {
         return 'blend'
     }
+
     return requested
 }
 
@@ -449,6 +452,7 @@ export function useImageDiff(
                 ...pixelated,
             }
         }
+
         return pixelated
     }
 
@@ -470,6 +474,7 @@ export function useImageDiff(
         setInternalMode(newMode)
         onModeChange?.(newMode)
     }
+
     const [splitPosition, setSplitPosition] = useState(25)
     const [blendPercentage, setBlendPercentage] = useState(50)
     const [showDiffOverlay, setShowDiffOverlay] = useState(false)
@@ -491,6 +496,7 @@ export function useImageDiff(
         if (hasDiffImage) {
             modes.push({ value: 'diff', label: 'Diff', 'data-attr': 'image-diff-mode-diff' })
         }
+
         return modes
     }, [hasDiffImage])
 
@@ -499,6 +505,7 @@ export function useImageDiff(
             setFlickerCurrentVisible(false)
             return
         }
+
         const interval = window.setInterval(() => {
             setFlickerCurrentVisible((current) => !current)
         }, 650)
@@ -522,10 +529,12 @@ export function useImageDiff(
             if (!overlayRef.current) {
                 return
             }
+
             const rect = overlayRef.current.getBoundingClientRect()
             if (rect.width <= 0) {
                 return
             }
+
             const next = ((clientX - rect.left) / rect.width) * 100
             setSplitPosition(Math.max(0, Math.min(100, next)))
         }
@@ -533,11 +542,13 @@ export function useImageDiff(
         const handleMouseMove = (event: MouseEvent): void => {
             setSplitFromClientX(event.clientX)
         }
+
         const handleTouchMove = (event: TouchEvent): void => {
             if (event.touches.length > 0) {
                 setSplitFromClientX(event.touches[0].clientX)
             }
         }
+
         const stopDragging = (): void => {
             setDraggingSplit(false)
         }

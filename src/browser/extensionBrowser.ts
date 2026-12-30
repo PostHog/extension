@@ -23,6 +23,7 @@ export function openPanelFromToolbarButton(): void {
         action.onClicked.addListener(() => void sidebarAction.toggle())
         return
     }
+
     void extensionBrowser.sidePanel.setPanelBehavior({ openPanelOnActionClick: true })
 }
 
@@ -34,11 +35,13 @@ export function listenForAppMessages(): void {
     if ('sidebarAction' in extensionBrowser) {
         return
     }
+
     extensionBrowser.runtime.onMessageExternal.addListener((message, sender, sendResponse) => {
         const response = respondToAppMessage(message, sender)
         if (!response) {
             return false
         }
+
         void response.then(sendResponse)
         return true
     })
@@ -52,15 +55,18 @@ export function respondToAppMessage(
     if (typeof message !== 'object' || message === null) {
         return undefined
     }
+
     const { type, url } = message as { type?: unknown; url?: unknown }
     if (type === APP_MESSAGE_PING) {
         return Promise.resolve({ installed: true })
     }
+
     if (type === APP_MESSAGE_OPEN_URL && typeof url === 'string' && isWebUrl(url)) {
         // The panel signs in to the host the user opened it from, for example EU Cloud on a fresh install.
         if (sender.origin) {
             void setStoredUiHost(sender.origin)
         }
+
         const windowId = sender.tab?.windowId
         // Called before any await, so Chrome can still count the click in the app as the user action it requires.
         const panelOpened =
@@ -79,6 +85,7 @@ export function respondToAppMessage(
             async () => ({ opened: false, panelOpened: await panelOpened })
         )
     }
+
     return undefined
 }
 

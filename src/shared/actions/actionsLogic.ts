@@ -110,6 +110,7 @@ export const actionsLogic = kea<actionsLogicType>([
                     if (!result.ok || !Array.isArray(result.data.results)) {
                         return values.allActions
                     }
+
                     return result.data.results
                 },
                 updateAction: ({ action }: { action: ActionType }) => {

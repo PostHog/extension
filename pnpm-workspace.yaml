@@ -17,6 +17,8 @@ allowBuilds:
     '@parcel/watcher': false
     core-js: false
     esbuild: true
+    # Installs the pre-commit hook. It does nothing in CI.
+    lefthook: true
 
 # PostHog publishes this package, so its new versions need no waiting time.
 minimumReleaseAgeExclude:

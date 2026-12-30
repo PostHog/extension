@@ -34,28 +34,23 @@ describe('backgroundClient', () => {
     ])('does not repeat %s', async (_, error, method) => {
         sendMessage.mockRejectedValueOnce(error).mockResolvedValue({ kind: 'network-error' })
 
-        const response = expect(sendApiRequest({ method, path: '/api/' })).rejects.toThrow(error)
-        await vi.runAllTimersAsync()
-
-        await response
+        await Promise.all([
+            expect(sendApiRequest({ method, path: '/api/' })).rejects.toThrow(error),
+            vi.runAllTimersAsync(),
+        ])
     })
 
     test('starts a stopped background page before a sign-in, and asks to sign in once', async () => {
         sendMessage.mockRejectedValueOnce(LOST).mockResolvedValueOnce({ signedIn: false }).mockRejectedValueOnce(LOST)
 
-        const response = expect(signIn(KEY)).rejects.toThrow(LOST)
-        await vi.runAllTimersAsync()
+        await Promise.all([expect(signIn(KEY)).rejects.toThrow(LOST), vi.runAllTimersAsync()])
 
-        await response
         expect(sendMessage.mock.calls.filter(([message]) => message.type === SIGN_IN_MESSAGE)).toHaveLength(1)
     })
 
     test('gives up when the background page never answers', async () => {
         sendMessage.mockRejectedValue(LOST)
 
-        const signedIn = expect(isSignedIn(KEY)).rejects.toThrow(LOST)
-        await vi.runAllTimersAsync()
-
-        await signedIn
+        await Promise.all([expect(isSignedIn(KEY)).rejects.toThrow(LOST), vi.runAllTimersAsync()])
     })
 })
