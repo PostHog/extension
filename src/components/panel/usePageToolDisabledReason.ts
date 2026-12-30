@@ -9,7 +9,6 @@ import type { PageToolDefinition } from './extensionPageTools'
 
 const GATE_DISABLED_REASONS: Record<ToolbarFeatureGateStatus, string | null> = {
     available: null,
-    checking: 'Checking plan access…',
     unknown: "Couldn't check plan access. Close and open the panel to try again.",
     locked: 'Needs a pay-as-you-go subscription',
 }
@@ -19,7 +18,5 @@ export function usePageToolDisabledReason(): (tool: PageToolDefinition) => strin
     const { entitlements } = useValues(extensionPanelLogic)
     const rolloutEnabled = useToolbarFeatureFlag(FEATURE_FLAGS.TOOLBAR_PAID_HEATMAPS)
     return (tool) =>
-        tool.gate
-            ? GATE_DISABLED_REASONS[toolbarFeatureGateStatus(tool.gate, rolloutEnabled, entitlements, false)]
-            : null
+        tool.gate ? GATE_DISABLED_REASONS[toolbarFeatureGateStatus(tool.gate, rolloutEnabled, entitlements)] : null
 }

@@ -10,10 +10,17 @@ import {
     reducers,
     selectors,
 } from 'kea'
+import { subscriptions } from 'kea-subscriptions'
 
 import { bindTab } from '~/browser/backgroundClient'
 import type { ExtensionPort } from '~/browser/extensionApi'
-import { connectToPageToolbar, ensureContentScript, injectPageAgent, openTab } from '~/browser/extensionBrowser'
+import {
+    connectToPageToolbar,
+    ensureContentScript,
+    injectPageAgent,
+    openTab,
+    readDocumentId,
+} from '~/browser/extensionBrowser'
 import { capturePageToolUsed } from '~/browser/extensionTelemetry'
 import type { ToolbarProject } from '~/lib/toolbar/toolbarProject'
 import {
@@ -32,7 +39,6 @@ import type { SelectorMatchCounter } from '~/shared/actions/SelectorCountContext
 import type { FlagComparison } from '~/shared/flags/flagComparisonLogic'
 import { urls } from '~/shared/urls'
 
-import { extensionAuthLogic } from './extensionAuthLogic'
 import { extensionPanelLogic } from './extensionPanelLogic'
 
 export type PageToolbarConnectionStatus = 'idle' | 'connecting' | 'connected' | 'failed'
@@ -41,7 +47,6 @@ export type PageToolbarConnectionStatus = 'idle' | 'connecting' | 'connected' | 
 const MAX_REQUESTED_SELECTORS = 20
 
 export interface extensionPageToolbarConnectionLogicValues {
-    signedIn: boolean // extensionAuthLogic
     dataAttributes: string[] // extensionPanelLogic
     project: ToolbarProject | null // extensionPanelLogic
     projectUrl: (path: string) => string // extensionPanelLogic
@@ -60,21 +65,12 @@ export interface extensionPageToolbarConnectionLogicValues {
     selectedExperimentId: number | 'new' | null
     selectorCounter: Pick<SelectorMatchCounter, 'count'>
     wantedMode: PageToolbarMode
+    projectKey: string | null
     webVitals: PageToolbarWebVitalsState | null
     wildcardHrefDraft: string | null
 }
 
 export interface extensionPageToolbarConnectionLogicActions {
-    sessionExpired: () => {
-        value: true
-    } // extensionAuthLogic
-    setSession: (
-        key: string,
-        signedIn: boolean
-    ) => {
-        key: string
-        signedIn: boolean
-    } // extensionAuthLogic
     setTab: (
         tabId: number | null,
         tabUrl: string | null
@@ -119,6 +115,7 @@ export interface extensionPageToolbarConnectionLogicActions {
 
 export interface extensionPageToolbarConnectionLogicMeta {
     __keaTypeGenInternalSelectorTypes: {
+        projectKey: (uiHost: string, project: ToolbarProject | null) => string | null
         mode: (pageToolbarState: PageToolbarState | null, wantedMode: PageToolbarMode) => PageToolbarMode
         inspect: (pageToolbarState: PageToolbarState | null) => PageToolbarInspectState | null
         heatmap: (pageToolbarState: PageToolbarState | null) => PageToolbarHeatmapState | null
@@ -139,13 +136,8 @@ export type extensionPageToolbarConnectionLogicType = MakeLogicType<
 export const extensionPageToolbarConnectionLogic = kea<extensionPageToolbarConnectionLogicType>([
     path(['toolbar', 'extension', 'extensionPageToolbarConnectionLogic']),
     connect(() => ({
-        values: [
-            extensionPanelLogic,
-            ['tabId', 'tabUrl', 'uiHost', 'dataAttributes', 'project', 'projectUrl'],
-            extensionAuthLogic,
-            ['signedIn'],
-        ],
-        actions: [extensionPanelLogic, ['setTab'], extensionAuthLogic, ['setSession', 'sessionExpired']],
+        values: [extensionPanelLogic, ['tabId', 'tabUrl', 'uiHost', 'dataAttributes', 'project', 'projectUrl']],
+        actions: [extensionPanelLogic, ['setTab']],
     })),
     actions({
         connectPage: true,
@@ -171,19 +163,24 @@ export const extensionPageToolbarConnectionLogic = kea<extensionPageToolbarConne
             {
                 receiveState: (_, { state }) => state,
                 receivePatch: (state, { patch }) => (state ? { ...state, ...patch } : state),
-                setTab: () => null,
+                // Not on `setTab`: the page sends its whole state only to a new connection.
+                connectPage: () => null,
             },
         ],
         screenshotPreview: [
             null as string | null,
-            { receiveScreenshotPreview: (_, { dataUrl }) => dataUrl, receiveState: () => null, setTab: () => null },
+            {
+                receiveScreenshotPreview: (_, { dataUrl }) => dataUrl,
+                receiveState: () => null,
+                connectPage: () => null,
+            },
         ],
         flagComparison: [
             null as FlagComparison | null,
             {
                 receiveFlagComparison: (_, { comparison }) => comparison,
                 receiveState: () => null,
-                setTab: () => null,
+                connectPage: () => null,
             },
         ],
         // The page echoes the URL back a moment later. Until then the input shows what the user typed, so a fast typist
@@ -201,7 +198,8 @@ export const extensionPageToolbarConnectionLogic = kea<extensionPageToolbarConne
             'none' as PageToolbarMode,
             {
                 setMode: (_, { mode }) => mode,
-                receiveState: (mode, { state }) => state?.mode ?? mode,
+                // A new page starts without a mode, and a second reload can come before it gets this one.
+                receiveState: (mode, { state }) => (mode === 'none' ? (state?.mode ?? mode) : mode),
                 receivePatch: (mode, { patch }) => patch.mode ?? mode,
             },
         ],
@@ -214,6 +212,11 @@ export const extensionPageToolbarConnectionLogic = kea<extensionPageToolbarConne
         ],
     }),
     selectors({
+        // Every answer from PostHog makes a new project object, so this tells the projects apart.
+        projectKey: [
+            (s) => [s.uiHost, s.project],
+            (uiHost: string, project: ToolbarProject | null): string | null => project && `${uiHost}|${project.teamId}`,
+        ],
         mode: [
             (s) => [s.pageToolbarState, s.wantedMode],
             (pageToolbarState: PageToolbarState | null, wantedMode: PageToolbarMode): PageToolbarMode =>
@@ -267,8 +270,8 @@ export const extensionPageToolbarConnectionLogic = kea<extensionPageToolbarConne
             connectPage: async (_, breakpoint) => {
                 cache.port?.disconnect()
                 cache.port = null
-                const { tabId, tabUrl, uiHost, dataAttributes, project, signedIn } = values
-                if (tabId === null || !tabUrl || !project || !signedIn) {
+                const { tabId, tabUrl, uiHost, dataAttributes, project } = values
+                if (tabId === null || !tabUrl || !project) {
                     actions.setConnectionStatus('idle')
                     return
                 }
@@ -283,6 +286,14 @@ export const extensionPageToolbarConnectionLogic = kea<extensionPageToolbarConne
                 }
 
                 breakpoint()
+                cache.documentId = await readDocumentId(tabId)
+                breakpoint()
+                if (cache.documentId === null) {
+                    // The tab left the page in the meantime, and the next one gets its own `setTab`.
+                    actions.setConnectionStatus('idle')
+                    return
+                }
+
                 const port: ExtensionPort = connectToPageToolbar(tabId)
                 cache.port = port
                 cache.portTabId = tabId
@@ -299,11 +310,9 @@ export const extensionPageToolbarConnectionLogic = kea<extensionPageToolbarConne
                         actions.receiveScreenshotPreview(message.dataUrl)
                     } else if (message.type === 'flag-comparison') {
                         actions.receiveFlagComparison(message.comparison)
-                    } else if (message.type === 'token-expired') {
-                        actions.sessionExpired()
                     }
                 })
-                // A new document has no content script, so the port closes when the tab loads another page.
+                // The port closes when the tab loads another page, unless the browser keeps the old one to go back to.
                 port.onDisconnect.addListener(() => {
                     if (cache.port === port) {
                         cache.port = null
@@ -337,19 +346,20 @@ export const extensionPageToolbarConnectionLogic = kea<extensionPageToolbarConne
 
                 actions.sendCommand({ tool: 'session', command: { type: 'set-mode', mode } })
             },
-            setTab: ({ tabId, tabUrl }) => {
+            setTab: async ({ tabId, tabUrl }) => {
                 // A single-page app changes the URL in the same document, so the page tools keep running there.
-                if (cache.port && cache.portTabId === tabId && tabUrl) {
+                if (tabId !== null && cache.port && cache.portTabId === tabId && tabUrl) {
                     actions.sendCommand({ tool: 'session', command: { type: 'set-href', href: tabUrl } })
-                    return
+
+                    const { port } = cache
+                    // Firefox and Safari can keep the port open when the tab loads another page or goes back to one, so the
+                    // panel asks the page which document it is.
+                    if ((await readDocumentId(tabId)) === cache.documentId || cache.port !== port) {
+                        return
+                    }
                 }
 
                 actions.connectPage()
-            },
-            setSession: ({ signedIn }) => {
-                if (signedIn) {
-                    actions.connectPage()
-                }
             },
             requestSelectorCount: async (_, breakpoint) => {
                 await breakpoint(50)
@@ -360,6 +370,14 @@ export const extensionPageToolbarConnectionLogic = kea<extensionPageToolbarConne
             },
         }
     }),
+    subscriptions(({ actions }) => ({
+        // The project can change while the tools show, because every panel shows the project that was picked last.
+        projectKey: (projectKey: string | null, previous: string | null | undefined) => {
+            if (previous !== undefined && projectKey !== previous) {
+                actions.connectPage()
+            }
+        },
+    })),
     afterMount(({ actions }) => actions.connectPage()),
     beforeUnmount(({ cache }) => {
         cache.port?.disconnect()

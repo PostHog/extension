@@ -44,7 +44,6 @@ function PageToolbarOverlays({ container }: { container: HTMLElement }): JSX.Ele
 
 export class PageToolbarHost {
     private session: { session: PageToolbarSession; href: string } | null = null
-    private uiHost: string | null = null
     private posthogBridge: PagePosthogBridge | null = null
     private unmountLogics: (() => void) | null = null
     private overlayRoot: Root | null = null
@@ -52,7 +51,6 @@ export class PageToolbarHost {
     private lastState: PageToolbarState | null = null
     private lastScreenshotPreview: string | null = null
     private lastFlagComparison: FlagComparison | null = null
-    private wasAuthenticated = false
     private postTimeout: ReturnType<typeof setTimeout> | null = null
     private idleTimeout: ReturnType<typeof setTimeout> | null = null
     private starting: Promise<void> | null = null
@@ -112,6 +110,8 @@ export class PageToolbarHost {
         mode?: PageToolbarMode
     ): void {
         this.starting = (this.starting ?? Promise.resolve())
+            // A start that failed must not stop the ones after it.
+            .catch(() => undefined)
             .then(() => this.start(session, href))
             .then(() => {
                 if (mode && mode !== 'none') {
@@ -123,8 +123,11 @@ export class PageToolbarHost {
     }
 
     private async start(session: PageToolbarSession, href: string): Promise<void> {
+        const previous = this.session?.session
         this.session = { session, href }
-        if (this.unmountLogics && this.uiHost === session.uiHost) {
+        // The tools of another project still have its data, so they start again.
+        const isSameProject = previous?.uiHost === session.uiHost && previous.project.teamId === session.project.teamId
+        if (this.unmountLogics && isSameProject) {
             toolbarConfigLogic.actions.setProject(session.project)
             extensionPageToolbarLogic.actions.handleCommand({ tool: 'session', command: { type: 'set-href', href } })
             return
@@ -154,14 +157,12 @@ export class PageToolbarHost {
             this.resetLogics()
         }
 
-        this.uiHost = session.uiHost
-        this.wasAuthenticated = true
         extensionPageToolbarLogic.actions.handleCommand({ tool: 'session', command: { type: 'set-href', href } })
         this.renderOverlays()
     }
 
     private stop(): void {
-        // A restart and a host change both stop the tools, and the page must not keep a variant preview.
+        // A restart and another project both stop the tools, and the page must not keep a variant preview.
         extensionPageExperimentsLogic.findMounted()?.actions.closeExperiments()
         this.clearIdleTimeout()
         if (this.postTimeout !== null) {
@@ -178,7 +179,6 @@ export class PageToolbarHost {
         this.unmountLogics = null
         this.posthogBridge?.dispose()
         this.posthogBridge = null
-        this.uiHost = null
         this.lastState = null
         this.lastScreenshotPreview = null
         this.lastFlagComparison = null
@@ -229,15 +229,15 @@ export class PageToolbarHost {
 
         const state = getPageToolbarState()
         this.lastState = state
-        port.postMessage({ type: 'state', state } satisfies PageToolbarMessage)
+        this.post(port, { type: 'state', state })
         const preview = this.screenshotPreview()
         if (preview) {
-            port.postMessage({ type: 'screenshot-preview', dataUrl: preview } satisfies PageToolbarMessage)
+            this.post(port, { type: 'screenshot-preview', dataUrl: preview })
         }
 
         const comparison = this.flagComparison()
         if (comparison) {
-            port.postMessage({ type: 'flag-comparison', comparison } satisfies PageToolbarMessage)
+            this.post(port, { type: 'flag-comparison', comparison })
         }
     }
 
@@ -246,12 +246,6 @@ export class PageToolbarHost {
             return
         }
 
-        const { isAuthenticated } = toolbarConfigLogic.values
-        if (this.wasAuthenticated && !isAuthenticated) {
-            this.broadcast({ type: 'token-expired' })
-        }
-
-        this.wasAuthenticated = isAuthenticated
         const state = getPageToolbarState()
         const previous = this.lastState
         this.lastState = state
@@ -289,7 +283,16 @@ export class PageToolbarHost {
 
     private broadcast(message: PageToolbarMessage): void {
         for (const port of this.ports) {
+            this.post(port, message)
+        }
+    }
+
+    private post(port: ExtensionPort, message: PageToolbarMessage): void {
+        try {
             port.postMessage(message)
+        } catch {
+            // It closed while the browser kept this page to go back to, and a page doesn't hear about that.
+            this.ports.delete(port)
         }
     }
 }

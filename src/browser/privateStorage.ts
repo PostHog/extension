@@ -3,41 +3,32 @@ import { extensionBrowser } from '~/browser/extensionApi'
 const DATABASE_NAME = 'posthog'
 const OBJECT_STORE_NAME = 'private'
 
-let locked: Promise<void> | null = null
-
-/**
- * Keeps content scripts out of the extension's storage, which Chrome lets them read unless this is set. Firefox has no
- * such setting.
- */
-export function lockStorage(): Promise<void> {
-    if ('sidebarAction' in extensionBrowser) {
-        return Promise.resolve()
-    }
-
-    locked ??= extensionBrowser.storage.local.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' })
-    return locked
+/** Version 0.6 kept its data in `storage.local`. Remove this once nobody updates from it. */
+export function deleteOldStorageOnUpdate(): void {
+    extensionBrowser.runtime.onInstalled.addListener(
+        () => void extensionBrowser.storage.local.remove(['posthogToolbarTokens', 'posthogUiHost'])
+    )
 }
 
 /**
- * Reads what only the extension's own pages may see. Firefox can't lock `storage.local`, so there the value is in
- * IndexedDB, which belongs to the extension's origin and which a content script can't open.
+ * Reads what only the extension's own pages may see. It's in IndexedDB, which belongs to the extension's origin, so a
+ * content script can't open it in any browser. Content scripts can read and change `storage.local`.
  */
 export async function readPrivate(key: string): Promise<unknown> {
-    if (!('sidebarAction' in extensionBrowser)) {
-        return (await extensionBrowser.storage.local.get(key))[key]
-    }
-
     return await inObjectStore('readonly', (store) => store.get(key))
 }
 
 export async function writePrivate(key: string, value: unknown): Promise<void> {
-    if (!('sidebarAction' in extensionBrowser)) {
-        await lockStorage()
-        await extensionBrowser.storage.local.set({ [key]: value })
-        return
-    }
-
     await inObjectStore('readwrite', (store) => store.put(value, key))
+}
+
+let lastUpdate: Promise<void> = Promise.resolve()
+
+/** Updates run one after another, because two at once could undo each other. */
+export function updatePrivate(key: string, change: (value: unknown) => unknown): Promise<void> {
+    const update = lastUpdate.then(async () => await writePrivate(key, change(await readPrivate(key))))
+    lastUpdate = update.catch(() => undefined)
+    return update
 }
 
 async function inObjectStore<T>(mode: IDBTransactionMode, run: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {

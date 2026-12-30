@@ -8,29 +8,6 @@ export interface UserBasicType {
     email: string
 }
 
-export interface SessionTeam {
-    id: number
-    project_id: number
-    name: string
-}
-
-/** The signed-in user, from `/api/users/@me/`. */
-export interface SessionUser {
-    distinct_id?: string | null
-    organization: {
-        id: string
-        name: string
-        teams: SessionTeam[]
-    }
-    team: SessionTeam
-}
-
-/** The project settings the panel reads, from `/api/organizations/:id/projects/:id/`. */
-export interface ProjectSettings {
-    app_urls?: (string | null)[]
-    data_attributes?: unknown
-}
-
 export type ToolbarEntitlements = Record<string, boolean>
 
 export interface PaginatedResponse<T> {

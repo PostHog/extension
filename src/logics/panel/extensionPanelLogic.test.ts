@@ -1,11 +1,19 @@
 import { expectLogic } from 'kea-test-utils'
-import type { MockInstance } from 'vitest'
 
+import { disconnectProject, fetchPanelContext, selectProject } from '~/browser/backgroundClient'
+import { hasHostPermission } from '~/browser/extensionBrowser'
+import { announceSessionEnd } from '~/browser/sessionEnd'
+import type { PanelContextResponse } from '~/messaging/backgroundMessages'
 import { toolbarPosthogJS } from '~/shared/toolbarPosthogJS'
 import { initKeaTests } from '~/test/initKeaTests'
 
 import { extensionPanelLogic } from './extensionPanelLogic'
 
+vi.mock('~/browser/backgroundClient', () => ({
+    disconnectProject: vi.fn(async () => undefined),
+    fetchPanelContext: vi.fn(),
+    selectProject: vi.fn(),
+}))
 vi.mock('~/browser/extensionBrowser', () => ({
     getActiveTab: vi.fn(async () => ({ id: 1, url: 'https://example.com/' })),
     getStoredUiHost: vi.fn(async () => 'https://us.posthog.com'),
@@ -16,81 +24,35 @@ vi.mock('~/browser/extensionBrowser', () => ({
     setStoredUiHost: vi.fn(async () => undefined),
 }))
 
-const UI_HOST = 'https://us.posthog.com'
-const APP_PAGE = '<!doctype html><title>PostHog</title>'
-
-// What the app does with `GET /project/<id>`. It answers a switch it allows and a switch it refuses alike, with its
-// HTML page and a 200, and an expired session follows a redirect to the login page, which also answers with a 200.
-type SwitchOutcome = 'switches' | 'refuses' | 'signs out' | 'fails' | 'network error'
+const connectedTo = (teamId: number): PanelContextResponse => ({
+    status: 'connected',
+    context: {
+        distinctId: 'user-distinct-id',
+        project: { teamId, projectId: teamId, name: `Site ${teamId}` },
+        authorizedUrls: ['https://example.com'],
+        dataAttributes: ['data-test'],
+        entitlements: { toolbar_heatmaps: true },
+    },
+    currentTeamId: teamId,
+    projects: [
+        { teamId: 1, name: 'Site 1' },
+        { teamId: 2, name: null },
+    ],
+})
 
 describe('extensionPanelLogic', () => {
     let logic: ReturnType<typeof extensionPanelLogic.build>
-    let capture: MockInstance
-    let currentTeamId: number
-    let signedIn: boolean
-    let switchOutcome: SwitchOutcome
-
-    function answerSwitch(teamId: number): Response {
-        switch (switchOutcome) {
-            case 'switches':
-                currentTeamId = teamId
-                return new Response(APP_PAGE)
-            case 'refuses':
-                return new Response(APP_PAGE)
-            case 'signs out':
-                signedIn = false
-                return new Response(APP_PAGE)
-            case 'fails':
-                return new Response(null, { status: 500 })
-            case 'network error':
-                throw new TypeError('Failed to fetch')
-        }
-    }
-
-    function answer({ origin, pathname }: URL): Response {
-        expect(origin).toBe(UI_HOST)
-
-        const switchedTeamId = pathname.match(/^\/project\/(\d+)$/)?.[1]
-        if (switchedTeamId) {
-            return answerSwitch(Number(switchedTeamId))
-        }
-
-        if (pathname === '/api/users/@me/') {
-            return signedIn
-                ? Response.json({
-                      distinct_id: 'user-distinct-id',
-                      organization: { id: 'organization-id' },
-                      team: { id: currentTeamId, project_id: currentTeamId },
-                  })
-                : Response.json({ detail: 'Authentication credentials were not provided.' }, { status: 401 })
-        }
-
-        if (pathname === '/api/user/toolbar_entitlements') {
-            return Response.json({ entitlements: {} })
-        }
-
-        if (/^\/api\/organizations\/organization-id\/projects\/\d+\/$/.test(pathname)) {
-            return Response.json({ app_urls: ['https://example.com'] })
-        }
-
-        return new Response(null, { status: 404 })
-    }
 
     beforeEach(async () => {
         initKeaTests()
-        currentTeamId = 1
-        signedIn = true
-        switchOutcome = 'switches'
-        global.fetch = vi.fn(async (input) => answer(new URL(String(input))))
-        capture = vi.spyOn(toolbarPosthogJS, 'capture').mockImplementation(() => undefined)
+        vi.mocked(fetchPanelContext).mockReset().mockResolvedValue(connectedTo(1))
+        vi.mocked(selectProject).mockReset().mockResolvedValue(undefined)
+        vi.spyOn(toolbarPosthogJS, 'capture').mockImplementation(() => undefined)
         vi.spyOn(toolbarPosthogJS, 'identify').mockImplementation(() => undefined)
 
         logic = extensionPanelLogic()
         logic.mount()
-        await expectLogic(logic)
-            .toDispatchActionsInAnyOrder(['loadSessionUserSuccess', 'loadToolbarAccessSuccess'])
-            .toFinishListeners()
-        expect(logic.values.user?.team.id).toBe(1)
+        await expectLogic(logic).toFinishAllListeners()
     })
 
     afterEach(() => {
@@ -98,55 +60,124 @@ describe('extensionPanelLogic', () => {
         vi.restoreAllMocks()
     })
 
-    it('reports a successful switch when the session moves to the project', async () => {
-        await expectLogic(logic, () => {
-            logic.actions.switchProject(2)
+    it('gets everything about the project from one request', () => {
+        expect(fetchPanelContext).toHaveBeenCalledTimes(1)
+        expect(logic.values).toMatchObject({
+            panelState: { kind: 'ready' },
+            project: { teamId: 1, projectId: 1 },
+            projectName: 'Site 1',
+            dataAttributes: ['data-test'],
+            entitlements: { toolbar_heatmaps: true },
         })
-            .toDispatchActionsInAnyOrder(['switchProject', 'loadSessionUserSuccess', 'loadToolbarAccessSuccess'])
-            .toFinishListeners()
-            .toNotHaveDispatchedActions(['setProjectSwitchFailed'])
-            .toMatchValues({ projectSwitchFailed: false, settingsNeeded: false })
-
-        expect(logic.values.user?.team.id).toBe(2)
-        expect(capture).toHaveBeenCalledWith('toolbar extension project switched')
     })
 
-    it.each<[string, SwitchOutcome]>([
-        ['the app refuses the switch', 'refuses'],
-        ['the session expired', 'signs out'],
-        ['the server fails', 'fails'],
-        ['the network fails', 'network error'],
-    ])('reports a failed switch when %s', async (_, outcome) => {
-        switchOutcome = outcome
+    it('asks only once when the tab changes right after the panel opened', async () => {
+        await expectLogic(logic, () => logic.actions.setTab(2, 'https://example.com/pricing')).toFinishAllListeners()
 
-        await expectLogic(logic, () => {
-            logic.actions.switchProject(2)
-        })
-            .toDispatchActions(['switchProject', 'setProjectSwitchFailed', 'loadSessionUserSuccess'])
-            .toFinishListeners()
-            .toMatchValues({ projectSwitchFailed: true, settingsNeeded: true })
-
-        expect(logic.values.user?.team.id).not.toBe(2)
-        expect(capture).not.toHaveBeenCalledWith('toolbar extension project switched')
+        expect(fetchPanelContext).toHaveBeenCalledTimes(1)
     })
 
-    it('clears the error when the user switches again and the switch succeeds', async () => {
-        switchOutcome = 'refuses'
-        await expectLogic(logic, () => {
-            logic.actions.switchProject(2)
-        })
-            .toDispatchActions(['setProjectSwitchFailed', 'loadSessionUserSuccess'])
-            .toFinishListeners()
-        expect(logic.values.projectSwitchFailed).toBe(true)
+    it('switches to another connected project', async () => {
+        vi.mocked(fetchPanelContext).mockResolvedValue(connectedTo(2))
 
-        switchOutcome = 'switches'
-        await expectLogic(logic, () => {
-            logic.actions.switchProject(2)
-        })
-            .toDispatchActions(['switchProject', 'loadSessionUserSuccess'])
-            .toFinishListeners()
-            .toMatchValues({ projectSwitchFailed: false })
+        await expectLogic(logic, () => logic.actions.switchProject(2)).toFinishAllListeners()
 
-        expect(logic.values.user?.team.id).toBe(2)
+        expect(selectProject).toHaveBeenCalledWith({ uiHost: 'https://us.posthog.com', teamId: 2 })
+        expect(logic.values.project?.teamId).toBe(2)
+        expect(toolbarPosthogJS.capture).toHaveBeenCalledWith('toolbar extension project switched')
+    })
+
+    it('ignores an answer about the previous project that arrives late', async () => {
+        let answerLate: (response: PanelContextResponse) => void = () => undefined
+        vi.mocked(fetchPanelContext)
+            .mockImplementationOnce(async () => await new Promise((resolve) => (answerLate = resolve)))
+            .mockResolvedValue(connectedTo(2))
+        logic.actions.loadPanelContext()
+
+        await expectLogic(logic, () => logic.actions.switchProject(2)).toDispatchActions(['loadPanelContextSuccess'])
+        answerLate(connectedTo(1))
+        await expectLogic(logic).toFinishAllListeners()
+
+        expect(logic.values.project?.teamId).toBe(2)
+    })
+
+    it('ignores a late answer while the panel still tells the background about the new project', async () => {
+        let answerLate: (response: PanelContextResponse) => void = () => undefined
+        let selected: () => void = () => undefined
+        vi.mocked(fetchPanelContext).mockImplementationOnce(
+            async () => await new Promise((resolve) => (answerLate = resolve))
+        )
+        vi.mocked(selectProject).mockImplementationOnce(
+            async () => await new Promise((resolve) => (selected = resolve))
+        )
+        logic.actions.loadPanelContext()
+        logic.actions.switchProject(2)
+
+        answerLate(connectedTo(1))
+        await vi.waitFor(() => expect(logic.values.panelContextLoading).toBe(false))
+
+        expect(logic.values.project).toBeNull()
+
+        selected()
+    })
+
+    it('ignores a late answer about the previous host when the new one has no access yet', async () => {
+        let answerLate: (response: PanelContextResponse) => void = () => undefined
+        vi.mocked(fetchPanelContext).mockImplementationOnce(
+            async () => await new Promise((resolve) => (answerLate = resolve))
+        )
+        vi.mocked(hasHostPermission).mockResolvedValueOnce(false)
+        logic.actions.loadPanelContext()
+        logic.actions.setUiHost('https://posthog.example.com')
+
+        answerLate(connectedTo(1))
+        await expectLogic(logic).toFinishAllListeners()
+
+        expect(logic.values.project).toBeNull()
+    })
+
+    it('ignores a late permission of the previous host', async () => {
+        let answerLate: (granted: boolean) => void = () => undefined
+        vi.mocked(hasHostPermission)
+            .mockImplementationOnce(async () => await new Promise((resolve) => (answerLate = resolve)))
+            .mockResolvedValueOnce(false)
+        logic.actions.setUiHost('https://eu.posthog.com')
+        await expectLogic(logic, () => logic.actions.setUiHost('https://posthog.example.com')).toDispatchActions([
+            'setHostPermission',
+        ])
+
+        answerLate(true)
+        await expectLogic(logic).toFinishAllListeners()
+
+        expect(logic.values.panelState).toEqual({ kind: 'host-permission-needed' })
+    })
+
+    it('asks to connect again after the person disconnects the project', async () => {
+        vi.mocked(fetchPanelContext).mockResolvedValue({ status: 'not-connected', currentTeamId: null, projects: [] })
+
+        await expectLogic(logic, () => logic.actions.disconnectProject(1)).toFinishAllListeners()
+
+        expect(disconnectProject).toHaveBeenCalledWith({ uiHost: 'https://us.posthog.com', teamId: 1 })
+        expect(logic.values.panelState).toEqual({ kind: 'not-connected' })
+    })
+
+    it('asks to connect again when PostHog refuses the session of the project it shows', async () => {
+        const { uiHost } = logic.values
+        vi.mocked(fetchPanelContext).mockClear()
+        vi.mocked(fetchPanelContext).mockResolvedValue({ status: 'not-connected', currentTeamId: null, projects: [] })
+
+        announceSessionEnd({ uiHost, teamId: 2 })
+        announceSessionEnd({ uiHost, teamId: 1 })
+
+        await vi.waitFor(() => expect(logic.values.panelState).toEqual({ kind: 'not-connected' }))
+        expect(fetchPanelContext).toHaveBeenCalledTimes(1)
+    })
+
+    it('shows an error when the background script does not answer', async () => {
+        vi.mocked(fetchPanelContext).mockRejectedValue(new Error('The extension did not answer'))
+
+        await expectLogic(logic, () => logic.actions.retry()).toFinishAllListeners()
+
+        expect(logic.values.panelState).toEqual({ kind: 'error' })
     })
 })

@@ -8,7 +8,8 @@ import type { ExtensionPanelState, UnsupportedPageReason } from '~/logics/panel/
 import { urls } from '~/shared/urls'
 
 import { ExtensionAuthorizedUrlLinks } from './ExtensionAuthorizedUrlLinks'
-import { ExtensionPageToolbar } from './ExtensionPageToolbar'
+import { ExtensionConnect } from './ExtensionConnect'
+import { ExtensionPageToolbarTools } from './ExtensionPageToolbarTools'
 import { ExtensionPanelSettings } from './ExtensionPanelSettings'
 
 const UNSUPPORTED_PAGE_MESSAGES: Record<UnsupportedPageReason, string> = {
@@ -18,10 +19,9 @@ const UNSUPPORTED_PAGE_MESSAGES: Record<UnsupportedPageReason, string> = {
 }
 
 function ExtensionPanelBody({ panelState }: { panelState: ExtensionPanelState }): JSX.Element {
-    const { uiHost, user } = useValues(extensionPanelLogic)
-    const { requestHostPermission, openPostHogPath, openProjectPath, retry } = useActions(extensionPanelLogic)
+    const { uiHost, projectName } = useValues(extensionPanelLogic)
+    const { requestHostPermission, openProjectPath, retry } = useActions(extensionPanelLogic)
     const host = new URL(uiHost).host
-    const projectName = user?.team.name ?? 'this project'
 
     switch (panelState.kind) {
         case 'checking':
@@ -47,7 +47,7 @@ function ExtensionPanelBody({ panelState }: { panelState: ExtensionPanelState })
                 <Callout tone="info">
                     <CalloutContent>
                         <CalloutDescription>
-                            Allow the extension to use your PostHog login on {host}.
+                            Allow the extension on {host}, so you can connect it to PostHog.
                         </CalloutDescription>
                     </CalloutContent>
                     <CalloutActions>
@@ -61,23 +61,17 @@ function ExtensionPanelBody({ panelState }: { panelState: ExtensionPanelState })
                     </CalloutActions>
                 </Callout>
             )
-        case 'signed-out':
+        case 'not-connected':
+            return <ExtensionConnect />
+        case 'unsupported-posthog':
             return (
-                <Callout tone="info">
+                <Callout tone="warning">
                     <CalloutContent>
                         <CalloutDescription>
-                            Log in to PostHog on {host}, then come back to this tab.
+                            The PostHog version on {host} is too old for the extension. Update PostHog, then open this
+                            panel again.
                         </CalloutDescription>
                     </CalloutContent>
-                    <CalloutActions>
-                        <Button
-                            variant="outline"
-                            onClick={() => openPostHogPath('/login')}
-                            data-attr="toolbar-extension-log-in"
-                        >
-                            Log in
-                        </Button>
-                    </CalloutActions>
                 </Callout>
             )
         case 'no-toolbar-access':
@@ -85,8 +79,8 @@ function ExtensionPanelBody({ panelState }: { panelState: ExtensionPanelState })
                 <Callout tone="warning">
                     <CalloutContent>
                         <CalloutDescription>
-                            You don't have toolbar access in {projectName}. Ask a project admin for access, or switch to
-                            another project.
+                            You don't have access to the extension in this project. Ask a project admin for access, or
+                            connect another project.
                         </CalloutDescription>
                     </CalloutContent>
                 </Callout>
@@ -143,7 +137,7 @@ function ExtensionPanelBody({ panelState }: { panelState: ExtensionPanelState })
                 </Callout>
             )
         case 'ready':
-            return <ExtensionPageToolbar />
+            return <ExtensionPageToolbarTools />
     }
 }
 

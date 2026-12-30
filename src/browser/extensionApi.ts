@@ -64,7 +64,6 @@ interface SharedExtensionApi {
         create: (properties: { url: string; active?: boolean }) => Promise<ExtensionTab>
         remove: (tabId: number) => Promise<void>
         connect: (tabId: number, connectInfo: { name: string }) => ExtensionPort
-        sendMessage: (tabId: number, message: unknown) => Promise<unknown>
         onActivated: ExtensionEvent<(activeInfo: TabActiveInfo) => void>
         onRemoved: ExtensionEvent<(tabId: number) => void>
         onUpdated: ExtensionEvent<
@@ -82,12 +81,13 @@ interface SharedExtensionApi {
         local: {
             get: (key: string) => Promise<Record<string, unknown>>
             set: (items: Record<string, unknown>) => Promise<void>
+            remove: (keys: string | string[]) => Promise<void>
         }
         /** The browser keeps it in memory, and content scripts can't read it by default. */
         session: {
             get: (key: string) => Promise<Record<string, unknown>>
             set: (items: Record<string, unknown>) => Promise<void>
-            remove: (key: string) => Promise<void>
+            remove: (keys: string | string[]) => Promise<void>
         }
     }
     identity: {
@@ -110,6 +110,7 @@ interface SharedExtensionApi {
             addListener: (listener: RuntimeMessageListener) => void
         }
         onConnect: ExtensionEvent<(port: ExtensionPort) => void>
+        onInstalled: ExtensionEvent<() => void>
         onMessageExternal: ExtensionEvent<ExternalMessageListener>
         getURL: (path: string) => string
     }
@@ -123,11 +124,6 @@ interface SharedExtensionApi {
 }
 
 export interface ChromeExtensionApi extends SharedExtensionApi {
-    storage: SharedExtensionApi['storage'] & {
-        local: {
-            setAccessLevel: (options: { accessLevel: 'TRUSTED_CONTEXTS' }) => Promise<void>
-        }
-    }
     sidePanel: {
         setPanelBehavior: (behavior: { openPanelOnActionClick: boolean }) => Promise<void>
         open: (options: { windowId: number }) => Promise<void>
@@ -145,7 +141,6 @@ export interface FirefoxExtensionApi extends SharedExtensionApi {
     }
 }
 
-// Only one of the two has `sidebarAction`, so `'sidebarAction' in extensionBrowser` tells them apart.
 type ExtensionBrowserApi = ChromeExtensionApi | FirefoxExtensionApi
 
 // Previews of the panel outside the extension install a fake extension API as `browser`, because every Chrome page already
@@ -153,3 +148,8 @@ type ExtensionBrowserApi = ChromeExtensionApi | FirefoxExtensionApi
 export const extensionBrowser =
     (globalThis as unknown as { browser?: ExtensionBrowserApi }).browser ??
     (globalThis as unknown as { chrome: ExtensionBrowserApi }).chrome
+
+// Every browser runs the same bundle, so it finds out at runtime which one it's in. Search for these names to see all the
+// code that only one browser needs. Only `scripts/manifest.mjs` differs apart from that.
+export const isChrome = (browser: ExtensionBrowserApi): browser is ChromeExtensionApi => 'sidePanel' in browser
+export const isFirefox = (browser: ExtensionBrowserApi): browser is FirefoxExtensionApi => 'sidebarAction' in browser

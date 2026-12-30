@@ -1,26 +1,25 @@
 import { type MessageSender, extensionBrowser } from '~/browser/extensionApi'
 import { asToolbarProject } from '~/lib/toolbar/toolbarProject'
+import { isRecord } from '~/lib/utils/records'
 import {
     API_REQUEST_MESSAGE,
     ApiRequest,
     ApiRequestBody,
     BIND_TAB_MESSAGE,
+    CONNECT_MESSAGE,
+    DISCONNECT_PROJECT_MESSAGE,
     FormField,
-    SESSION_STATUS_MESSAGE,
-    SIGN_IN_MESSAGE,
-    SIGN_OUT_MESSAGE,
+    PANEL_CONTEXT_MESSAGE,
+    SELECT_PROJECT_MESSAGE,
     SessionKey,
     TabBinding,
+    WAKE_MESSAGE,
 } from '~/messaging/backgroundMessages'
 import { canonicalizeUiHost } from '~/shared/uiHost'
 
+import { setCurrentProject } from './connectedProjects'
 import { bindTab, handleApiRequest } from './pageApi'
-import { signIn } from './session'
-import { deleteSession, getSession } from './sessionStore'
-
-type Fields = Record<string, unknown>
-
-const isRecord = (value: unknown): value is Fields => typeof value === 'object' && value !== null
+import { connectProject, disconnectProject, loadPanelContext } from './panelContext'
 
 function isPanel(sender: MessageSender): boolean {
     return sender.id === extensionBrowser.runtime.id && sender.url === extensionBrowser.runtime.getURL('panel.html')
@@ -40,12 +39,10 @@ function pageOf(sender: MessageSender): { tabId: number; origin: string } | null
     }
 }
 
-function parseSessionKey(value: unknown): SessionKey | null {
-    if (!isRecord(value) || typeof value.uiHost !== 'string' || !Number.isSafeInteger(value.teamId)) {
-        return null
-    }
+const isUiHost = (value: unknown): value is string => typeof value === 'string' && canonicalizeUiHost(value) === value
 
-    return canonicalizeUiHost(value.uiHost) === value.uiHost
+function parseSessionKey(value: unknown): SessionKey | null {
+    return isRecord(value) && isUiHost(value.uiHost) && Number.isSafeInteger(value.teamId)
         ? { uiHost: value.uiHost, teamId: value.teamId as number }
         : null
 }
@@ -57,7 +54,7 @@ function parseBinding(value: unknown): TabBinding | null {
 
     const { uiHost, origin } = value
     const project = asToolbarProject(value.project.teamId, value.project.projectId)
-    if (!project || typeof uiHost !== 'string' || canonicalizeUiHost(uiHost) !== uiHost || typeof origin !== 'string') {
+    if (!project || !isUiHost(uiHost) || typeof origin !== 'string') {
         return null
     }
 
@@ -110,24 +107,26 @@ export function handleMessage(message: unknown, sender: MessageSender): Promise<
     return isPanel(sender) ? handlePanelMessage(message) : undefined
 }
 
-function handlePanelMessage(message: Fields): Promise<unknown> | undefined {
-    if (message.type === BIND_TAB_MESSAGE) {
-        const binding = parseBinding(message.binding)
-        return binding ? bindTab(binding).then(() => true) : undefined
-    }
-
-    const key = parseSessionKey(message.key)
-    if (!key) {
-        return undefined
-    }
-
+function handlePanelMessage(message: Record<string, unknown>): Promise<unknown> | undefined {
     switch (message.type) {
-        case SESSION_STATUS_MESSAGE:
-            return getSession(key).then((session) => ({ signedIn: session !== null }))
-        case SIGN_IN_MESSAGE:
-            return signIn(key)
-        case SIGN_OUT_MESSAGE:
-            return deleteSession(key).then(() => true)
+        case WAKE_MESSAGE:
+            return Promise.resolve(true)
+        case CONNECT_MESSAGE:
+            return isUiHost(message.uiHost) ? connectProject(message.uiHost) : undefined
+        case PANEL_CONTEXT_MESSAGE:
+            return isUiHost(message.uiHost) ? loadPanelContext(message.uiHost) : undefined
+        case SELECT_PROJECT_MESSAGE: {
+            const key = parseSessionKey(message.key)
+            return key ? setCurrentProject(key).then(() => true) : undefined
+        }
+        case DISCONNECT_PROJECT_MESSAGE: {
+            const key = parseSessionKey(message.key)
+            return key ? disconnectProject(key).then(() => true) : undefined
+        }
+        case BIND_TAB_MESSAGE: {
+            const binding = parseBinding(message.binding)
+            return binding ? bindTab(binding).then(() => true) : undefined
+        }
         default:
             return undefined
     }

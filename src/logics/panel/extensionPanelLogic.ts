@@ -1,7 +1,8 @@
-import { MakeLogicType, actions, afterMount, beforeUnmount, kea, listeners, path, reducers, selectors } from 'kea'
+import { MakeLogicType, actions, afterMount, kea, listeners, path, reducers, selectors } from 'kea'
 import { loaders } from 'kea-loaders'
 import { subscriptions } from 'kea-subscriptions'
 
+import { disconnectProject, fetchPanelContext, selectProject } from '~/browser/backgroundClient'
 import {
     getActiveTab,
     getStoredUiHost,
@@ -11,156 +12,81 @@ import {
     requestHostPermission,
     setStoredUiHost,
 } from '~/browser/extensionBrowser'
+import { onSessionEnd } from '~/browser/sessionEnd'
 import { isUsageDataAllowed, onUsageDataConsentChange } from '~/browser/usageDataConsent'
 import type { ExtensionFeatureKey } from '~/components/panel/extensionPageTools'
-import { ToolbarProject, asToolbarProject } from '~/lib/toolbar/toolbarProject'
-import { fetchToolbarEntitlements } from '~/shared/toolbarEntitlements'
+import { type ToolbarProject, toolbarAppPath } from '~/lib/toolbar/toolbarProject'
+import type { ConnectedProject, PanelContext, PanelContextResponse } from '~/messaging/backgroundMessages'
 import { setUsageDataSending, toolbarPosthogJS } from '~/shared/toolbarPosthogJS'
 import { canonicalizeUiHost, joinWithUiHost } from '~/shared/uiHost'
-import type { ProjectSettings, SessionUser, ToolbarEntitlements } from '~/types'
+import type { ToolbarEntitlements } from '~/types'
 
-import {
-    ExtensionPanelState,
-    SessionUserResult,
-    ToolbarAccessResult,
-    getExtensionPanelState,
-    openableAuthorizedUrls,
-} from './extensionPanelState'
+import { ExtensionPanelState, getExtensionPanelState, openableAuthorizedUrls } from './extensionPanelState'
 
 const DEFAULT_UI_HOST = 'https://us.posthog.com'
 
 // The project setting's default, used until the project loads.
 const DEFAULT_DATA_ATTRIBUTES = ['data-attr']
 
-const REQUEST_TIMEOUT_MS = 5000
-
 const REFRESH_ON_TAB_CHANGE_MS = 30 * 1000
 
 const RECHECK_ON_TAB_CHANGE: ExtensionPanelState['kind'][] = [
-    'signed-out',
+    'unsupported-posthog',
     'no-toolbar-access',
     'unauthorized-url',
     'posthog-app',
     'error',
 ]
 
-// States the user may fix with the project or host settings, for example a session on the other cloud region.
+// States the user may fix with the project or host settings, for example by choosing the other cloud region first.
 const OPEN_SETTINGS_IN: ExtensionPanelState['kind'][] = [
     'host-permission-needed',
-    'signed-out',
+    'not-connected',
+    'unsupported-posthog',
     'no-toolbar-access',
     'error',
 ]
 
-/** Sends the PostHog session cookie. The panel shows the project the person has open in PostHog. */
-async function fetchWithSession(uiHost: string, path: string): Promise<{ status: number; data: unknown }> {
-    return await readResponse(
-        fetch(`${uiHost}${path}`, { credentials: 'include', signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) })
-    )
-}
-
-async function fetchSessionUser(uiHost: string): Promise<SessionUserResult> {
-    const { status, data } = await fetchWithSession(uiHost, '/api/users/@me/')
-    if (status === 401 || status === 403) {
-        return { status: 'signed-out' }
-    }
-
-    const user = data as SessionUser | null
-    if (status !== 200 || !user?.team) {
-        return { status: 'error' }
-    }
-
-    return { status: 'signed-in', user }
-}
-
-async function readResponse(request: Promise<Response>): Promise<{ status: number; data: unknown }> {
-    try {
-        const response = await request
-        const data = response.ok ? await response.json() : null
-        return { status: response.status, data }
-    } catch {
-        // 0 keeps a network failure apart from every HTTP status.
-        return { status: 0, data: null }
-    }
-}
-
 export interface extensionPanelLogicValues {
-    authorizedUrls: string[] | 'error' | null
-    authorizedUrlsLoading: boolean
+    connectedProjects: ConnectedProject[]
+    context: PanelContext | null
+    contextResets: number
+    currentTeamId: number | null
     dataAttributes: string[]
     entitlements: ToolbarEntitlements | null
     hostPermission: boolean | null
     openableAuthorizedUrls: string[]
+    panelContext: PanelContextResponse | null
+    panelContextLoading: boolean
     panelState: ExtensionPanelState
     project: ToolbarProject | null
-    projectSwitchFailed: boolean
+    projectName: string
     projectUrl: (path: string) => string
-    sessionUser: SessionUserResult | null
-    sessionUserLoading: boolean
     settingsExpanded: boolean
     settingsNeeded: boolean
     tabId: number | null
     tabUrl: string | null | undefined
-    toolbarAccess: ToolbarAccessResult | null
-    toolbarAccessLoading: boolean
     uiHost: string
     usageDataAllowed: boolean
-    user: SessionUser | null
 }
 
 export interface extensionPanelLogicActions {
-    loadAuthorizedUrls: ({ organizationId, projectId }: { organizationId: string; projectId: number }) => {
-        organizationId: string
-        projectId: number
+    disconnectProject: (teamId: number) => {
+        teamId: number
     }
-    loadAuthorizedUrlsFailure: (
+    loadPanelContext: () => any
+    loadPanelContextFailure: (
         error: string,
         errorObject?: any
     ) => {
         error: string
         errorObject?: any
     }
-    loadAuthorizedUrlsSuccess: (
-        authorizedUrls: string[] | 'error' | null,
-        payload?: {
-            organizationId: string
-            projectId: number
-        }
-    ) => {
-        authorizedUrls: string[] | 'error' | null
-        payload?: {
-            organizationId: string
-            projectId: number
-        }
-    }
-    loadSessionUser: () => any
-    loadSessionUserFailure: (
-        error: string,
-        errorObject?: any
-    ) => {
-        error: string
-        errorObject?: any
-    }
-    loadSessionUserSuccess: (
-        sessionUser: SessionUserResult | null,
+    loadPanelContextSuccess: (
+        panelContext: PanelContextResponse | null,
         payload?: any
     ) => {
-        sessionUser: SessionUserResult | null
-        payload?: any
-    }
-    loadToolbarAccess: () => any
-    loadToolbarAccessFailure: (
-        error: string,
-        errorObject?: any
-    ) => {
-        error: string
-        errorObject?: any
-    }
-    loadToolbarAccessSuccess: (
-        toolbarAccess: ToolbarAccessResult | null,
-        payload?: any
-    ) => {
-        toolbarAccess: ToolbarAccessResult | null
+        panelContext: PanelContextResponse | null
         payload?: any
     }
     openAuthorizedUrl: (url: string) => {
@@ -173,9 +99,6 @@ export interface extensionPanelLogicActions {
         feature: ExtensionFeatureKey
         path: string
     }
-    openPostHogPath: (path: string) => {
-        path: string
-    }
     openProjectPath: (path: string) => {
         path: string
     }
@@ -185,14 +108,8 @@ export interface extensionPanelLogicActions {
     retry: () => {
         value: true
     }
-    setDataAttributes: (dataAttributes: string[]) => {
-        dataAttributes: string[]
-    }
     setHostPermission: (granted: boolean) => {
         granted: boolean
-    }
-    setProjectSwitchFailed: (failed: boolean) => {
-        failed: boolean
     }
     setSettingsExpanded: (expanded: boolean) => {
         expanded: boolean
@@ -217,20 +134,22 @@ export interface extensionPanelLogicActions {
 
 export interface extensionPanelLogicMeta {
     __keaTypeGenInternalSelectorTypes: {
-        user: (sessionUser: SessionUserResult | null) => SessionUser | null
-        project: (user: SessionUser | null) => ToolbarProject | null
-        projectUrl: (uiHost: string, user: SessionUser | null) => (path: string) => string
-        entitlements: (toolbarAccess: ToolbarAccessResult | null) => ToolbarEntitlements | null
+        connectedProjects: (panelContext: PanelContextResponse | null) => ConnectedProject[]
+        currentTeamId: (panelContext: PanelContextResponse | null) => number | null
+        context: (panelContext: PanelContextResponse | null) => PanelContext | null
+        project: (context: PanelContext | null) => ToolbarProject | null
+        projectName: (context: PanelContext | null) => string
+        projectUrl: (uiHost: string, project: ToolbarProject | null) => (path: string) => string
+        dataAttributes: (context: PanelContext | null) => string[]
+        entitlements: (context: PanelContext | null) => ToolbarEntitlements | null
         panelState: (
             tabUrl: string | null | undefined,
             uiHost: string,
             hostPermission: boolean | null,
-            sessionUser: SessionUserResult | null,
-            toolbarAccess: ToolbarAccessResult | null,
-            authorizedUrls: string[] | 'error' | null
+            panelContext: PanelContextResponse | null
         ) => ExtensionPanelState
-        settingsNeeded: (panelState: ExtensionPanelState, projectSwitchFailed: boolean) => boolean
-        openableAuthorizedUrls: (authorizedUrls: string[] | 'error' | null) => string[]
+        settingsNeeded: (panelState: ExtensionPanelState) => boolean
+        openableAuthorizedUrls: (context: PanelContext | null) => string[]
     }
 }
 
@@ -245,252 +164,191 @@ export const extensionPanelLogic = kea<extensionPanelLogicType>([
     path(['toolbar', 'extension', 'extensionPanelLogic']),
     actions({
         setTab: (tabId: number | null, tabUrl: string | null) => ({ tabId, tabUrl }),
-        setDataAttributes: (dataAttributes: string[]) => ({ dataAttributes }),
         setUiHost: (uiHost: string) => ({ uiHost }),
         setUsageDataAllowed: (allowed: boolean) => ({ allowed }),
         setHostPermission: (granted: boolean) => ({ granted }),
         requestHostPermission: true,
         switchProject: (teamId: number) => ({ teamId }),
-        openPostHogPath: (path: string) => ({ path }),
+        disconnectProject: (teamId: number) => ({ teamId }),
         openProjectPath: (path: string) => ({ path }),
         openAuthorizedUrl: (url: string) => ({ url }),
         openFeature: (feature: ExtensionFeatureKey, path: string) => ({ feature, path }),
         retry: true,
-        setProjectSwitchFailed: (failed: boolean) => ({ failed }),
         setSettingsExpanded: (expanded: boolean) => ({ expanded }),
     }),
     reducers({
         tabId: [null as number | null, { setTab: (_, { tabId }) => tabId }],
         tabUrl: [undefined as string | null | undefined, { setTab: (_, { tabUrl }) => tabUrl }],
-        dataAttributes: [DEFAULT_DATA_ATTRIBUTES, { setDataAttributes: (_, { dataAttributes }) => dataAttributes }],
         uiHost: [DEFAULT_UI_HOST as string, { setUiHost: (_, { uiHost }) => uiHost }],
         usageDataAllowed: [false, { setUsageDataAllowed: (_, { allowed }) => allowed }],
-        projectSwitchFailed: [
-            false,
-            { setProjectSwitchFailed: (_, { failed }) => failed, switchProject: () => false, setUiHost: () => false },
-        ],
         hostPermission: [
             null as boolean | null,
             { setUiHost: () => null, setHostPermission: (_, { granted }) => granted },
         ],
+        contextResets: [
+            0,
+            {
+                setUiHost: (resets) => resets + 1,
+                switchProject: (resets) => resets + 1,
+                disconnectProject: (resets) => resets + 1,
+            },
+        ],
         settingsExpanded: [false, { setSettingsExpanded: (_, { expanded }) => expanded }],
     }),
-    loaders(({ actions, values }) => ({
-        sessionUser: [
-            null as SessionUserResult | null,
+    loaders(({ values }) => ({
+        panelContext: [
+            null as PanelContextResponse | null,
             {
-                loadSessionUser: async (): Promise<SessionUserResult | null> => {
-                    const uiHost = values.uiHost
-                    const sessionUser = await fetchSessionUser(uiHost)
-                    return values.uiHost === uiHost ? sessionUser : null
-                },
-            },
-        ],
-        toolbarAccess: [
-            null as ToolbarAccessResult | null,
-            {
-                loadToolbarAccess: async (): Promise<ToolbarAccessResult | null> => {
-                    const uiHost = values.uiHost
-                    const { status, data } = await readResponse(fetchToolbarEntitlements(uiHost))
-                    if (values.uiHost !== uiHost) {
-                        return null
-                    }
-
-                    if (status === 200) {
-                        const entitlements = (data as { entitlements?: ToolbarEntitlements } | null)?.entitlements
-                        return { status: 'allowed', entitlements: entitlements ?? null }
-                    }
-
-                    if (status === 401) {
-                        return { status: 'signed-out' }
-                    }
-
-                    return status === 403 ? { status: 'denied' } : { status: 'error' }
-                },
-            },
-        ],
-        authorizedUrls: [
-            null as string[] | 'error' | null,
-            {
-                loadAuthorizedUrls: async ({
-                    organizationId,
-                    projectId,
-                }: {
-                    organizationId: string
-                    projectId: number
-                }): Promise<string[] | 'error' | null> => {
-                    const uiHost = values.uiHost
-                    const { status, data } = await fetchWithSession(
-                        uiHost,
-                        `/api/organizations/${organizationId}/projects/${projectId}/`
-                    )
-                    if (values.uiHost !== uiHost) {
-                        return null
-                    }
-
-                    if (status !== 200 || !data) {
-                        return 'error'
-                    }
-
-                    const project = data as ProjectSettings
-                    if (Array.isArray(project.data_attributes)) {
-                        actions.setDataAttributes(
-                            project.data_attributes.filter(
-                                (attribute): attribute is string => typeof attribute === 'string'
-                            )
-                        )
-                    }
-
-                    return (project.app_urls ?? []).filter(
-                        (url): url is string => typeof url === 'string' && url.length > 0
-                    )
+                loadPanelContext: async (_, breakpoint): Promise<PanelContextResponse | null> => {
+                    const { contextResets } = values
+                    const response = await fetchPanelContext(values.uiHost).catch((): PanelContextResponse => ({
+                        status: 'error',
+                        currentTeamId: null,
+                        projects: [],
+                    }))
+                    breakpoint()
+                    // Another host or project can come before the request for it, or without one.
+                    return contextResets === values.contextResets ? response : values.panelContext
                 },
             },
         ],
     })),
     reducers({
-        sessionUser: { setUiHost: () => null, switchProject: () => null, retry: () => null },
-        toolbarAccess: { setUiHost: () => null, switchProject: () => null, retry: () => null },
-        authorizedUrls: { setUiHost: () => null, switchProject: () => null, retry: () => null },
+        panelContext: {
+            setUiHost: () => null,
+            switchProject: () => null,
+            disconnectProject: () => null,
+            retry: () => null,
+        },
     }),
     selectors({
-        user: [
-            (s) => [s.sessionUser],
-            (sessionUser: SessionUserResult | null): SessionUser | null =>
-                sessionUser?.status === 'signed-in' ? sessionUser.user : null,
+        connectedProjects: [
+            (s) => [s.panelContext],
+            (panelContext: PanelContextResponse | null): ConnectedProject[] => panelContext?.projects ?? [],
+        ],
+        currentTeamId: [
+            (s) => [s.panelContext],
+            (panelContext: PanelContextResponse | null): number | null => panelContext?.currentTeamId ?? null,
+        ],
+        context: [
+            (s) => [s.panelContext],
+            (panelContext: PanelContextResponse | null): PanelContext | null =>
+                panelContext?.status === 'connected' ? panelContext.context : null,
         ],
         project: [
-            (s) => [s.user],
-            (user: SessionUser | null): ToolbarProject | null =>
-                user ? asToolbarProject(user.team.id, user.team.project_id) : null,
+            (s) => [s.context],
+            (context: PanelContext | null): ToolbarProject | null =>
+                context && { teamId: context.project.teamId, projectId: context.project.projectId },
+        ],
+        projectName: [
+            (s) => [s.context],
+            (context: PanelContext | null): string => context?.project.name ?? 'this project',
         ],
         projectUrl: [
-            (s) => [s.uiHost, s.user],
-            (uiHost: string, user: SessionUser | null) =>
+            (s) => [s.uiHost, s.project],
+            (uiHost: string, project: ToolbarProject | null) =>
                 (path: string): string =>
-                    joinWithUiHost(uiHost, user ? `/project/${user.team.id}${path}` : path),
+                    joinWithUiHost(uiHost, toolbarAppPath(project, path)),
+        ],
+        dataAttributes: [
+            (s) => [s.context],
+            (context: PanelContext | null): string[] => context?.dataAttributes ?? DEFAULT_DATA_ATTRIBUTES,
         ],
         entitlements: [
-            (s) => [s.toolbarAccess],
-            (toolbarAccess: ToolbarAccessResult | null): ToolbarEntitlements | null =>
-                toolbarAccess?.status === 'allowed' ? toolbarAccess.entitlements : null,
+            (s) => [s.context],
+            (context: PanelContext | null): ToolbarEntitlements | null => context?.entitlements ?? null,
         ],
         panelState: [
-            (s) => [s.tabUrl, s.uiHost, s.hostPermission, s.sessionUser, s.toolbarAccess, s.authorizedUrls],
+            (s) => [s.tabUrl, s.uiHost, s.hostPermission, s.panelContext],
             (
                 tabUrl: string | null | undefined,
                 uiHost: string,
                 hostPermission: boolean | null,
-                sessionUser: SessionUserResult | null,
-                toolbarAccess: ToolbarAccessResult | null,
-                authorizedUrls: string[] | 'error' | null
-            ): ExtensionPanelState =>
-                getExtensionPanelState({
-                    tabUrl,
-                    uiHost,
-                    hostPermission,
-                    sessionStatus: sessionUser?.status ?? null,
-                    toolbarAccess,
-                    authorizedUrls,
-                }),
+                panelContext: PanelContextResponse | null
+            ): ExtensionPanelState => getExtensionPanelState({ tabUrl, uiHost, hostPermission, context: panelContext }),
         ],
         settingsNeeded: [
-            (s) => [s.panelState, s.projectSwitchFailed],
-            (panelState: ExtensionPanelState, projectSwitchFailed: boolean): boolean =>
-                projectSwitchFailed || OPEN_SETTINGS_IN.includes(panelState.kind),
+            (s) => [s.panelState],
+            (panelState: ExtensionPanelState): boolean => OPEN_SETTINGS_IN.includes(panelState.kind),
         ],
         openableAuthorizedUrls: [
-            (s) => [s.authorizedUrls],
-            (authorizedUrls: string[] | 'error' | null): string[] => openableAuthorizedUrls(authorizedUrls),
+            (s) => [s.context],
+            (context: PanelContext | null): string[] => openableAuthorizedUrls(context?.authorizedUrls ?? []),
         ],
     }),
     listeners(({ actions, values, cache }) => ({
         setUsageDataAllowed: ({ allowed }) => {
             setUsageDataSending(allowed)
-            if (allowed && values.user?.distinct_id) {
-                toolbarPosthogJS.identify(values.user.distinct_id)
+            if (allowed && values.context?.distinctId) {
+                toolbarPosthogJS.identify(values.context.distinctId)
             }
         },
-        setUiHost: async ({ uiHost }) => {
+        setUiHost: async ({ uiHost }, breakpoint) => {
             void setStoredUiHost(uiHost)
-            actions.setHostPermission(await hasHostPermission(uiHost))
+            const granted = await hasHostPermission(uiHost)
+            breakpoint()
+            actions.setHostPermission(granted)
         },
         requestHostPermission: async () => {
             // No await before this call: the prompt needs the click's user gesture.
-            const granted = await requestHostPermission(values.uiHost)
-            actions.setHostPermission(granted)
+            const { uiHost } = values
+            const granted = await requestHostPermission(uiHost)
+            if (values.uiHost === uiHost) {
+                actions.setHostPermission(granted)
+            }
         },
         setHostPermission: ({ granted }) => {
             if (granted) {
-                actions.loadSessionUser()
-                actions.loadToolbarAccess()
+                actions.loadPanelContext()
             }
         },
         retry: () => {
             if (values.hostPermission) {
-                actions.loadSessionUser()
-                actions.loadToolbarAccess()
+                actions.loadPanelContext()
             }
         },
         setTab: () => {
-            // The panel stays open while the user logs in, switches project or adds an authorized URL in another
-            // tab, so check again when the user comes back.
+            // The panel stays open while the user adds an authorized URL or gets access in another tab, so check again when the user comes back.
             if (RECHECK_ON_TAB_CHANGE.includes(values.panelState.kind)) {
                 actions.retry()
                 return
             }
 
             if (values.hostPermission && Date.now() - (cache.lastRefresh ?? 0) > REFRESH_ON_TAB_CHANGE_MS) {
-                cache.lastRefresh = Date.now()
-                actions.loadSessionUser()
-                actions.loadToolbarAccess()
+                actions.loadPanelContext()
                 if (values.usageDataAllowed) {
                     toolbarPosthogJS.reloadFeatureFlags()
                 }
             }
         },
-        loadSessionUserSuccess: ({ sessionUser }) => {
-            if (sessionUser?.status !== 'signed-in') {
-                return
-            }
-
-            const { user } = sessionUser
-            if (cache.teamId !== undefined && cache.teamId !== user.team.id) {
-                // The entitlements belong to the project that was open before.
-                actions.loadToolbarAccess()
-            }
-
-            cache.teamId = user.team.id
-            if (user.distinct_id && values.usageDataAllowed) {
+        loadPanelContext: () => {
+            cache.lastRefresh = Date.now()
+        },
+        loadPanelContextSuccess: () => {
+            if (values.context?.distinctId && values.usageDataAllowed) {
                 // Evaluates rollout flags for this person, which sends the ID to PostHog.
-                toolbarPosthogJS.identify(user.distinct_id)
+                toolbarPosthogJS.identify(values.context.distinctId)
             }
-
-            actions.loadAuthorizedUrls({ organizationId: user.organization.id, projectId: user.team.project_id })
         },
         switchProject: async ({ teamId }) => {
-            const uiHost = values.uiHost
-            // The app's project-switch path moves the session's current project, which is the project
-            // the panel signs in to. It answers with the app's HTML page and a 200 also when it refuses the
-            // switch, so the session's project, read afterwards, decides the outcome.
-            await fetchWithSession(uiHost, `/project/${teamId}`)
-            const sessionUser = await fetchSessionUser(uiHost)
+            const { uiHost } = values
+            await selectProject({ uiHost, teamId }).catch(() => undefined)
             if (values.uiHost !== uiHost) {
                 return
             }
 
-            if (sessionUser.status === 'signed-in' && sessionUser.user.team.id === teamId) {
-                toolbarPosthogJS.capture('toolbar extension project switched')
-            } else {
-                actions.setProjectSwitchFailed(true)
+            toolbarPosthogJS.capture('toolbar extension project switched')
+            actions.loadPanelContext()
+        },
+        disconnectProject: async ({ teamId }) => {
+            const { uiHost } = values
+            await disconnectProject({ uiHost, teamId }).catch(() => undefined)
+            if (values.uiHost !== uiHost) {
+                return
             }
 
-            cache.teamId = undefined
-            actions.loadSessionUserSuccess(sessionUser)
-            actions.loadToolbarAccess()
-        },
-        openPostHogPath: ({ path }) => {
-            void openTab(joinWithUiHost(values.uiHost, path))
+            toolbarPosthogJS.capture('toolbar extension project disconnected')
+            actions.loadPanelContext()
         },
         openProjectPath: ({ path }) => {
             void openTab(values.projectUrl(path))
@@ -525,8 +383,11 @@ export const extensionPanelLogic = kea<extensionPanelLogicType>([
             })
         },
     })),
-    afterMount(({ actions, cache }) => {
-        cache.removeUsageDataConsentListener = onUsageDataConsentChange(actions.setUsageDataAllowed)
+    afterMount(({ actions, values, cache }) => {
+        // People look at their website while the panel is behind it, so the panel follows changes when it's hidden too.
+        const always = { pauseOnPageHidden: false }
+        cache.disposables.add(() => onUsageDataConsentChange(actions.setUsageDataAllowed), 'usageDataConsent', always)
+
         // The panel reports its first state once it knows the tab and the host, so the answer comes before both.
         const usageDataAnswer = isUsageDataAllowed().then(actions.setUsageDataAllowed, () =>
             actions.setUsageDataAllowed(false)
@@ -538,10 +399,20 @@ export const extensionPanelLogic = kea<extensionPanelLogicType>([
             (tab) => actions.setTab(tab?.id ?? null, tab?.url ?? null),
             () => actions.setTab(null, null)
         )
-        cache.removeActiveTabListener = onActiveTabChange((tab) => actions.setTab(tab?.id ?? null, tab?.url ?? null))
-    }),
-    beforeUnmount(({ cache }) => {
-        cache.removeActiveTabListener?.()
-        cache.removeUsageDataConsentListener?.()
+        cache.disposables.add(
+            () => onActiveTabChange((tab) => actions.setTab(tab?.id ?? null, tab?.url ?? null)),
+            'activeTab',
+            always
+        )
+        cache.disposables.add(
+            () =>
+                onSessionEnd(({ uiHost, teamId }) => {
+                    if (uiHost === values.uiHost && teamId === values.project?.teamId) {
+                        actions.retry()
+                    }
+                }),
+            'sessionEnd',
+            always
+        )
     }),
 ])

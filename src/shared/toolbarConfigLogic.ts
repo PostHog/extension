@@ -16,6 +16,7 @@ export interface ToolbarConfigProps {
 export interface toolbarConfigLogicValues {
     dataAttributes: string[]
     isAuthenticated: boolean
+    wasRequestDenied: boolean
     posthog: PostHog | null
     project: ToolbarProject | null
     props: ToolbarConfigProps
@@ -25,6 +26,9 @@ export interface toolbarConfigLogicValues {
 export interface toolbarConfigLogicActions {
     setProject: (project: ToolbarProject) => {
         project: ToolbarProject
+    }
+    requestDenied: () => {
+        value: true
     }
     tokenExpired: () => {
         value: true
@@ -53,6 +57,8 @@ export const toolbarConfigLogic = kea<toolbarConfigLogicType>([
     props({} as ToolbarConfigProps),
     actions({
         setProject: (project: ToolbarProject) => ({ project }),
+        /** The session is fine, but the person may not do this in the project. */
+        requestDenied: true,
         /** PostHog no longer accepts the session, so the panel asks the person to sign in again. */
         tokenExpired: true,
     }),
@@ -63,6 +69,8 @@ export const toolbarConfigLogic = kea<toolbarConfigLogicType>([
             (props.project ?? null) as ToolbarProject | null,
             { setProject: (_, { project }) => project, tokenExpired: () => null },
         ],
+        // Many requests load data that the person didn't ask for, so nothing else would explain what's missing.
+        wasRequestDenied: [false, { requestDenied: () => true }],
     })),
     selectors({
         posthog: [(s) => [s.props], (props: ToolbarConfigProps): PostHog | null => props.posthog ?? null],

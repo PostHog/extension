@@ -18,6 +18,7 @@ import { elementsLogic } from '~/shared/elements/elementsLogic'
 import { heatmapToolbarMenuLogic } from '~/shared/elements/heatmapToolbarMenuLogic'
 import { experimentsTabLogic } from '~/shared/experiments/experimentsTabLogic'
 import { currentPageLogic } from '~/shared/stats/currentPageLogic'
+import { toolbarConfigLogic } from '~/shared/toolbarConfigLogic'
 import type { ElementWithMetadata } from '~/shared/types'
 import type { FragileSelectorResult } from '~/shared/utils/selectorQuality'
 
@@ -315,6 +316,7 @@ export function getPageToolbarState(): PageToolbarState {
     const { mode, inspectState, selectorCounts } = extensionPageToolbarLogic.values
     return {
         mode,
+        wasRequestDenied: toolbarConfigLogic.values.wasRequestDenied,
         inspect: inspectState,
         selectorCounts,
         heatmap: extensionPageHeatmapLogic.values.pageState,

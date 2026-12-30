@@ -103,7 +103,7 @@ function ToolHeader({ tool }: { tool: PageToolDefinition }): JSX.Element {
 
 export function ExtensionPageToolbarTools(): JSX.Element {
     useMountedLogic(extensionPageToolbarConnectionLogic)
-    const { mode, connectionStatus, selectorCounter } = useValues(extensionPageToolbarConnectionLogic)
+    const { mode, connectionStatus, pageToolbarState, selectorCounter } = useValues(extensionPageToolbarConnectionLogic)
     const { setMode, connectPage, requestSelectorCount } = useActions(extensionPageToolbarConnectionLogic)
     const disabledReason = usePageToolDisabledReason()
     const activeTool = PAGE_TOOLS.find((tool) => tool.mode === mode)
@@ -151,6 +151,16 @@ export function ExtensionPageToolbarTools(): JSX.Element {
                 ) : activeTool ? (
                     <>
                         <ToolHeader tool={activeTool} />
+                        {pageToolbarState?.wasRequestDenied ? (
+                            <Callout tone="warning" role="alert">
+                                <CalloutContent>
+                                    <CalloutDescription>
+                                        You don't have access to everything the tools use in this project. Ask a project
+                                        admin for access.
+                                    </CalloutDescription>
+                                </CalloutContent>
+                            </Callout>
+                        ) : null}
                         <ToolBody mode={activeTool.mode} />
                     </>
                 ) : (

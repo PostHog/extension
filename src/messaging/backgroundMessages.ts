@@ -1,11 +1,14 @@
 import type { ToolbarProject } from '~/lib/toolbar/toolbarProject'
+import type { ToolbarEntitlements } from '~/types'
 
 // Messages to the background service worker, which holds the OAuth tokens and makes every request that needs one.
 // No message or answer carries a token.
 
-export const SESSION_STATUS_MESSAGE = 'posthog-extension:session-status'
-export const SIGN_IN_MESSAGE = 'posthog-extension:sign-in'
-export const SIGN_OUT_MESSAGE = 'posthog-extension:sign-out'
+export const WAKE_MESSAGE = 'posthog-extension:wake'
+export const CONNECT_MESSAGE = 'posthog-extension:connect'
+export const PANEL_CONTEXT_MESSAGE = 'posthog-extension:panel-context'
+export const SELECT_PROJECT_MESSAGE = 'posthog-extension:select-project'
+export const DISCONNECT_PROJECT_MESSAGE = 'posthog-extension:disconnect-project'
 export const BIND_TAB_MESSAGE = 'posthog-extension:bind-tab'
 export const API_REQUEST_MESSAGE = 'posthog-extension:api-request'
 
@@ -24,13 +27,43 @@ export interface TabBinding {
 }
 
 export type PanelMessage =
-    | { type: typeof SESSION_STATUS_MESSAGE; key: SessionKey }
-    | { type: typeof SIGN_IN_MESSAGE; key: SessionKey }
-    | { type: typeof SIGN_OUT_MESSAGE; key: SessionKey }
+    /** Starts the background script. */
+    | { type: typeof WAKE_MESSAGE }
+    | { type: typeof CONNECT_MESSAGE; uiHost: string }
+    | { type: typeof PANEL_CONTEXT_MESSAGE; uiHost: string }
+    /** Shows another project that the person already connected. */
+    | { type: typeof SELECT_PROJECT_MESSAGE; key: SessionKey }
+    | { type: typeof DISCONNECT_PROJECT_MESSAGE; key: SessionKey }
     | { type: typeof BIND_TAB_MESSAGE; binding: TabBinding }
 
-export interface SessionStatusResponse {
-    signedIn: boolean
+/** A project with a session. Its name is null until the panel has shown it once. */
+export interface ConnectedProject {
+    teamId: number
+    name: string | null
+}
+
+/** What the panel needs to know about the project it shows. */
+export interface PanelContext {
+    distinctId: string | null
+    project: ToolbarProject & { name: string }
+    authorizedUrls: string[]
+    dataAttributes: string[]
+    entitlements: ToolbarEntitlements
+}
+
+export type PanelContextResult =
+    | { status: 'connected'; context: PanelContext }
+    | { status: 'not-connected' }
+    /** This PostHog version is too old for the extension. */
+    | { status: 'unsupported' }
+    /** PostHog refuses the extension in this project. */
+    | { status: 'denied' }
+    | { status: 'error' }
+
+export type PanelContextResponse = PanelContextResult & {
+    /** The project the answer is about, or null when the person has to connect. */
+    currentTeamId: number | null
+    projects: ConnectedProject[]
 }
 
 export type SignInFailure =
@@ -42,8 +75,8 @@ export type SignInFailure =
     | 'rejected'
     /** The token covers no project or more than one. */
     | 'not-one-project'
-    /** The person chose another project than the one the panel shows. That project is signed in now. */
-    | 'other-project'
+    /** The person has no access to the extension in the project they chose. */
+    | 'no-access'
     /** PostHog redirects to the published extension only, and this copy has another ID. */
     | 'unregistered-extension'
 

@@ -1,21 +1,19 @@
+import { announceSessionEnd, onSessionEnd } from '~/browser/sessionEnd'
+import type { SessionKey } from '~/messaging/backgroundMessages'
 import { FakeExtension, installFakeExtension } from '~/test/fakeExtension'
 
-import { CLIENT_ID } from './oauth'
 import { authorizedFetch, signIn } from './session'
 import { StoredSession, getSession, saveSession } from './sessionStore'
+import { approvedRedirect, testSession } from './testSessions'
 
 const KEY = { uiHost: 'https://us.posthog.com', teamId: 7 }
+const OTHER_KEY = { ...KEY, teamId: 8 }
 const TOKEN_URL = 'https://us.posthog.com/oauth/token/'
 const API_URL = new URL('https://us.posthog.com/api/projects/7/actions/')
 const HOUR_MS = 3_600_000
 
-const session = (overrides: Partial<StoredSession> = {}): StoredSession => ({
-    clientId: CLIENT_ID,
-    accessToken: 'old-access',
-    refreshToken: 'old-refresh',
-    expiresAt: Date.now() + HOUR_MS,
-    ...overrides,
-})
+const session = (overrides: Partial<StoredSession> = {}): StoredSession =>
+    testSession({ accessToken: 'old-access', expiresAt: Date.now() + HOUR_MS, ...overrides })
 
 const newTokens = (overrides: object = {}): object => ({
     access_token: 'new-access',
@@ -51,34 +49,23 @@ describe('signIn', () => {
         extension.identity.launchWebAuthFlow.mockImplementation(async ({ url }) => await answer(new URL(url)))
     }
 
-    const approve = (authorizeUrl: URL): string =>
-        `${extension.identity.getRedirectURL()}?code=the-code&state=${authorizeUrl.searchParams.get('state')}`
+    const approve = (authorizeUrl: URL): string => approvedRedirect(extension, authorizeUrl.href)
 
-    test('stores the tokens under the host and the project', async () => {
+    test('stores the tokens under the host and the project the person picked', async () => {
         answerConsent(approve)
         mockPostHog(null, () => Response.json(newTokens()))
 
-        await expect(signIn(KEY)).resolves.toEqual({ status: 'signed-in' })
+        await expect(signIn(KEY.uiHost)).resolves.toEqual({ status: 'signed-in', teamId: 7 })
 
         await expect(getSession(KEY)).resolves.toMatchObject({ accessToken: 'new-access', refreshToken: 'new-refresh' })
         await expect(getSession({ ...KEY, uiHost: 'https://eu.posthog.com' })).resolves.toBeNull()
-    })
-
-    test('keeps the tokens of another project under that project', async () => {
-        answerConsent(approve)
-        mockPostHog(null, () => Response.json(newTokens({ scoped_teams: [8] })))
-
-        await expect(signIn(KEY)).resolves.toEqual({ status: 'failed', reason: 'other-project' })
-
-        await expect(getSession(KEY)).resolves.toBeNull()
-        await expect(getSession({ ...KEY, teamId: 8 })).resolves.toMatchObject({ accessToken: 'new-access' })
     })
 
     test.each([[[]], [[7, 8]], [undefined]])('stores nothing when the token covers the projects %j', async (teams) => {
         answerConsent(approve)
         mockPostHog(null, () => Response.json(newTokens({ scoped_teams: teams })))
 
-        await expect(signIn(KEY)).resolves.toEqual({ status: 'failed', reason: 'not-one-project' })
+        await expect(signIn(KEY.uiHost)).resolves.toEqual({ status: 'failed', reason: 'not-one-project' })
 
         expect(extension.storage.local.contents).toEqual({})
     })
@@ -97,7 +84,7 @@ describe('signIn', () => {
         answerConsent(answer)
         mockPostHog(null, () => Response.json(newTokens()))
 
-        await expect(signIn(KEY)).resolves.toEqual({ status: 'failed', reason })
+        await expect(signIn(KEY.uiHost)).resolves.toEqual({ status: 'failed', reason })
 
         expect(fetch).not.toHaveBeenCalled()
     })
@@ -105,7 +92,7 @@ describe('signIn', () => {
     test('opens no window in a copy of the extension that the client does not know', async () => {
         extension.identity.getRedirectURL.mockReturnValue('https://unpacked.chromiumapp.org/')
 
-        await expect(signIn(KEY)).resolves.toEqual({ status: 'failed', reason: 'unregistered-extension' })
+        await expect(signIn(KEY.uiHost)).resolves.toEqual({ status: 'failed', reason: 'unregistered-extension' })
 
         expect(extension.identity.launchWebAuthFlow).not.toHaveBeenCalled()
     })
@@ -159,6 +146,27 @@ describe('authorizedFetch', () => {
         expect(requestsTo(TOKEN_URL)).toBe(1)
         expect(requestsTo(API_URL.href)).toBe(2)
         await expect(getSession(KEY)).resolves.toBeNull()
+    })
+
+    // The page that sent the request can be gone, so only this tells the panels.
+    test.each<[string, string | null, () => Response, SessionKey[]]>([
+        ['PostHog refuses the new token too', null, () => Response.json(newTokens()), [KEY]],
+        ['PostHog refuses the refresh', null, () => Response.json({ error: 'invalid_grant' }, { status: 400 }), [KEY]],
+        ['PostHog is down', null, () => new Response('', { status: 503 }), []],
+        ['the new token works', 'new-access', () => Response.json(newTokens()), []],
+    ])('tells the panels about an ended session when %s', async (_, validToken, answerToken, ended) => {
+        const handler = vi.fn()
+        const stop = onSessionEnd(handler)
+        await saveSession(KEY, session())
+        mockPostHog(validToken, answerToken)
+
+        await authorizedFetch(KEY, API_URL, { method: 'GET' })
+        announceSessionEnd(OTHER_KEY)
+
+        // The channel keeps the order, so this one comes after any other.
+        await vi.waitFor(() => expect(handler).toHaveBeenCalledWith(OTHER_KEY))
+        expect(handler.mock.calls.flat()).toEqual([...ended, OTHER_KEY])
+        stop()
     })
 
     test.each<[string, () => Response, string, boolean]>([

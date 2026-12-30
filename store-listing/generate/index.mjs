@@ -7,6 +7,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { chromium } from 'playwright'
 
+import { CHROMIUM } from '../../e2e/chromium.mjs'
 import { captureSite } from './captureSite.mjs'
 import { screenshotHtml, tileHtml } from './compose.mjs'
 
@@ -143,9 +144,7 @@ const TILES = [
 
 const workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'posthog-extension-store-listing-'))
 const shots = await captureSite({ extensionDir, workDir, shots: SHOTS })
-const browser = await chromium.launch(
-    process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : { channel: 'chromium' }
-)
+const browser = await chromium.launch(CHROMIUM)
 try {
     const images = [
         ...SCREENSHOTS.map((image) => ({ ...image, ...SCREEN, html: screenshotHtml })),

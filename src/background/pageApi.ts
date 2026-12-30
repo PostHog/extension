@@ -1,5 +1,4 @@
 import { extensionBrowser } from '~/browser/extensionApi'
-import { lockStorage } from '~/browser/privateStorage'
 import type { ToolbarProject, ToolbarRouteScope } from '~/lib/toolbar/toolbarProject'
 import type { ApiRequest, ApiRequestBody, ApiResponse, TabBinding } from '~/messaging/backgroundMessages'
 
@@ -11,8 +10,6 @@ const bindingKey = (tabId: number): string => `${BINDING_KEY_PREFIX}${tabId}`
 
 /** Session storage survives a restart of the background worker, and the browser clears it when the browser closes. */
 export async function bindTab(binding: TabBinding): Promise<void> {
-    // The panel injects the content script after this, so the script never sees storage it could read.
-    await lockStorage()
     await extensionBrowser.storage.session.set({ [bindingKey(binding.tabId)]: binding })
 }
 

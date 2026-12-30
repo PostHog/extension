@@ -279,6 +279,8 @@ export interface PageToolbarMoreState {
 
 export interface PageToolbarState {
     mode: PageToolbarMode
+    /** PostHog refused a request of a tool, because the person has no access. */
+    wasRequestDenied: boolean
     inspect: PageToolbarInspectState
     /** Matches on the page for the selectors the panel asked about. `null` marks an invalid selector. */
     selectorCounts: Record<string, SelectorMatchCounts | null>
@@ -295,8 +297,6 @@ export type PageToolbarMessage =
     | { type: 'state'; state: PageToolbarState }
     /** The slices that changed since the last message. The rest keep their earlier value. */
     | { type: 'patch'; patch: Partial<PageToolbarState> }
-    /** PostHog no longer accepts the session. */
-    | { type: 'token-expired' }
     | { type: 'screenshot-preview'; dataUrl: string }
     | { type: 'flag-comparison'; comparison: FlagComparison | null }
 

@@ -1,4 +1,4 @@
-import { extensionBrowser } from './extensionApi'
+import { extensionBrowser, isFirefox } from './extensionApi'
 
 // Firefox's name for usage events. The manifest asks for it as optional.
 const USAGE_DATA = 'technicalAndInteraction'
@@ -8,7 +8,8 @@ const USAGE_DATA = 'technicalAndInteraction'
  * has no such permission, and its store lists what the extension sends.
  */
 export async function isUsageDataAllowed(): Promise<boolean> {
-    if (!('sidebarAction' in extensionBrowser)) {
+    // Only Firefox has a permission for it.
+    if (!isFirefox(extensionBrowser)) {
         return true
     }
 
@@ -18,7 +19,8 @@ export async function isUsageDataAllowed(): Promise<boolean> {
 
 /** Returns a function that removes the listeners. */
 export function onUsageDataConsentChange(handler: (allowed: boolean) => void): () => void {
-    if (!('sidebarAction' in extensionBrowser)) {
+    // Only in Firefox can the person change it, in the browser's settings.
+    if (!isFirefox(extensionBrowser)) {
         return () => undefined
     }
 
