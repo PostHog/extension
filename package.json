@@ -81,7 +81,7 @@
         "playwright": "1.60.0",
         "postcss": "^8.5.0",
         "postcss-preset-env": "^10.6.1",
-        "sass": "^1.107.1",
+        "sass": "^2.3.0",
         "selenium-webdriver": "^4.55.0",
         "tailwindcss-scroll-mask": "^0.0.3",
         "typescript": "^7.0.2",
