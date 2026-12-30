@@ -1,9 +1,9 @@
 // Fails while a store doesn't serve a version yet, because Chrome takes no new version during a review and people in
-// both browsers should get the same one.
+// every browser should get the same one.
 //
 //   node scripts/check-live.mjs <version>
 //
-// PUBLISH_TO_FIREFOX=true also checks addons.mozilla.org.
+// PUBLISH_TO_FIREFOX=true also checks addons.mozilla.org, and PUBLISH_TO_SAFARI=true the App Store.
 // NEVER_LIVE_VERSION names a version that one store never gets, such as `firefox:0.7.0`, so the next release doesn't
 // wait for it there. Separate several with spaces.
 //
@@ -16,6 +16,7 @@ const CHROME_EXTENSION_ID = 'khajokjedaapggnioajbdaoaaedaaoeg'
 const CHROME_UPDATE_URL =
     'https://clients2.google.com/service/update2/crx?response=updatecheck&acceptformat=crx3&prodversion=9999.0.0.0' +
     `&x=${encodeURIComponent(`id=${CHROME_EXTENSION_ID}&uc`)}`
+const MAC_APP_URL = 'https://itunes.apple.com/lookup?bundleId=com.posthog.extension&entity=macSoftware'
 const FIREFOX_ADDON_URL = `https://addons.mozilla.org/api/v5/addons/addon/${FIREFOX_ADDON_ID}/`
 
 async function fetchChromeVersion() {
@@ -41,6 +42,17 @@ async function fetchFirefoxVersion() {
     return (await response.json()).current_version?.version ?? null
 }
 
+async function fetchSafariVersion() {
+    // Apple's servers keep each answer for a day, and the unused parameter asks for a new one.
+    const response = await fetch(`${MAC_APP_URL}&time=${Date.now()}`)
+    if (!response.ok) {
+        throw new Error(`The App Store answered with ${response.status}`)
+    }
+
+    // The list stays empty until Apple approves the first version.
+    return (await response.json()).results[0]?.version ?? null
+}
+
 const version = process.argv[2]
 if (!version) {
     throw new Error('Usage: node scripts/check-live.mjs <version>')
@@ -49,6 +61,10 @@ if (!version) {
 const stores = [{ id: 'chrome', name: 'the Chrome Web Store', fetchVersion: fetchChromeVersion }]
 if (process.env.PUBLISH_TO_FIREFOX === 'true') {
     stores.push({ id: 'firefox', name: 'addons.mozilla.org', fetchVersion: fetchFirefoxVersion })
+}
+
+if (process.env.PUBLISH_TO_SAFARI === 'true') {
+    stores.push({ id: 'safari', name: 'the App Store', fetchVersion: fetchSafariVersion })
 }
 
 const neverLive = (process.env.NEVER_LIVE_VERSION ?? '').split(/\s+/)
