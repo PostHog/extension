@@ -29,7 +29,7 @@
     "dependencies": {
         "@base-ui/react": "1.9.0",
         "@microlink/react-json-view": "^1.31.66",
-        "@posthog/brand": "0.17.7",
+        "@posthog/brand": "0.17.11",
         "@posthog/icons": "^0.40.0",
         "@posthog/quill": "^0.3.0",
         "clsx": "^2.1.1",
@@ -48,16 +48,16 @@
         "kea-subscriptions": "^3.0.1",
         "kea-waitfor": "^0.2.1",
         "kea-window-values": "^3.0.1",
-        "posthog-js": "^1.467.2",
+        "posthog-js": "^1.467.13",
         "query-selector-shadow-dom": "^1.0.0",
         "react": "^18.3.1",
         "react-dom": "^18.3.1",
         "tailwind-merge": "^2.6.2",
-        "tailwindcss": "4.3.0"
+        "tailwindcss": "4.3.5"
     },
     "devDependencies": {
         "@stylistic/eslint-plugin": "^6.1.1",
-        "@tailwindcss/postcss": "4.3.0",
+        "@tailwindcss/postcss": "4.3.5",
         "@testing-library/dom": "^10.4.0",
         "@testing-library/react": "^16.3.3",
         "@types/heatmap.js": "^2.0.41",
@@ -79,12 +79,12 @@
         "oxfmt": "^0.84.0",
         "oxlint": "^1.0.0",
         "oxlint-tsgolint": "^7.1.2000",
-        "playwright": "1.60.0",
+        "playwright": "1.66.1",
         "postcss": "^8.5.0",
         "postcss-preset-env": "^10.6.1",
         "sass": "^1.107.1",
         "selenium-webdriver": "^4.55.0",
-        "tailwindcss-scroll-mask": "^0.0.3",
+        "tailwindcss-scroll-mask": "^0.0.5",
         "typescript": "^7.0.2",
         "vitest": "^5.0.2"
     },
