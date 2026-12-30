@@ -279,15 +279,17 @@ After the pull request merges, the Release workflow (`.github/workflows/release.
 3. Commits the version bump to `main` with the release app. The commit adds the changesets to the changelog and deletes them.
 4. Builds the extension from that commit and checks that the manifest has the new version.
 5. Submits that build to the Chrome Web Store and, once `PUBLISH_TO_FIREFOX` is on, to addons.mozilla.org at the same time. Each store publishes it when its own review passes, so one can be live before the other.
-6. Creates the `vX.Y.Z` GitHub release with the Chrome zip.
+6. Once `PUBLISH_TO_SAFARI` is on, puts the Safari build in a Mac app, uploads it to App Store Connect and submits it for review. The App Store's release notes are the changelog entry, without the lines that name another browser. Apple releases the version when it approves it.
+7. Creates the `vX.Y.Z` GitHub release with the Chrome zip.
 
 Never edit the version or the changelog by hand.
 To retry a failed release, re-run its failed jobs, or run the workflow from `main` with the version bump commit.
 A retry is safe at any point: it skips a store that already has the version, and continues where the failed run stopped.
 Check `skip_upload` only when the Chrome job fails because it can't upload a version that the store already has.
 
-When a store rejects a version, or never got it, the version never goes live there. Set the repository variable `NEVER_LIVE_VERSION` to the store and the version, so the next release can go out: `chrome:0.7.0`, `firefox:0.7.0`, or both with a space between them.
-The check still waits for the other store, and the variable has no effect on later versions.
+When Apple rejects a version, somebody has to answer in App Store Connect, because the workflow doesn't submit the same version twice.
+When a store rejects a version, or never got it, the version never goes live there. Set the repository variable `NEVER_LIVE_VERSION` to the store and the version, so the next release can go out: `chrome:0.7.0`, `firefox:0.7.0` or `safari:0.7.0`, or several with spaces between them.
+The check still waits for the other stores, and the variable has no effect on later versions.
 
 ### Set up releases
 
@@ -321,7 +323,29 @@ Grant that principal `roles/iam.workloadIdentityUser` on the service account.
   The add-on ID in `scripts/manifest.mjs` can't change after that.
   Then set the repository variable `PUBLISH_TO_FIREFOX` to `true`, so later releases go there too.
   If you submitted an older version than the one in `package.json`, Mozilla never gets that one, so also set `NEVER_LIVE_VERSION` to `firefox:` and the version in `package.json`.
-- **Safari:** the release workflow doesn't publish to the App Store. `pnpm build` writes `dist/posthog-extension-safari-<version>.zip`, which a person can upload to [App Store Connect](https://developer.apple.com/documentation/safariservices/packaging-and-distributing-safari-web-extensions-with-app-store-connect).
+- **`safari-app-store` environment:** limit it to the `main` branch, and add these secrets from **Users and Access > Integrations > App Store Connect API** in [App Store Connect](https://appstoreconnect.apple.com/access/integrations/api):
+
+| Secret                          | Value                                                          |
+| ------------------------------- | -------------------------------------------------------------- |
+| `APP_STORE_CONNECT_ISSUER_ID`   | The issuer ID above the list of keys                           |
+| `APP_STORE_CONNECT_KEY_ID`      | The ID of the key                                              |
+| `APP_STORE_CONNECT_PRIVATE_KEY` | The whole `.p8` file, which App Store Connect offers only once |
+
+Make it a team key with the **Admin** role. Apple signs the app with [certificates it keeps itself](https://developer.apple.com/help/account/certificates/cloud-managed-certificates/), and only that [role](https://developer.apple.com/help/account/access/roles/) includes access to them. Other roles need an extra permission that a key can't have.
+
+- **First Safari version:** a person creates the app in App Store Connect and uploads the first version from Xcode.
+  `node scripts/package-safari.mjs dist/safari <folder> <build number>` makes the Mac app after `pnpm build`, and `open <folder>/PostHog.xcarchive` shows it in Xcode, where **Distribute App** uploads it.
+  The build also registers the app with macOS, so Safari lists one more PostHog extension, which you can't uninstall there. To undo it, unregister the app and delete the build products:
+
+  ```sh
+  find <folder>/derived -name PostHog.app -exec /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -u {} \;
+  rm -rf <folder>/derived
+  ```
+
+  When Apple has approved that version, set the repository variable `PUBLISH_TO_SAFARI` to `true`. Before that, the next release would wait for it.
+  If `package.json` has a later version by then, the App Store for Safari never gets that one, so also set `NEVER_LIVE_VERSION` to `safari:` and that version.
+  A release's build number is the number and the attempt of its workflow run, such as `14.1`. Give a later upload by hand a higher number than the last one, but lower than the next run's, because Apple refuses a lower number.
+
 - **Release app:** create a GitHub App named `Releaser (extension)`, as PostHog's [GitHub Apps guide](https://posthog.com/handbook/engineering/security/github-apps) describes.
   It needs only **Contents: Read and write**, and access to only this repository.
   Its workload federation policy accepts `release.yml` on `main`, for `push` events, in the `Release extension` environment. The app needs no private key.
