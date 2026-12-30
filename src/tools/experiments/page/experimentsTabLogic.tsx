@@ -257,7 +257,7 @@ export function restoreOriginalHtmlState(
 }
 
 export const experimentsTabLogic = kea<experimentsTabLogicType>([
-    path(['toolbar', 'experiments', 'experimentsTabLogic']),
+    path(['tools', 'experiments', 'experimentsTabLogic']),
     actions({
         selectExperiment: (id: ExperimentIdType | null) => ({ id: id || null }),
         selectVariant: (variant: string) => ({ variant }),

@@ -97,7 +97,7 @@ export type screenshotUploadLogicType = MakeLogicType<
 >
 
 export const screenshotUploadLogic = kea<screenshotUploadLogicType>([
-    path(['toolbar', 'screenshot-upload', 'screenshotUploadLogic']),
+    path(['tools', 'screenshots', 'screenshotUploadLogic']),
     props({}),
 
     actions({

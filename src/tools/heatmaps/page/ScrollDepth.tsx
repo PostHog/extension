@@ -11,7 +11,7 @@ import { useShiftKeyPressed } from './useShiftKeyPressed'
 function ScrollDepthMouseInfo(): JSX.Element | null {
     const { posthog } = useValues(sessionLogic)
     const { heatmapElements, rawHeatmapLoading } = useValues(heatmapLogic)
-    const { heatmapTooltipNoun } = useValues(heatmapDataLogic({ context: 'toolbar' }))
+    const { heatmapTooltipNoun } = useValues(heatmapDataLogic)
 
     const shiftPressed = useShiftKeyPressed()
     const mouseY = useMousePosition()?.y

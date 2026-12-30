@@ -299,7 +299,7 @@ export type elementsLogicType = MakeLogicType<
 >
 
 export const elementsLogic = kea<elementsLogicType>([
-    path(['toolbar', 'elements', 'elementsLogic']),
+    path(['tools', 'elements', 'elementsLogic']),
 
     connect(() => ({
         values: [actionsTabLogic, ['actionForm'], currentPageLogic, ['href']],

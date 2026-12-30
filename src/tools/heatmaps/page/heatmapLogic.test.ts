@@ -374,9 +374,7 @@ describe('heatmapLogic', () => {
             ['setWildcardHref', 'not a URL', 'exact', ''],
         ] as const)('normalizes %s input %s for heatmap data', async (action, input, matchType, href) => {
             await expectLogic(logic, () => logic.actions.enableHeatmap()).toDispatchActions(['getElementStatsSuccess'])
-            await expectLogic(heatmapDataLogic({ context: 'toolbar' }), () =>
-                logic.actions[action](input)
-            ).toMatchValues({
+            await expectLogic(heatmapDataLogic, () => logic.actions[action](input)).toMatchValues({
                 href,
                 hrefMatchType: matchType,
             })
@@ -414,9 +412,7 @@ describe('heatmapLogic', () => {
                     currentPageLogic.actions.autoWildcardHref()
                 }
 
-                await expectLogic(heatmapDataLogic({ context: 'toolbar' }), () =>
-                    logic.actions.enableHeatmap()
-                ).toMatchValues({
+                await expectLogic(heatmapDataLogic, () => logic.actions.enableHeatmap()).toMatchValues({
                     href,
                     hrefMatchType: matchType,
                 })

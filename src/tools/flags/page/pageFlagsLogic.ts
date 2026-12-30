@@ -130,7 +130,7 @@ export type pageFlagsLogicType = MakeLogicType<
 >
 
 export const pageFlagsLogic = kea<pageFlagsLogicType>([
-    path(['toolbar', 'extension', 'extensionPageFlagsLogic']),
+    path(['tools', 'flags', 'pageFlagsLogic']),
     connect(() => ({
         values: [
             flagsLogic,

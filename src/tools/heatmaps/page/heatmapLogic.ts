@@ -684,7 +684,7 @@ export type heatmapLogicType = MakeLogicType<
 >
 
 export const heatmapLogic = kea<heatmapLogicType>([
-    path(['toolbar', 'elements', 'heatmapToolbarMenuLogic']),
+    path(['tools', 'heatmaps', 'heatmapLogic']),
     connect(() => ({
         values: [
             currentPageLogic,
@@ -1683,7 +1683,7 @@ export const heatmapLogic = kea<heatmapLogicType>([
     }),
     beforeUnmount(({ cache }) => {
         // heatmapDataLogic outlives this logic, so reducer resets alone can't clear the bounds
-        heatmapDataLogic.findMounted({ context: 'toolbar' })?.actions.setHeatmapBoundsFilter(null)
+        heatmapDataLogic.findMounted()?.actions.setHeatmapBoundsFilter(null)
         cache.pageElements = undefined
         cache.selectorToElements = new Map()
         cache.matchedElementByIdentity = new Map()

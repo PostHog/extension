@@ -121,7 +121,7 @@ export type panelActionsLogicType = MakeLogicType<
 
 /** The panel side of the actions tool. The page runs the actions logics, the panel edits its own copy of the form. */
 export const panelActionsLogic = kea<panelActionsLogicType>([
-    path(['toolbar', 'extension', 'extensionActionsLogic']),
+    path(['tools', 'actions', 'panelActionsLogic']),
     connect(() => ({
         values: [pageConnectionLogic, ['pageState']],
         actions: [pageConnectionLogic, ['sendCommand']],

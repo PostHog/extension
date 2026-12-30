@@ -92,7 +92,7 @@ export type experimentsLogicType = MakeLogicType<
 >
 
 export const experimentsLogic = kea<experimentsLogicType>([
-    path(['toolbar', 'experiments', 'experimentsLogic']),
+    path(['tools', 'experiments', 'experimentsLogic']),
     actions({
         setSearchTerm: (searchTerm: string) => ({ searchTerm }),
     }),

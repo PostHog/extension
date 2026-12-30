@@ -1,4 +1,4 @@
-import { MakeLogicType, actions, kea, key, listeners, path, props, reducers, selectors } from 'kea'
+import { MakeLogicType, actions, kea, listeners, path, reducers, selectors } from 'kea'
 import { loaders } from 'kea-loaders'
 import { encodeParams } from 'kea-router'
 import { subscriptions } from 'kea-subscriptions'
@@ -71,11 +71,6 @@ async function parseHeatmapErrorMessage(response: Response): Promise<string> {
     }
 
     return `Heatmap request failed (status ${response.status})`
-}
-
-export interface HeatmapDataLogicProps {
-    // pinned: the logic's key, which is part of the storage keys its filters persist under
-    context: 'toolbar'
 }
 
 /** A failed request is an expected outcome, so it becomes an `ApiRequestError`, which is not reported as an exception. */
@@ -269,7 +264,6 @@ export interface heatmapDataLogicActions {
 }
 
 export interface heatmapDataLogicMeta {
-    key: 'toolbar'
     __keaTypeGenInternalSelectorTypes: {
         heatmapElements: (rawHeatmap: HeatmapResponseType | null) => HeatmapElement[]
         analysisWidth: (windowWidthOverride: number | null, windowWidth: number) => number
@@ -299,17 +293,10 @@ export interface heatmapDataLogicMeta {
     }
 }
 
-export type heatmapDataLogicType = MakeLogicType<
-    heatmapDataLogicValues,
-    heatmapDataLogicActions,
-    HeatmapDataLogicProps,
-    heatmapDataLogicMeta
->
+export type heatmapDataLogicType = MakeLogicType<heatmapDataLogicValues, heatmapDataLogicActions, heatmapDataLogicMeta>
 
 export const heatmapDataLogic = kea<heatmapDataLogicType>([
-    path((key) => ['lib', 'components', 'heatmap', 'heatmapDataLogic', key]),
-    props({ context: 'toolbar' }),
-    key((props) => props.context),
+    path(['tools', 'heatmaps', 'heatmapDataLogic']),
     actions({
         loadHeatmap: true,
         setCommonFilters: (filters: CommonFilters) => ({ filters }),

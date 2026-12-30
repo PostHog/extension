@@ -169,7 +169,7 @@ export interface panelLogicMeta {
 export type panelLogicType = MakeLogicType<panelLogicValues, panelLogicActions, Record<string, any>, panelLogicMeta>
 
 export const panelLogic = kea<panelLogicType>([
-    path(['toolbar', 'extension', 'extensionPanelLogic']),
+    path(['panel', 'panelLogic']),
     actions({
         setTab: (tabId: number | null, tabUrl: string | null) => ({ tabId, tabUrl }),
         setUiHost: (uiHost: string) => ({ uiHost }),

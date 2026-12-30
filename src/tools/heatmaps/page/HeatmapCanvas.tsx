@@ -47,9 +47,7 @@ function HeatmapMouseInfo({
     onHasValue?: (hasValue: boolean) => void
 }): JSX.Element | null {
     const shiftPressed = useShiftKeyPressed()
-    const { heatmapTooltipNoun, rawHeatmapLoading, heatmapTooltipSuppressed } = useValues(
-        heatmapDataLogic({ context: 'toolbar' })
-    )
+    const { heatmapTooltipNoun, rawHeatmapLoading, heatmapTooltipSuppressed } = useValues(heatmapDataLogic)
 
     const containerMousePosition = useMousePosition(containerRef?.current)
     const viewportMousePosition = useMousePosition()
@@ -95,8 +93,8 @@ export function HeatmapCanvas(): JSX.Element | null {
         heatmapFixedPositionMode,
         filteredHeatmapElements,
         analysisWidth,
-    } = useValues(heatmapDataLogic({ context: 'toolbar' }))
-    const { setSelectedArea } = useActions(heatmapDataLogic({ context: 'toolbar' }))
+    } = useValues(heatmapDataLogic)
+    const { setSelectedArea } = useActions(heatmapDataLogic)
 
     const heatmapsJsRef = useRef<HeatmapJS<'value', 'x', 'y'>>()
     const heatmapsJsContainerRef = useRef<HTMLDivElement | null>()

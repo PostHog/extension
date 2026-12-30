@@ -22,7 +22,7 @@ export type usageDataConsentLogicType = MakeLogicType<usageDataConsentLogicValue
 
 /** The panel's own question about usage data. Only Safari needs it, so in other browsers the answer stays null. */
 export const usageDataConsentLogic = kea<usageDataConsentLogicType>([
-    path(['toolbar', 'extension', 'usageDataConsentLogic']),
+    path(['panel', 'usageDataConsentLogic']),
     connect(() => ({ actions: [panelLogic, ['setUsageDataAllowed']] })),
 
     actions({

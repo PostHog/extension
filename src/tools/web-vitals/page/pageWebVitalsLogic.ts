@@ -29,7 +29,7 @@ export type pageWebVitalsLogicType = MakeLogicType<pageWebVitalsLogicValues, pag
 
 /** Runs in the content script. The web vitals logic mounts the first time the user opens the tool. */
 export const pageWebVitalsLogic = kea<pageWebVitalsLogicType>([
-    path(['toolbar', 'extension', 'extensionPageWebVitalsLogic']),
+    path(['tools', 'web-vitals', 'pageWebVitalsLogic']),
     connect(() => ({
         values: [sessionLogic, ['posthog']],
     })),

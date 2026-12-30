@@ -231,7 +231,7 @@ export type pageHeatmapLogicType = MakeLogicType<
 
 /** Runs in the content script, next to the heatmap logics. */
 export const pageHeatmapLogic = kea<pageHeatmapLogicType>([
-    path(['toolbar', 'extension', 'extensionPageHeatmapLogic']),
+    path(['tools', 'heatmaps', 'pageHeatmapLogic']),
     connect(() => ({
         values: [
             currentPageLogic,

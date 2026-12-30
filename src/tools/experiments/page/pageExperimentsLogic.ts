@@ -137,7 +137,7 @@ export type pageExperimentsLogicType = MakeLogicType<
 >
 
 export const pageExperimentsLogic = kea<pageExperimentsLogicType>([
-    path(['toolbar', 'extension', 'extensionPageExperimentsLogic']),
+    path(['tools', 'experiments', 'pageExperimentsLogic']),
     connect(() => ({
         values: [
             experimentsLogic,

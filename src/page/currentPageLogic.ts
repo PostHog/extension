@@ -125,7 +125,7 @@ export type currentPageLogicType = MakeLogicType<
 >
 
 export const currentPageLogic = kea<currentPageLogicType>([
-    path(['toolbar', 'stats', 'currentPageLogic']),
+    path(['page', 'currentPageLogic']),
 
     actions(() => ({
         setHref: (href: string) => ({ href }),

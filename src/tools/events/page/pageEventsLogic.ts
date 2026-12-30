@@ -121,7 +121,7 @@ export type pageEventsLogicType = MakeLogicType<
 
 /** Runs in the content script, from the first time the user opens the events tool. */
 export const pageEventsLogic = kea<pageEventsLogicType>([
-    path(['toolbar', 'extension', 'extensionPageEventsLogic']),
+    path(['tools', 'events', 'pageEventsLogic']),
     props({} as PageEventsLogicProps),
     connect(() => ({
         values: [

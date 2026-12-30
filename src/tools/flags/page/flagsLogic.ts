@@ -166,7 +166,7 @@ export interface flagsLogicMeta {
 export type flagsLogicType = MakeLogicType<flagsLogicValues, flagsLogicActions, Record<string, any>, flagsLogicMeta>
 
 export const flagsLogic = kea<flagsLogicType>([
-    path(['toolbar', 'flags', 'flagsToolbarLogic']),
+    path(['tools', 'flags', 'flagsLogic']),
     connect(() => ({
         values: [sessionLogic, ['posthog']],
         actions: [sessionLogic, ['tokenExpired']],

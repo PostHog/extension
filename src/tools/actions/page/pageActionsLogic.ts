@@ -87,7 +87,7 @@ export type pageActionsLogicType = MakeLogicType<
 >
 
 export const pageActionsLogic = kea<pageActionsLogicType>([
-    path(['toolbar', 'extension', 'extensionPageActionsLogic']),
+    path(['tools', 'actions', 'pageActionsLogic']),
     connect(() => ({
         values: [
             actionsLogic,

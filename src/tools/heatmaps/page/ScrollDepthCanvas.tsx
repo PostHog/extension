@@ -95,7 +95,7 @@ export function ScrollDepthMouseCanvas({
 }
 
 export function ScrollDepthCanvas(): JSX.Element | null {
-    const { heatmapElements, heatmapColorPalette, isReady } = useValues(heatmapDataLogic({ context: 'toolbar' }))
+    const { heatmapElements, heatmapColorPalette, isReady } = useValues(heatmapDataLogic)
     const { innerRef } = useScrollSync()
     const maxCount = heatmapElements[0]?.count ?? 0
 

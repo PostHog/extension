@@ -134,7 +134,7 @@ export type pageLogicType = MakeLogicType<pageLogicValues, pageLogicActions, Pag
 
 /** Runs in the content script. Mount it after `sessionLogic`, because the connected logics read its session. */
 export const pageLogic = kea<pageLogicType>([
-    path(['toolbar', 'extension', 'extensionPageToolbarLogic']),
+    path(['page', 'pageLogic']),
     props({} as PageLogicProps),
     connect(() => ({
         values: [

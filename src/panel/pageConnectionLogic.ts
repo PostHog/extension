@@ -124,7 +124,7 @@ export type pageConnectionLogicType = MakeLogicType<
 >
 
 export const pageConnectionLogic = kea<pageConnectionLogicType>([
-    path(['toolbar', 'extension', 'extensionPageToolbarConnectionLogic']),
+    path(['panel', 'pageConnectionLogic']),
     connect(() => ({
         values: [panelLogic, ['tabId', 'tabUrl', 'uiHost', 'dataAttributes', 'project', 'projectUrl']],
         actions: [panelLogic, ['setTab']],

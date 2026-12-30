@@ -51,9 +51,8 @@ const columns: DataTableProps<HeatmapEvent, unknown>['columns'] = [
 ]
 
 export function HeatmapEventsPanel(): JSX.Element | null {
-    const logic = heatmapDataLogic({ context: 'toolbar' })
-    const { showEventsPanel, areaEvents, areaEventsLoading, areaEventsLoadingMore } = useValues(logic)
-    const { setShowEventsPanel, clearSelectedArea, loadMoreAreaEvents } = useActions(logic)
+    const { showEventsPanel, areaEvents, areaEventsLoading, areaEventsLoadingMore } = useValues(heatmapDataLogic)
+    const { setShowEventsPanel, clearSelectedArea, loadMoreAreaEvents } = useActions(heatmapDataLogic)
 
     if (!showEventsPanel) {
         return null

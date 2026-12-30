@@ -38,7 +38,7 @@ export type panelEventsLogicType = MakeLogicType<
 
 /** The panel side of the event debugger. The page runs the debugger logic, which keeps the events. */
 export const panelEventsLogic = kea<panelEventsLogicType>([
-    path(['toolbar', 'extension', 'extensionEventsLogic']),
+    path(['tools', 'events', 'panelEventsLogic']),
     connect(() => ({
         values: [pageConnectionLogic, ['pageState']],
         actions: [pageConnectionLogic, ['sendCommand']],

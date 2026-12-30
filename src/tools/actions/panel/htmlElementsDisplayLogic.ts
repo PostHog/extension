@@ -67,7 +67,7 @@ export type htmlElementsDisplayLogicType = MakeLogicType<
 >
 
 export const htmlElementsDisplayLogic = kea<htmlElementsDisplayLogicType>([
-    path(['lib', 'components', 'HtmlElementsDisplay', 'htmlElementsDisplayLogic']),
+    path(['tools', 'actions', 'htmlElementsDisplayLogic']),
     props({ checkUniqueness: true } as HtmlElementDisplayLogicProps),
     key((props) => props.key),
     actions({

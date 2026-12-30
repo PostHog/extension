@@ -63,7 +63,7 @@ export type panelMoreLogicType = MakeLogicType<
 
 /** The panel side of the "More" menu tools. */
 export const panelMoreLogic = kea<panelMoreLogicType>([
-    path(['toolbar', 'extension', 'extensionMoreLogic']),
+    path(['tools', 'more', 'panelMoreLogic']),
     connect(() => ({
         values: [pageConnectionLogic, ['pageState', 'screenshotPreview']],
         actions: [pageConnectionLogic, ['sendCommand']],

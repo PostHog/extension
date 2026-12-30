@@ -47,7 +47,7 @@ export type sessionLogicType = MakeLogicType<sessionLogicValues, sessionLogicAct
 
 /** The session of the page tools. The background worker holds its tokens. */
 export const sessionLogic = kea<sessionLogicType>([
-    path(['toolbar', 'toolbarConfigLogic']),
+    path(['lib', 'sessionLogic']),
     props({} as SessionProps),
     actions({
         setProject: (project: Project) => ({ project }),

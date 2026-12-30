@@ -165,7 +165,7 @@ export type pageMoreLogicType = MakeLogicType<
 
 /** Runs in the content script for the "More" menu tools. */
 export const pageMoreLogic = kea<pageMoreLogicType>([
-    path(['toolbar', 'extension', 'extensionPageMoreLogic']),
+    path(['tools', 'more', 'pageMoreLogic']),
     props({} as PageMoreLogicProps),
     connect(() => ({
         values: [

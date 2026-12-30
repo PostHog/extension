@@ -142,7 +142,7 @@ export type panelFlagsLogicType = MakeLogicType<
 
 /** The panel side of the flags tool. The page runs the flags logic, which applies the overrides. */
 export const panelFlagsLogic = kea<panelFlagsLogicType>([
-    path(['toolbar', 'extension', 'extensionFlagsLogic']),
+    path(['tools', 'flags', 'panelFlagsLogic']),
     connect(() => ({
         values: [pageConnectionLogic, ['pageState', 'flagComparison']],
         actions: [pageConnectionLogic, ['sendCommand', 'receiveState', 'receivePatch', 'receiveFlagComparison']],

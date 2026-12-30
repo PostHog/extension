@@ -49,7 +49,7 @@ export type authLogicType = MakeLogicType<authLogicValues, authLogicActions>
 
 /** Connects a project to the extension. The OAuth token stays with the background worker. */
 export const authLogic = kea<authLogicType>([
-    path(['toolbar', 'extension', 'extensionAuthLogic']),
+    path(['panel', 'authLogic']),
     connect(() => ({
         values: [panelLogic, ['uiHost']],
         actions: [panelLogic, ['disconnectProject', 'retry', 'setUiHost', 'switchProject']],

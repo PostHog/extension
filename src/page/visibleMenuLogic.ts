@@ -25,7 +25,7 @@ export type visibleMenuLogicType = MakeLogicType<visibleMenuLogicValues, visible
 
 /** Keeps one tool open on the page at a time when a tool opens another one. */
 export const visibleMenuLogic = kea<visibleMenuLogicType>([
-    path(['toolbar', 'bar', 'toolbarLogic']),
+    path(['page', 'visibleMenuLogic']),
     connect(() => ({
         actions: [elementsLogic, ['createAction']],
         logic: [actionsTabLogic, experimentsTabLogic, heatmapLogic],

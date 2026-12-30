@@ -139,7 +139,7 @@ export type panelExperimentsLogicType = MakeLogicType<
  * panel edits its own copy of the form.
  */
 export const panelExperimentsLogic = kea<panelExperimentsLogicType>([
-    path(['toolbar', 'extension', 'extensionExperimentsLogic']),
+    path(['tools', 'experiments', 'panelExperimentsLogic']),
     connect(() => ({
         values: [pageConnectionLogic, ['pageState']],
         actions: [pageConnectionLogic, ['sendCommand']],

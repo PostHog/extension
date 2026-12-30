@@ -123,7 +123,7 @@ export type eventDebugMenuLogicType = MakeLogicType<
 >
 
 export const eventDebugMenuLogic = kea<eventDebugMenuLogicType>([
-    path(['toolbar', 'debug', 'eventDebugMenuLogic']),
+    path(['tools', 'events', 'eventDebugMenuLogic']),
     connect(() => ({
         values: [sessionLogic, ['posthog']],
     })),

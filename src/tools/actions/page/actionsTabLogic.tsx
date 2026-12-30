@@ -234,7 +234,7 @@ export type actionsTabLogicType = MakeLogicType<
 >
 
 export const actionsTabLogic = kea<actionsTabLogicType>([
-    path(['toolbar', 'actions', 'actionsTabLogic']),
+    path(['tools', 'actions', 'actionsTabLogic']),
     actions({
         selectAction: (id: number | null) => ({ id: id || null }),
         newAction: (element?: HTMLElement) => ({

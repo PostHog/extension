@@ -149,7 +149,7 @@ export type flagComparisonLogicType = MakeLogicType<
 >
 
 export const flagComparisonLogic = kea<flagComparisonLogicType>([
-    path(['toolbar', 'flags', 'flagComparisonLogic']),
+    path(['tools', 'flags', 'flagComparisonLogic']),
     connect(() => ({
         values: [sessionLogic, ['posthog']],
         actions: [flagsLogic, ['checkLocalOverrides']],

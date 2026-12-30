@@ -103,7 +103,7 @@ async function buildSingleWidthFormData(href: string, dataUrl: string, width: nu
 }
 
 export const heatmapCaptureLogic = kea<heatmapCaptureLogicType>([
-    path(['toolbar', 'stats', 'heatmapCaptureLogic']),
+    path(['tools', 'heatmaps', 'heatmapCaptureLogic']),
     connect(() => ({
         values: [
             currentPageLogic,

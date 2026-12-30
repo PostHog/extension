@@ -70,7 +70,7 @@ export interface webVitalsLogicActions {
 export type webVitalsLogicType = MakeLogicType<webVitalsLogicValues, webVitalsLogicActions>
 
 export const webVitalsLogic = kea<webVitalsLogicType>([
-    path(['toolbar', 'web-vitals', 'webVitalsToolbarLogic']),
+    path(['tools', 'web-vitals', 'webVitalsLogic']),
     connect(() => ({
         values: [sessionLogic, ['posthog']],
     })),
