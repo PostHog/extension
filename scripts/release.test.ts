@@ -112,11 +112,18 @@ esac`
 describe('publish-safari.mjs', () => {
     const BUILD_NUMBER = '14.2'
 
-    /** Runs the script with an App Store Connect that has these uploads, and an Xcode that only records its call. */
+    interface Existing {
+        uploads?: [buildNumber: string, state: string][]
+        hasBuild?: boolean
+        versions?: Record<string, string>
+        hasDraft?: boolean
+    }
+
+    /** Runs the script with an App Store Connect that has these things, and an Xcode that only records its call. */
     function publish(
-        existing: { uploads?: [version: string, state: string][]; builds?: number },
-        ownUploadState = 'COMPLETE'
-    ): { status: number | null; exported: boolean; keyFileLeft: boolean } {
+        { uploads = [], hasBuild = false, versions = {}, hasDraft = false }: Existing,
+        { ownUploadState = 'COMPLETE', version = VERSION } = {}
+    ): { status: number | null; exported: boolean; keyFileLeft: boolean; writes: string[] } {
         const folder = mkdtempSync(path.join(tmpdir(), 'release-test-'))
         const toUpload = ([cfBundleVersion, state]: [string, string]): object => ({
             attributes: { cfBundleVersion, state: { state, errors: [] } },
@@ -133,16 +140,38 @@ while [ "$1" != '-authenticationKeyPath' ]; do shift; done
         const fetchStub = `
             import fs from 'node:fs'
             const reply = (data) => new Response(JSON.stringify({ data }))
-            const before = ${JSON.stringify((existing.uploads ?? []).map(toUpload))}
+            const before = ${JSON.stringify(uploads.map(toUpload))}
             const own = ${JSON.stringify(toUpload([BUILD_NUMBER, ownUploadState]))}
-            globalThis.fetch = async (url) => {
-                const { pathname } = new URL(url)
-                if (pathname.endsWith('/buildUploads')) {
-                    return reply(fs.existsSync('${folder}/key-path') ? [...before, own] : before)
+            const versions = ${JSON.stringify(
+                Object.entries(versions).map(([versionString, appVersionState]) => ({
+                    id: `version-${versionString}`,
+                    attributes: { versionString, appVersionState },
+                }))
+            )}
+            globalThis.fetch = async (url, { method, body }) => {
+                const { pathname, searchParams } = new URL(url)
+                const exported = fs.existsSync('${folder}/key-path')
+                if (method !== 'GET') {
+                    fs.appendFileSync('${folder}/writes', method + ' ' + pathname.slice(4) + ' ' + body + '\\n')
+                    return pathname.endsWith('/relationships/build')
+                        ? new Response(null, { status: 204 })
+                        : reply({ id: 'new', attributes: {} })
                 }
-                return reply(pathname === '/v1/apps'
-                    ? [{ id: '1', attributes: { bundleId: 'com.posthog.extension' } }]
-                    : Array(${existing.builds ?? 0}).fill({}))
+                if (pathname.endsWith('/buildUploads')) {
+                    return reply(exported ? [...before, own] : before)
+                }
+                if (pathname.endsWith('/appStoreVersions')) {
+                    const name = searchParams.get('filter[versionString]')
+                    const states = searchParams.get('filter[appVersionState]')?.split(',')
+                    return reply(versions.filter(({ attributes }) => name
+                        ? attributes.versionString === name
+                        : states.includes(attributes.appVersionState)))
+                }
+                return reply({
+                    '/v1/apps': [{ id: 'app', attributes: { bundleId: 'com.posthog.extension' } }],
+                    '/v1/builds': ${hasBuild} || (exported && ${ownUploadState === 'COMPLETE'}) ? [{ id: 'build' }] : [],
+                    '/v1/reviewSubmissions': ${hasDraft} ? [{ id: 'draft' }] : [],
+                }[pathname] ?? [{ id: 'en-US' }])
             }`
         const { status } = spawnSync(
             process.execPath,
@@ -150,7 +179,7 @@ while [ "$1" != '-authenticationKeyPath' ]; do shift; done
                 '--import',
                 `data:text/javascript,${encodeURIComponent(fetchStub)}`,
                 'scripts/publish-safari.mjs',
-                VERSION,
+                version,
                 BUILD_NUMBER,
                 'PostHog.xcarchive',
             ],
@@ -165,20 +194,76 @@ while [ "$1" != '-authenticationKeyPath' ]; do shift; done
             }
         )
         const keyPathFile = path.join(folder, 'key-path')
+        const writesFile = path.join(folder, 'writes')
         const exported = existsSync(keyPathFile)
-        return { status, exported, keyFileLeft: exported && existsSync(readFileSync(keyPathFile, 'utf8').trim()) }
+        return {
+            status,
+            exported,
+            keyFileLeft: exported && existsSync(readFileSync(keyPathFile, 'utf8').trim()),
+            writes: existsSync(writesFile) ? readFileSync(writesFile, 'utf8').trim().split('\n') : [],
+        }
     }
 
+    /** The method and the path of each request that changes something. */
+    const toRequests = (writes: string[]): string[] => writes.map((write) => write.split(' ').slice(0, 2).join(' '))
+
+    const SUBMIT_NEW_VERSION = [
+        'POST appStoreVersions',
+        'POST reviewSubmissions',
+        'PATCH appStoreVersions/new/relationships/build',
+        'PATCH appStoreVersionLocalizations/en-US',
+        'POST reviewSubmissionItems',
+        'PATCH reviewSubmissions/new',
+    ]
+
     test.each([
-        ['uploads a new version', {}, true],
-        ['uploads again after Apple refused a build', { uploads: [['14.1', 'FAILED']] }, true],
-        ['skips a version that Apple is processing', { uploads: [['14.1', 'PROCESSING']] }, false],
-        ['skips a version that a person uploaded', { builds: 1 }, false],
-    ] satisfies [string, Parameters<typeof publish>[0], boolean][])('%s', (_, existing, exported) => {
-        expect(publish(existing)).toEqual({ status: 0, exported, keyFileLeft: false })
+        ['uploads and submits a new version', {}, true, SUBMIT_NEW_VERSION],
+        ['uploads again after Apple refused a build', { uploads: [['14.1', 'FAILED']] }, true, SUBMIT_NEW_VERSION],
+        ['submits a build that is already there', { hasBuild: true }, false, SUBMIT_NEW_VERSION],
+        [
+            'continues with a version that was not submitted',
+            { hasBuild: true, versions: { [VERSION]: 'READY_FOR_REVIEW' }, hasDraft: true },
+            false,
+            ['PATCH reviewSubmissions/draft'],
+        ],
+        [
+            'leaves a version alone that is in review',
+            { hasBuild: true, versions: { [VERSION]: 'WAITING_FOR_REVIEW' } },
+            false,
+            [],
+        ],
+        [
+            'renames the unreleased version',
+            { versions: { '0.0.1': 'REJECTED' } },
+            true,
+            [
+                'PATCH appStoreVersions/version-0.0.1',
+                'POST reviewSubmissions',
+                'PATCH appStoreVersions/new/relationships/build',
+                ...SUBMIT_NEW_VERSION.slice(3),
+            ],
+        ],
+    ] satisfies [string, Existing, boolean, string[]][])('%s', (_, existing, exported, requests) => {
+        const { writes, ...result } = publish(existing)
+
+        expect(result).toEqual({ status: 0, exported, keyFileLeft: false })
+        expect(toRequests(writes)).toEqual(requests)
     })
 
-    test('fails when Apple refuses the build', () => {
-        expect(publish({}, 'FAILED')).toEqual({ status: 1, exported: true, keyFileLeft: false })
+    test('submits nothing when Apple refuses the build', () => {
+        expect(publish({}, { ownUploadState: 'FAILED' })).toEqual({
+            status: 1,
+            exported: true,
+            keyFileLeft: false,
+            writes: [],
+        })
+    })
+
+    test('takes the release notes from the changelog, without other browsers', () => {
+        const { writes } = publish({ hasBuild: true }, { version: '0.7.0' })
+        const notes = writes.find((write) => write.startsWith('PATCH appStoreVersionLocalizations'))
+
+        expect(notes).toContain('- You now connect to PostHog first')
+        expect(notes).not.toMatch(/Firefox|Chrome|github\.com|\*\*/)
     })
 })

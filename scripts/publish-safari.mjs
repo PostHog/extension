@@ -1,10 +1,11 @@
-// Signs the Mac app with the Safari extension and uploads it to App Store Connect. A person submits it for review there.
+// Signs the Mac app with the Safari extension, uploads it to App Store Connect and submits it for review. Apple releases
+// it after the approval.
 //
 //   node scripts/publish-safari.mjs <version> <build number> <xcarchive>
 //
 // `package-safari.mjs` makes the archive. APP_STORE_CONNECT_ISSUER_ID, APP_STORE_CONNECT_KEY_ID and
 // APP_STORE_CONNECT_PRIVATE_KEY hold the API key. The release workflow runs this without installing dependencies, so it
-// uses only what Node and Xcode have. A retry skips a version that App Store Connect already has.
+// uses only what Node and Xcode have. A retry continues where the failed run stopped.
 
 import { execFileSync } from 'node:child_process'
 import { sign } from 'node:crypto'
@@ -19,6 +20,17 @@ const APPLE_TEAM_ID = '2ZQLYN8HTB'
 const TOKEN_LIFETIME_SECONDS = 300
 const PROCESSING_POLL_MS = 20_000
 const PROCESSING_POLLS = 45
+const PLATFORM = 'MAC_OS'
+const UNRELEASED_STATES = [
+    'PREPARE_FOR_SUBMISSION',
+    'READY_FOR_REVIEW',
+    'DEVELOPER_REJECTED',
+    'REJECTED',
+    'METADATA_REJECTED',
+    'INVALID_BINARY',
+]
+const CHANGELOG = path.join(import.meta.dirname, '../CHANGELOG.md')
+const RELEASE_NOTES_LIMIT = 4000
 
 // Apple makes the certificates and keeps their private keys, so nobody has to store or renew one.
 const EXPORT_OPTIONS = `<?xml version="1.0" encoding="UTF-8"?>
@@ -66,20 +78,33 @@ function createToken() {
 }
 
 /**
+ * @param {'GET' | 'POST' | 'PATCH'} method
  * @param {string} apiPath
- * @param {Record<string, string>} filters
- * @returns {Promise<any[]>}
+ * @param {object} [data]
+ * @returns {Promise<any>}
  */
-async function list(apiPath, filters) {
-    const query = new URLSearchParams(Object.entries(filters).map(([name, value]) => [`filter[${name}]`, value]))
-    const response = await fetch(`${API_URL}/v1/${apiPath}?${query}`, {
-        headers: { Authorization: `Bearer ${createToken()}` },
+async function call(method, apiPath, data) {
+    const response = await fetch(`${API_URL}/v1/${apiPath}`, {
+        method,
+        headers: { Authorization: `Bearer ${createToken()}`, 'Content-Type': 'application/json' },
+        body: data && JSON.stringify({ data }),
     })
+    const text = await response.text()
     if (!response.ok) {
-        throw new Error(`App Store Connect answered ${apiPath} with ${response.status}: ${await response.text()}`)
+        throw new Error(`App Store Connect answered ${method} ${apiPath} with ${response.status}: ${text}`)
     }
 
-    return (await response.json()).data
+    return text ? JSON.parse(text).data : null
+}
+
+/**
+ * @param {string} apiPath
+ * @param {Record<string, string>} [filters]
+ * @returns {Promise<any[]>}
+ */
+async function list(apiPath, filters = {}) {
+    const query = new URLSearchParams(Object.entries(filters).map(([name, value]) => [`filter[${name}]`, value]))
+    return await call('GET', `${apiPath}?${query}`)
 }
 
 async function findAppId() {
@@ -96,7 +121,19 @@ async function findAppId() {
 
 /** @param {string} appId */
 const listUploads = async (appId) =>
-    await list(`apps/${appId}/buildUploads`, { cfBundleShortVersionString: version, platform: 'MAC_OS' })
+    await list(`apps/${appId}/buildUploads`, { cfBundleShortVersionString: version, platform: PLATFORM })
+
+/**
+ * @param {string} appId
+ * @param {string} states
+ */
+const listBuilds = async (appId, states) =>
+    await list('builds', {
+        app: appId,
+        'preReleaseVersion.version': version,
+        'preReleaseVersion.platform': PLATFORM,
+        processingState: states,
+    })
 
 /**
  * Apple lists an upload at once and its build only later, but doesn't say that a build from Xcode always has an upload.
@@ -105,17 +142,10 @@ const listUploads = async (appId) =>
  */
 async function hasVersion(appId) {
     const uploads = await listUploads(appId)
-    if (uploads.some(({ attributes }) => ['PROCESSING', 'COMPLETE'].includes(attributes.state?.state))) {
-        return true
-    }
-
-    const builds = await list('builds', {
-        app: appId,
-        'preReleaseVersion.version': version,
-        'preReleaseVersion.platform': 'MAC_OS',
-        processingState: 'PROCESSING,VALID',
-    })
-    return builds.length > 0
+    return (
+        uploads.some(({ attributes }) => ['PROCESSING', 'COMPLETE'].includes(attributes.state?.state)) ||
+        (await listBuilds(appId, 'PROCESSING,VALID')).length > 0
+    )
 }
 
 function signAndUpload() {
@@ -155,15 +185,17 @@ function signAndUpload() {
  * Apple checks a build after the upload, and otherwise reports a refusal only by email.
  *
  * @param {string} appId
+ * @returns {Promise<string>} The ID of the build
  */
-async function waitForProcessing(appId) {
+async function waitForBuild(appId) {
     for (let poll = 0; poll < PROCESSING_POLLS; poll++) {
-        const uploads = await listUploads(appId)
-        const state = uploads.find(({ attributes }) => attributes.cfBundleVersion === buildNumber)?.attributes.state
-        if (state?.state === 'COMPLETE') {
-            return
+        const [build] = await listBuilds(appId, 'VALID')
+        if (build) {
+            return build.id
         }
 
+        const uploads = await listUploads(appId)
+        const state = uploads.find(({ attributes }) => attributes.cfBundleVersion === buildNumber)?.attributes.state
         if (state?.state === 'FAILED') {
             throw new Error(`Apple refused Safari build ${buildNumber}: ${JSON.stringify(state.errors, null, 2)}`)
         }
@@ -171,16 +203,112 @@ async function waitForProcessing(appId) {
         await sleep(PROCESSING_POLL_MS)
     }
 
-    console.log(
-        `::warning::Apple still processes Safari build ${buildNumber}. Check in App Store Connect that it accepts it.`
+    throw new Error(
+        `Apple still processes Safari version ${version}. Re-run this job when App Store Connect lists the build.`
     )
+}
+
+/** The changes for people who use Safari, as plain text. Apple can reject an app whose texts name other platforms. */
+function readReleaseNotes() {
+    const [, afterHeading = ''] = fs.readFileSync(CHANGELOG, 'utf8').split(`\n## ${version}\n`)
+    const [entry] = afterHeading.split('\n## ')
+    const changes = entry
+        .split('\n')
+        .filter((line) => line.startsWith('- ') && !/chrome|firefox|mozilla/i.test(line))
+        .map((line) => line.replace(/^- \[[0-9a-f]+\]\(\S+\) /, '- ').replaceAll(/\*\*|`/g, ''))
+    return changes.join('\n').slice(0, RELEASE_NOTES_LIMIT) || 'Fixes and improvements.'
+}
+
+/**
+ * Apple allows one unreleased version at a time, so this renames one that never got released.
+ *
+ * @param {string} appId
+ */
+async function createVersion(appId) {
+    const attributes = { versionString: version, releaseType: 'AFTER_APPROVAL' }
+    const [unreleased] = await list(`apps/${appId}/appStoreVersions`, {
+        platform: PLATFORM,
+        appVersionState: UNRELEASED_STATES.join(','),
+    })
+    if (unreleased) {
+        return await call('PATCH', `appStoreVersions/${unreleased.id}`, {
+            type: 'appStoreVersions',
+            id: unreleased.id,
+            attributes,
+        })
+    }
+
+    return await call('POST', 'appStoreVersions', {
+        type: 'appStoreVersions',
+        attributes: { ...attributes, platform: PLATFORM, copyright: `${new Date().getFullYear()} PostHog Inc.` },
+        relationships: { app: { data: { type: 'apps', id: appId } } },
+    })
+}
+
+/**
+ * @param {string} versionId
+ * @param {string} buildId
+ */
+async function fillInVersion(versionId, buildId) {
+    await call('PATCH', `appStoreVersions/${versionId}/relationships/build`, { type: 'builds', id: buildId })
+
+    const whatsNew = readReleaseNotes()
+    for (const { id } of await list(`appStoreVersions/${versionId}/appStoreVersionLocalizations`)) {
+        await call('PATCH', `appStoreVersionLocalizations/${id}`, {
+            type: 'appStoreVersionLocalizations',
+            id,
+            attributes: { whatsNew },
+        })
+    }
+}
+
+/**
+ * @param {string} appId
+ * @param {string} buildId
+ */
+async function submitForReview(appId, buildId) {
+    const [existing] = await list(`apps/${appId}/appStoreVersions`, { platform: PLATFORM, versionString: version })
+    const state = existing?.attributes.appVersionState
+    if (existing && state !== 'PREPARE_FOR_SUBMISSION' && state !== 'READY_FOR_REVIEW') {
+        console.log(`Safari version ${version} was already submitted. Its state is ${state}.`)
+        return
+    }
+
+    const { id: versionId } = existing ?? (await createVersion(appId))
+    const [draft] = await list('reviewSubmissions', { app: appId, platform: PLATFORM, state: 'READY_FOR_REVIEW' })
+    const submission =
+        draft ??
+        (await call('POST', 'reviewSubmissions', {
+            type: 'reviewSubmissions',
+            attributes: { platform: PLATFORM },
+            relationships: { app: { data: { type: 'apps', id: appId } } },
+        }))
+
+    // In the other state, an earlier run already filled in the version and added it to the draft.
+    if (state !== 'READY_FOR_REVIEW') {
+        await fillInVersion(versionId, buildId)
+        await call('POST', 'reviewSubmissionItems', {
+            type: 'reviewSubmissionItems',
+            relationships: {
+                reviewSubmission: { data: { type: 'reviewSubmissions', id: submission.id } },
+                appStoreVersion: { data: { type: 'appStoreVersions', id: versionId } },
+            },
+        })
+    }
+
+    await call('PATCH', `reviewSubmissions/${submission.id}`, {
+        type: 'reviewSubmissions',
+        id: submission.id,
+        attributes: { submitted: true },
+    })
+    console.log(`Submitted Safari version ${version} for review. It goes live when Apple approves it.`)
 }
 
 const appId = await findAppId()
 if (await hasVersion(appId)) {
-    console.log(`App Store Connect already has Safari version ${version}`)
+    console.log(`App Store Connect already has a build of Safari version ${version}`)
 } else {
     signAndUpload()
-    await waitForProcessing(appId)
-    console.log(`Uploaded Safari version ${version}, build ${buildNumber}. Submit it for review in App Store Connect.`)
 }
+
+await submitForReview(appId, await waitForBuild(appId))

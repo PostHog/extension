@@ -1,8 +1,8 @@
 name: Release
 
 # Releases the extension from Sampo changesets. A changeset on main asks for approval. The approved run commits the
-# version bump to main, builds the extension from that commit, submits it to the Chrome Web Store and to
-# addons.mozilla.org, and uploads the Safari version to App Store Connect.
+# version bump to main, builds the extension from that commit, submits it to the Chrome Web Store, to
+# addons.mozilla.org and to the App Store for Safari.
 # See "Releases" in README.md.
 
 on:
@@ -650,7 +650,7 @@ jobs:
 
     # The first Safari version goes to App Store Connect by hand too, so this waits for a person to turn it on.
     publish-safari:
-        name: Upload extension to the App Store for Safari
+        name: Publish extension to the App Store for Safari
         needs: [check-version-bump, build]
         if: >-
             !cancelled()
@@ -682,6 +682,7 @@ jobs:
                       /scripts/package-safari.mjs
                       /scripts/publish-safari.mjs
                       /scripts/safari-app-icon.png
+                      /CHANGELOG.md
                       /.nvmrc
                   sparse-checkout-cone-mode: false
 
@@ -704,7 +705,7 @@ jobs:
                   unzip -q "$ZIP_DIR/posthog-extension-safari-$NEW_VERSION.zip" -d "$RUNNER_TEMP/safari-build"
                   node scripts/package-safari.mjs "$RUNNER_TEMP/safari-build" "$RUNNER_TEMP/safari-app" "$BUILD_NUMBER"
 
-            - name: Sign the Safari app and upload it to App Store Connect
+            - name: Submit to the App Store for Safari
               env:
                   APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
                   APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
@@ -729,9 +730,8 @@ jobs:
                   slack_channel_id: ${{ vars.SLACK_APPROVALS_CLIENT_LIBRARIES_CHANNEL_ID }}
                   thread_ts: ${{ needs.notify-approval-needed.outputs.slack_ts }}
                   message: >-
-                      Extension v${{ needs.check-version-bump.outputs.new-version }} submitted for review to the Chrome Web
-                      Store${{ needs.publish-firefox.result == 'success' && ' and addons.mozilla.org' || '' }}.
-                      ${{ needs.publish-safari.result == 'success' && 'The Safari version is in App Store Connect, where a person has to <https://appstoreconnect.apple.com/apps|submit it for review>.' || '' }}
+                      Extension v${{ needs.check-version-bump.outputs.new-version }} submitted for review to
+                      ${{ needs.publish-firefox.result == 'success' && 'addons.mozilla.org, ' || '' }}${{ needs.publish-safari.result == 'success' && 'the App Store for Safari, ' || '' }}the Chrome Web Store.
                   emoji_reaction: rocket
 
     # A failed check or build skips the publish, so those count too. A job that times out ends as cancelled, not failed,

@@ -279,7 +279,7 @@ After the pull request merges, the Release workflow (`.github/workflows/release.
 3. Commits the version bump to `main` with the release app. The commit adds the changesets to the changelog and deletes them.
 4. Builds the extension from that commit and checks that the manifest has the new version.
 5. Submits that build to the Chrome Web Store and, once `PUBLISH_TO_FIREFOX` is on, to addons.mozilla.org at the same time. Each store publishes it when its own review passes, so one can be live before the other.
-6. Once `PUBLISH_TO_SAFARI` is on, puts the Safari build in a Mac app and uploads it to App Store Connect. A person then adds the version there and submits it for review.
+6. Once `PUBLISH_TO_SAFARI` is on, puts the Safari build in a Mac app, uploads it to App Store Connect and submits it for review. The App Store's release notes are the changelog entry, without the lines that name another browser. Apple releases the version when it approves it.
 7. Creates the `vX.Y.Z` GitHub release with the Chrome zip.
 
 Never edit the version or the changelog by hand.
@@ -287,6 +287,7 @@ To retry a failed release, re-run its failed jobs, or run the workflow from `mai
 A retry is safe at any point: it skips a store that already has the version, and continues where the failed run stopped.
 Check `skip_upload` only when the Chrome job fails because it can't upload a version that the store already has.
 
+When Apple rejects a version, somebody has to answer in App Store Connect, because the workflow doesn't submit the same version twice.
 When a store rejects a version, or never got it, the version never goes live there. Set the repository variable `NEVER_LIVE_VERSION` to the store and the version, so the next release can go out: `chrome:0.7.0`, `firefox:0.7.0` or `safari:0.7.0`, or several with spaces between them.
 The check still waits for the other stores, and the variable has no effect on later versions.
 
