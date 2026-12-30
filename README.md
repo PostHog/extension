@@ -65,7 +65,7 @@ pnpm test:e2e:firefox  # only in Firefox
 
 `pnpm test:e2e:chrome` needs Playwright's Chromium: `pnpm exec playwright install --no-shell chromium`.
 To use another Chromium or Chrome for Testing, set `CHROMIUM_PATH` to its executable.
-`pnpm test:e2e:firefox` uses the Firefox on your computer, or downloads one. To use another, set `FIREFOX_PATH` to its executable.
+`pnpm test:e2e:firefox` uses the Firefox on your computer, or downloads one. To use another version, set `FIREFOX_VERSION`, for example to `140.0`.
 
 Both tests replace `dist` with a build for the mock, so run `pnpm build` again afterwards.
 
@@ -145,7 +145,7 @@ flowchart LR
 - **Sign-in.** The tools use OAuth with PKCE. **Connect** opens PostHog's consent screen with `chrome.identity`, and it opens only after a click.
   A session covers exactly one project on one PostHog host.
 - **Tokens.** Only the background worker reads tokens, and it sends them only to the PostHog host that issued them.
-  In Chrome they are in extension storage that content scripts can't read. Firefox has no such setting, so there they are in the extension's own IndexedDB.
+  They and the PostHog host are in extension storage that content scripts can't read. Firefox has no such setting for that storage, so there they are in the extension's own IndexedDB.
   The panel learns whether a project is signed in. The content script sends the worker a method, a path and a body.
   The worker answers only the tab the panel connected, on the site it connected it for, and only for the endpoints in `src/background/pageApi.ts`.
   Add an endpoint there when a tool needs a new one.
@@ -257,7 +257,8 @@ To retry a failed release, re-run its failed jobs, or run the workflow from `mai
 A retry is safe at any point: it skips a store that already has the version, and continues where the failed run stopped.
 Check `skip_upload` only when the Chrome job fails because it can't upload a version that the store already has.
 
-When a store rejects a version, it never goes live there. Set the repository variable `NEVER_LIVE_VERSION` to that version, so the release that fixes it can go out. It has no effect on later versions.
+When a store rejects a version, or never got it, the version never goes live there. Set the repository variable `NEVER_LIVE_VERSION` to the store and the version, so the next release can go out: `chrome:0.7.0`, `firefox:0.7.0`, or both with a space between them.
+The check still waits for the other store, and the variable has no effect on later versions.
 
 ### Set up releases
 
@@ -290,6 +291,7 @@ Grant that principal `roles/iam.workloadIdentityUser` on the service account.
   Take the Firefox zip and the source zip from the artifact of a release run, and submit them [as a new add-on](https://addons.mozilla.org/en-US/developers/addon/submit/distribution) on this site.
   The add-on ID in `scripts/manifest.mjs` can't change after that.
   Then set the repository variable `PUBLISH_TO_FIREFOX` to `true`, so later releases go there too.
+  If you submitted an older version than the one in `package.json`, Mozilla never gets that one, so also set `NEVER_LIVE_VERSION` to `firefox:` and the version in `package.json`.
 - **Release app:** create a GitHub App named `Releaser (extension)`, as PostHog's [GitHub Apps guide](https://posthog.com/handbook/engineering/security/github-apps) describes.
   It needs only **Contents: Read and write**, and access to only this repository.
   Its workload federation policy accepts `release.yml` on `main`, for `push` events, in the `Release extension` environment. The app needs no private key.

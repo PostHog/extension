@@ -4,7 +4,8 @@
 //   node scripts/check-live.mjs <version>
 //
 // PUBLISH_TO_FIREFOX=true also checks addons.mozilla.org.
-// NEVER_LIVE_VERSION names a version that a store rejected, so a release that fixes it can go out.
+// NEVER_LIVE_VERSION names a version that one store never gets, such as `firefox:0.7.0`, so the next release doesn't
+// wait for it there. Separate several with spaces.
 //
 // It asks the public addresses that browsers use, so it needs no credentials.
 
@@ -40,22 +41,33 @@ const version = process.argv[2]
 if (!version) {
     throw new Error('Usage: node scripts/check-live.mjs <version>')
 }
-if (process.env.NEVER_LIVE_VERSION === version) {
-    console.log(`Version ${version} will never be live, so the next release doesn't wait for it`)
-    process.exit(0)
+
+const stores = [{ id: 'chrome', name: 'the Chrome Web Store', fetchVersion: fetchChromeVersion }]
+if (process.env.PUBLISH_TO_FIREFOX === 'true') {
+    stores.push({ id: 'firefox', name: 'addons.mozilla.org', fetchVersion: fetchFirefoxVersion })
 }
 
-const liveVersions = { 'the Chrome Web Store': await fetchChromeVersion() }
-if (process.env.PUBLISH_TO_FIREFOX === 'true') {
-    liveVersions['addons.mozilla.org'] = await fetchFirefoxVersion()
+const neverLive = (process.env.NEVER_LIVE_VERSION ?? '').split(/\s+/)
+const behind = []
+for (const { id, name, fetchVersion } of stores) {
+    if (neverLive.includes(`${id}:${version}`)) {
+        console.log(`Version ${version} will never be live in ${name}, so the next release doesn't wait for it there`)
+        continue
+    }
+
+    const live = await fetchVersion()
+    if (live === version) {
+        console.log(`${name} has version ${version}`)
+    } else {
+        behind.push({ id, found: `${name} has ${live ?? 'no version'}` })
+    }
 }
-const behind = Object.entries(liveVersions).filter(([, live]) => live !== version)
+
 if (behind.length > 0) {
-    const found = behind.map(([store, live]) => `${store} has ${live ?? 'no version'}`).join(', ')
     console.error(
-        `::error::Version ${version} is not live everywhere: ${found}. Re-run this job when it is. ` +
-            `If a store rejected ${version}, set the repository variable NEVER_LIVE_VERSION to ${version} first.`
+        `::error::Version ${version} is not live everywhere: ${behind.map(({ found }) => found).join(', ')}. ` +
+            `Re-run this job when it is. If a store rejected ${version} or never got it, set the repository variable ` +
+            `NEVER_LIVE_VERSION first: ${behind.map(({ id }) => `${id}:${version}`).join(' ')}`
     )
     process.exit(1)
 }
-console.log(`Every store has version ${version}`)
