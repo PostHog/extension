@@ -2,16 +2,16 @@ import { waitFor } from '@testing-library/react'
 import { expectLogic } from 'kea-test-utils'
 import type { PostHog } from 'posthog-js'
 
-import { toolbarPosthogJS } from '~/lib/toolbarPosthogJS'
-import { toolbarLogic } from '~/page/toolbarLogic'
+import { internalPosthog } from '~/lib/internalPosthog'
+import { visibleMenuLogic } from '~/page/visibleMenuLogic'
 import { initKeaTests, mountSignedInConfig } from '~/test/initKeaTests'
 import type { FlagInfo } from '~/tools/flags/flagInfo'
 import { captureElementScreenshot } from '~/tools/screenshots/page/screenshot'
 
 import { flagComparisonLogic } from './flagComparisonLogic'
 
-vi.mock('~/lib/toolbarLogger', () => ({
-    toolbarLogger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
+vi.mock('~/lib/logger', () => ({
+    logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }))
 // jsdom cannot rasterize a page, and the real settle wait only measures DOM quiet time.
 vi.mock('~/tools/screenshots/page/screenshot', () => ({ captureElementScreenshot: vi.fn() }))
@@ -43,7 +43,7 @@ const multivariateFlag: FlagInfo = {
 
 function failureReasons(): unknown[] {
     return vi
-        .mocked(toolbarPosthogJS.capture)
+        .mocked(internalPosthog.capture)
         .mock.calls.filter(([event]) => event === 'toolbar feature flag comparison failed')
         .map(([, properties]) => properties?.reason)
 }
@@ -59,7 +59,7 @@ describe('flagComparisonLogic', () => {
         initKeaTests()
 
         mountSignedInConfig({ posthog })
-        toolbarLogic.mount()
+        visibleMenuLogic.mount()
         logic = flagComparisonLogic()
         unmountMenu = logic.mount()
     }
@@ -85,7 +85,7 @@ describe('flagComparisonLogic', () => {
                 },
             },
         } as unknown as PostHog
-        vi.spyOn(toolbarPosthogJS, 'capture').mockImplementation(() => undefined)
+        vi.spyOn(internalPosthog, 'capture').mockImplementation(() => undefined)
 
         mountLogics()
     })
@@ -214,6 +214,6 @@ describe('flagComparisonLogic', () => {
 
         expect(logic.values.comparison).toMatchObject({ flagKey: flag.key, identical: true })
         // The panel shows the comparison, and a menu on the page would turn off its heatmap.
-        expect(toolbarLogic.values.visibleMenu).toEqual('none')
+        expect(visibleMenuLogic.values.visibleMenu).toEqual('none')
     })
 })

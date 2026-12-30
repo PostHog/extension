@@ -5,12 +5,12 @@ import { subscriptions } from 'kea-subscriptions'
 
 import { toast } from '@posthog/quill'
 
-import { toolbarApi } from '~/lib/toolbarApi'
-import { toolbarAppUrl, toolbarConfigLogic } from '~/lib/toolbarConfigLogic'
-import { toolbarPosthogJS } from '~/lib/toolbarPosthogJS'
+import { api } from '~/lib/api'
+import { internalPosthog } from '~/lib/internalPosthog'
+import { appUrl, sessionLogic } from '~/lib/sessionLogic'
 import { urls } from '~/lib/urls'
 import { EXPERIMENT_TARGET_SELECTOR } from '~/lib/utils/actions'
-import { toolbarLogic } from '~/page/toolbarLogic'
+import { visibleMenuLogic } from '~/page/visibleMenuLogic'
 import { elementToQuery } from '~/tools/elements/elementUtils'
 import { ElementSelectorType } from '~/tools/experiments/elementSelectorTypes'
 import { isLaunched, percentageDistribution } from '~/tools/experiments/experimentUtils'
@@ -71,8 +71,8 @@ const ElementSelectorMap: Record<ElementSelectorType, string> = {
 
 export interface experimentsTabLogicValues {
     allExperiments: WebExperiment[] // experimentsLogic
-    dataAttributes: string[] // toolbarConfigLogic
-    uiHost: string // toolbarConfigLogic
+    dataAttributes: string[] // sessionLogic
+    uiHost: string // sessionLogic
     addVariantAvailable: boolean | undefined
     buttonExperimentsVisible: boolean
     elementSelector: string
@@ -299,7 +299,7 @@ export const experimentsTabLogic = kea<experimentsTabLogicType>([
     }),
 
     connect(() => ({
-        values: [toolbarConfigLogic, ['dataAttributes', 'uiHost'], experimentsLogic, ['allExperiments']],
+        values: [sessionLogic, ['dataAttributes', 'uiHost'], experimentsLogic, ['allExperiments']],
         actions: [experimentsLogic, ['getExperiments']],
     })),
 
@@ -382,11 +382,11 @@ export const experimentsTabLogic = kea<experimentsTabLogicType>([
 
                 const isUpdate = selectedExperimentId && selectedExperimentId !== 'new'
                 const result = isUpdate
-                    ? await toolbarApi.webExperiments.update(selectedExperimentId, experimentToSave, {
+                    ? await api.webExperiments.update(selectedExperimentId, experimentToSave, {
                           context: 'save_experiment',
                           toastOnError: 'Failed to save experiment',
                       })
-                    : await toolbarApi.webExperiments.create(experimentToSave, {
+                    : await api.webExperiments.create(experimentToSave, {
                           context: 'save_experiment',
                           toastOnError: 'Failed to save experiment',
                       })
@@ -405,7 +405,7 @@ export const experimentsTabLogic = kea<experimentsTabLogicType>([
                     title: 'Experiment saved',
                     action: {
                         label: 'Open in PostHog',
-                        onClick: () => window.open(toolbarAppUrl(urls.experiment(response.id)), '_blank'),
+                        onClick: () => window.open(appUrl(urls.experiment(response.id)), '_blank'),
                     },
                 })
                 breakpoint()
@@ -513,12 +513,12 @@ export const experimentsTabLogic = kea<experimentsTabLogicType>([
                     actions.showButtonExperiments()
                 }
 
-                toolbarLogic.findMounted()?.actions.setVisibleMenu('experiments')
+                visibleMenuLogic.findMounted()?.actions.setVisibleMenu('experiments')
             }
         },
         newExperiment: () => {
             actions.showButtonExperiments()
-            toolbarLogic.findMounted()?.actions.setVisibleMenu('experiments')
+            visibleMenuLogic.findMounted()?.actions.setVisibleMenu('experiments')
         },
         inspectElementSelected: ({ element, variant, index, selector }) => {
             if (values.experimentForm?.variants) {
@@ -677,11 +677,11 @@ export const experimentsTabLogic = kea<experimentsTabLogicType>([
             }
         },
         showButtonExperiments: () => {
-            toolbarPosthogJS.capture('toolbar mode triggered', { mode: 'experiments', enabled: true })
+            internalPosthog.capture('toolbar mode triggered', { mode: 'experiments', enabled: true })
         },
         hideButtonExperiments: () => {
             actions.setShowExperimentsTooltip(false)
-            toolbarPosthogJS.capture('toolbar mode triggered', { mode: 'experiments', enabled: false })
+            internalPosthog.capture('toolbar mode triggered', { mode: 'experiments', enabled: false })
         },
         [experimentsLogic.actionTypes.getExperimentsSuccess]: () => {
             actions.setShowExperimentsTooltip(true)

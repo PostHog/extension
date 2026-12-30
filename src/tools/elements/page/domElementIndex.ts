@@ -1,8 +1,8 @@
 import { querySelectorAllDeep } from 'query-selector-shadow-dom'
 
-import { toolbarLogger } from '~/lib/toolbarLogger'
+import { logger } from '~/lib/logger'
 import { elementToSelector, matchesDataAttribute } from '~/lib/utils/actions'
-import { isToolbarRootElement } from '~/tools/elements/elementUtils'
+import { isOverlayRootElement } from '~/tools/elements/elementUtils'
 import { CountedHTMLElement, ElementsEventType } from '~/tools/elements/types'
 import { ElementType } from '~/types'
 
@@ -90,8 +90,8 @@ function createFingerprint(
     }
 }
 
-export function hasNonToolbarShadowRoots(pageElements: HTMLElement[]): boolean {
-    return pageElements.some((el) => !!el.shadowRoot && !isToolbarRootElement(el))
+export function hasPageShadowRoots(pageElements: HTMLElement[]): boolean {
+    return pageElements.some((el) => !!el.shadowRoot && !isOverlayRootElement(el))
 }
 
 export function buildDOMIndex(pageElements: HTMLElement[]): DOMIndex {
@@ -133,7 +133,7 @@ export function buildDOMIndex(pageElements: HTMLElement[]): DOMIndex {
             addToIndex(index.byHref, href, element)
         }
 
-        if (element.shadowRoot && !isToolbarRootElement(element)) {
+        if (element.shadowRoot && !isOverlayRootElement(element)) {
             index.hasShadowRoots = true
         }
     }
@@ -500,7 +500,7 @@ export function matchEventToElementUsingSelectors(
             // sentinel-cache the failing selector so repeated rows neither re-throw nor re-log,
             // and truncate: event-derived selectors can embed long page attribute values
             selectorCache.set(combinedSelector, null)
-            toolbarLogger.warn('heatmap', 'Failed to resolve heatmap element with selector', {
+            logger.warn('heatmap', 'Failed to resolve heatmap element with selector', {
                 selector: combinedSelector.slice(0, 200),
             })
             break

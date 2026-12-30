@@ -1,5 +1,7 @@
 import { PostHog } from 'posthog-js'
 
+import { OVERLAY_ROOT_ATTRIBUTE } from '~/tools/elements/elementUtils'
+
 import { applyPiiMaskingStylesheet, generatePiiMaskingCSS } from './piiMaskingStyles'
 
 // How jsdom reports `transparent`.
@@ -140,15 +142,15 @@ describe('generatePiiMaskingCSS', () => {
         host.remove()
     })
 
-    it("leaves the toolbar's own shadow root alone", () => {
-        const toolbar = document.body.appendChild(document.createElement('div'))
-        toolbar.setAttribute('data-posthog-toolbar-root', '')
-        const root = toolbar.attachShadow({ mode: 'open' })
+    it("leaves the overlay's own shadow root alone", () => {
+        const overlay = document.body.appendChild(document.createElement('div'))
+        overlay.setAttribute(OVERLAY_ROOT_ATTRIBUTE, '')
+        const root = overlay.attachShadow({ mode: 'open' })
 
         applyPiiMaskingStylesheet('masking', true, '#888888', null)
 
         expect(root.getElementById('masking')).toBeNull()
-        toolbar.remove()
+        overlay.remove()
         applyPiiMaskingStylesheet('masking', false, '#888888', null)
     })
 })

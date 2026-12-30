@@ -1,8 +1,8 @@
 import { querySelectorAllDeep } from 'query-selector-shadow-dom'
 import { CSSProperties } from 'react'
 
-import { toolbarLogger } from '~/lib/toolbarLogger'
-import { captureToolbarException } from '~/lib/toolbarPosthogJS'
+import { captureException } from '~/lib/internalPosthog'
+import { logger } from '~/lib/logger'
 import { CLICK_TARGETS, CLICK_TARGET_SELECTOR, TAGS_TO_IGNORE } from '~/lib/utils/actions'
 import { finder } from '~/lib/vendor/finder'
 import { ActionStepForm } from '~/tools/actions/types'
@@ -10,19 +10,20 @@ import { ActionStepType } from '~/types'
 
 import { ElementRect } from './types'
 
-// The browser extension's content script draws its overlay in this host.
-export const TOOLBAR_EXTENSION_ID = '__POSTHOG_TOOLBAR_EXTENSION__'
-// pinned: DOM attribute, the extension marks its root with it so it doesn't count as page content
-export const TOOLBAR_ROOT_ATTRIBUTE = 'data-posthog-toolbar-root'
+// The content script draws its overlay in this host.
+export const OVERLAY_ID = '__POSTHOG_EXTENSION__'
+// The overlay's root has it, so it doesn't count as page content.
+// pinned: DOM attribute, an update leaves the overlay of the version before it on open pages
+export const OVERLAY_ROOT_ATTRIBUTE = 'data-posthog-toolbar-root'
 
-export function isToolbarRootElement(element: Element): boolean {
-    return element.hasAttribute(TOOLBAR_ROOT_ATTRIBUTE)
+export function isOverlayRootElement(element: Element): boolean {
+    return element.hasAttribute(OVERLAY_ROOT_ATTRIBUTE)
 }
 
-/** True for a toolbar root and everything inside it, shadow DOM included. */
-export function isInToolbarRoot(element: HTMLElement): boolean {
+/** True for an overlay root and everything inside it, shadow DOM included. */
+export function isInOverlayRoot(element: HTMLElement): boolean {
     for (let current: HTMLElement | null = element; current; current = getParent(current)) {
-        if (isToolbarRootElement(current)) {
+        if (isOverlayRootElement(current)) {
             return true
         }
     }
@@ -96,15 +97,15 @@ function computeElementQuery(element: HTMLElement, dataAttributes: string[]): st
             // the selector may degrade to a brittle positional path - record host
             // and depth so we can see how often and where pathological DOMs hit this
             onCombinationsCapped: ({ levels }) =>
-                toolbarLogger.warn('element_selector', 'finder hit maxCombinations cap, candidate search truncated', {
+                logger.warn('element_selector', 'finder hit maxCombinations cap, candidate search truncated', {
                     host: window.location.host,
                     levels,
                 }),
         })
         return unescapeCssSelector(foundSelector)
     } catch (error) {
-        toolbarLogger.warn('element_selector', 'Error while trying to find a selector for element')
-        captureToolbarException(error, 'element_selector_computation')
+        logger.warn('element_selector', 'Error while trying to find a selector for element')
+        captureException(error, 'element_selector_computation')
         return undefined
     }
 }
@@ -151,7 +152,7 @@ export function trimElement(
     }
 
     const parent = getParent(element)
-    if (parent && isInToolbarRoot(parent)) {
+    if (parent && isInOverlayRoot(parent)) {
         return null
     }
 
@@ -289,7 +290,7 @@ export function getAllClickTargets(
     })
 
     const shadowElements = allElements
-        .filter((el) => el.shadowRoot && !isToolbarRootElement(el))
+        .filter((el) => el.shadowRoot && !isOverlayRootElement(el))
         .map((el: HTMLElement) => (el.shadowRoot ? getAllClickTargets(el.shadowRoot, targetSelector) : []))
         .reduce((a, b) => {
             a.push(...b)
@@ -341,8 +342,8 @@ export function getElementForStep(step: ActionStepForm, allElements?: HTMLElemen
     try {
         elements = [...querySelectorAllDeep(selector || '*', document, allElements)]
     } catch (e) {
-        toolbarLogger.error('element_step_selector', 'Cannot use selector', { selector })
-        captureToolbarException(e, 'element_step_selector', { selector })
+        logger.error('element_step_selector', 'Cannot use selector', { selector })
+        captureException(e, 'element_step_selector', { selector })
         return null
     }
 

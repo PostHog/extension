@@ -5,11 +5,11 @@ import { subscriptions } from 'kea-subscriptions'
 
 import { toast } from '@posthog/quill'
 
-import { toolbarApi } from '~/lib/toolbarApi'
-import { toolbarAppUrl, toolbarConfigLogic } from '~/lib/toolbarConfigLogic'
-import { toolbarPosthogJS } from '~/lib/toolbarPosthogJS'
+import { api } from '~/lib/api'
+import { internalPosthog } from '~/lib/internalPosthog'
+import { appUrl, sessionLogic } from '~/lib/sessionLogic'
 import { urls } from '~/lib/urls'
-import { toolbarLogic } from '~/page/toolbarLogic'
+import { visibleMenuLogic } from '~/page/visibleMenuLogic'
 import type { ActionStepPropertyKey } from '~/tools/actions/actionStepPropertyKey'
 import { actionStepToActionStepFormItem, stepToDatabaseFormat } from '~/tools/actions/actionSteps'
 import { ActionDraftType, ActionForm } from '~/tools/actions/types'
@@ -73,8 +73,8 @@ function toElementsChain(element: HTMLElement): ElementType[] {
 
 export interface actionsTabLogicValues {
     allActions: ActionType[] // actionsLogic
-    dataAttributes: string[] // toolbarConfigLogic
-    uiHost: string // toolbarConfigLogic
+    dataAttributes: string[] // sessionLogic
+    uiHost: string // sessionLogic
     actionForm: ActionForm
     actionFormAllErrors: Record<string, any>
     actionFormChanged: boolean
@@ -256,7 +256,7 @@ export const actionsTabLogic = kea<actionsTabLogicType>([
     }),
 
     connect(() => ({
-        values: [toolbarConfigLogic, ['dataAttributes', 'uiHost'], actionsLogic, ['allActions']],
+        values: [sessionLogic, ['dataAttributes', 'uiHost'], actionsLogic, ['allActions']],
     })),
 
     reducers({
@@ -378,11 +378,11 @@ export const actionsTabLogic = kea<actionsTabLogicType>([
 
                 const isUpdate = selectedActionId && selectedActionId !== 'new'
                 const result = isUpdate
-                    ? await toolbarApi.actions.update(selectedActionId, actionToSave, {
+                    ? await api.actions.update(selectedActionId, actionToSave, {
                           context: 'save_action',
                           toastOnError: 'Failed to save action',
                       })
-                    : await toolbarApi.actions.create(actionToSave, {
+                    : await api.actions.create(actionToSave, {
                           context: 'save_action',
                           toastOnError: 'Failed to save action',
                       })
@@ -403,7 +403,7 @@ export const actionsTabLogic = kea<actionsTabLogicType>([
                         title: 'Action saved',
                         action: {
                             label: 'Open in PostHog',
-                            onClick: () => window.open(toolbarAppUrl(urls.action(response.id)), '_blank'),
+                            onClick: () => window.open(appUrl(urls.action(response.id)), '_blank'),
                         },
                     })
                 }
@@ -521,7 +521,7 @@ export const actionsTabLogic = kea<actionsTabLogicType>([
                     actions.showButtonActions()
                 }
 
-                toolbarLogic.findMounted()?.actions.setVisibleMenu('actions')
+                visibleMenuLogic.findMounted()?.actions.setVisibleMenu('actions')
             }
         },
         inspectElementSelected: ({ element, index }) => {
@@ -540,11 +540,11 @@ export const actionsTabLogic = kea<actionsTabLogicType>([
             }
         },
         showButtonActions: () => {
-            toolbarPosthogJS.capture('toolbar mode triggered', { mode: 'actions', enabled: true })
+            internalPosthog.capture('toolbar mode triggered', { mode: 'actions', enabled: true })
         },
         hideButtonActions: () => {
             actions.setShowActionsTooltip(false)
-            toolbarPosthogJS.capture('toolbar mode triggered', { mode: 'actions', enabled: false })
+            internalPosthog.capture('toolbar mode triggered', { mode: 'actions', enabled: false })
         },
         [actionsLogic.actionTypes.getActionsSuccess]: () => {
             actions.setShowActionsTooltip(true)

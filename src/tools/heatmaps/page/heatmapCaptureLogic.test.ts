@@ -1,14 +1,14 @@
 import { expectLogic } from 'kea-test-utils'
 import type { Mock } from 'vitest'
 
-import { toolbarConfigLogic } from '~/lib/toolbarConfigLogic'
+import { sessionLogic } from '~/lib/sessionLogic'
 import { currentPageLogic } from '~/page/currentPageLogic'
 import { initKeaTests, mountSignedInConfig } from '~/test/initKeaTests'
 
 import { heatmapCaptureLogic } from './heatmapCaptureLogic'
 
-vi.mock('~/lib/toolbarLogger', () => ({
-    toolbarLogger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
+vi.mock('~/lib/logger', () => ({
+    logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }))
 vi.mock('~/tools/screenshots/page/screenshot', () => ({
     captureElementScreenshot: vi.fn(() => Promise.resolve(new Blob(['fake-image'], { type: 'image/jpeg' }))),
@@ -144,7 +144,7 @@ describe('heatmapCaptureLogic', () => {
         const openSpy = vi.spyOn(window, 'open').mockReturnValue(null)
         const [{ action }] = (toast[expectedToast] as Mock).mock.calls[0]
         action.onClick()
-        expect(openSpy).toHaveBeenCalledWith(`${toolbarConfigLogic.values.uiHost}/project/2/heatmaps/hm123`, '_blank')
+        expect(openSpy).toHaveBeenCalledWith(`${sessionLogic.values.uiHost}/project/2/heatmaps/hm123`, '_blank')
         openSpy.mockRestore()
     })
 })

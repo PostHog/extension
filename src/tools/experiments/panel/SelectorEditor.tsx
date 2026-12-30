@@ -3,7 +3,7 @@ import { useContext, useEffect, useState } from 'react'
 import { IconPencil } from '@posthog/icons'
 import { Button, Input } from '@posthog/quill'
 
-import { ToolbarDialog } from '~/lib/ui/ToolbarDialog'
+import { OverlayDialog } from '~/lib/ui/OverlayDialog'
 import { SelectorCountContext } from '~/tools/elements/SelectorCountContext'
 
 import { useWebExperimentEditor } from './webExperimentEditorContext'
@@ -43,7 +43,7 @@ export function SelectorEditor({ selector, variant, transformIndex }: SelectorEd
             >
                 <IconPencil />
             </Button>
-            <ToolbarDialog
+            <OverlayDialog
                 open={editSelectorOpen}
                 onClose={() => setEditSelectorOpen(false)}
                 title="Edit selector"
@@ -72,7 +72,7 @@ export function SelectorEditor({ selector, variant, transformIndex }: SelectorEd
                     value={editSelectorValue}
                     onChange={(event) => setEditSelectorValue(event.target.value)}
                 />
-            </ToolbarDialog>
+            </OverlayDialog>
         </>
     )
 }

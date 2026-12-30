@@ -1,8 +1,8 @@
-import type { flagsToolbarLogicValues } from '~/tools/flags/page/flagsToolbarLogic'
+import type { flagsLogicValues } from '~/tools/flags/page/flagsLogic'
 
-type FilteredFlag = flagsToolbarLogicValues['filteredFlags'][number]
+type FilteredFlag = flagsLogicValues['filteredFlags'][number]
 
-/** One feature flag as the toolbar shows it, in a shape both forms can render and the extension can post. */
+/** One feature flag, in a shape the page can post and the panel can render. */
 export interface FlagInfo {
     key: string
     id: number | null

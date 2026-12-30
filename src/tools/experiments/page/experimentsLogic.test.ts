@@ -1,14 +1,14 @@
 import { expectLogic } from 'kea-test-utils'
 
-import { toolbarConfigLogic } from '~/lib/toolbarConfigLogic'
+import { sessionLogic } from '~/lib/sessionLogic'
 import { initKeaTests, mountSignedInConfig } from '~/test/initKeaTests'
 
 import { experimentsLogic } from './experimentsLogic'
 
-// The toolbar logger mirrors intentional error/auth paths to the console (its job on
+// The logger mirrors intentional error/auth paths to the console (its job on
 // websites); tests exercise those paths on purpose, so stub the boundary.
-vi.mock('~/lib/toolbarLogger', () => ({
-    toolbarLogger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
+vi.mock('~/lib/logger', () => ({
+    logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }))
 
 const web_experiments = [{ id: 1, name: 'Test Experiment 1', variants: {} }]
@@ -29,7 +29,7 @@ describe('experimentsLogic', () => {
         initKeaTests()
         mountSignedInConfig()
         if (!signedIn) {
-            toolbarConfigLogic.actions.tokenExpired()
+            sessionLogic.actions.tokenExpired()
         }
 
         logic = experimentsLogic()

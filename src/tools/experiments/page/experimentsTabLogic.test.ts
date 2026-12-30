@@ -9,13 +9,13 @@ vi.mock('@posthog/quill', async () => ({
     toast: { success: vi.fn(), error: vi.fn() },
 }))
 
-// The failure-path tests intentionally exercise toolbarLogger, which logs to the console by design
-vi.mock('~/lib/toolbarLogger', () => ({
-    toolbarLogger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
+// The failure-path tests intentionally exercise logger, which logs to the console by design
+vi.mock('~/lib/logger', () => ({
+    logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }))
 
-import { toolbarConfigLogic } from '~/lib/toolbarConfigLogic'
-import { toolbarLogic } from '~/page/toolbarLogic'
+import { sessionLogic } from '~/lib/sessionLogic'
+import { visibleMenuLogic } from '~/page/visibleMenuLogic'
 import { initKeaTests, mountSignedInConfig } from '~/test/initKeaTests'
 
 import { experimentsLogic } from './experimentsLogic'
@@ -72,7 +72,7 @@ describe('experimentsTabLogic', () => {
     const currentPageConditions = { url: 'http://localhost/project/997', urlMatchType: 'icontains' }
     let theExperimentsTabLogic: ReturnType<typeof experimentsTabLogic.build>
     let theExperimentsLogic: ReturnType<typeof experimentsLogic.build>
-    let theToolbarLogic: ReturnType<typeof toolbarLogic.build>
+    let theVisibleMenuLogic: ReturnType<typeof visibleMenuLogic.build>
 
     beforeEach(async () => {
         installFetchMock()
@@ -83,8 +83,8 @@ describe('experimentsTabLogic', () => {
 
         mountSignedInConfig()
 
-        theToolbarLogic = toolbarLogic()
-        theToolbarLogic.mount()
+        theVisibleMenuLogic = visibleMenuLogic()
+        theVisibleMenuLogic.mount()
 
         theExperimentsLogic = experimentsLogic()
         theExperimentsLogic.mount()
@@ -101,7 +101,7 @@ describe('experimentsTabLogic', () => {
 
     describe('core assumptions', () => {
         it('mounts other logics', async () => {
-            await expectLogic(theExperimentsTabLogic).toMount([router, experimentsLogic, toolbarConfigLogic])
+            await expectLogic(theExperimentsTabLogic).toMount([router, experimentsLogic, sessionLogic])
         })
     })
 

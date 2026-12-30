@@ -173,7 +173,7 @@ try {
 
     // Only Safari starts without access to any site.
     await step('a fresh install asks for access to PostHog only', async () => {
-        await panel.waitForShown('toolbar-extension-allow-host')
+        await panel.waitForShown('allow-host')
         assert.deepEqual(await allowedOrigins(), [])
         await panel.screenshot('access')
 
@@ -185,8 +185,8 @@ try {
                 ),
             'the panel uses the saved host'
         )
-        await panel.click('toolbar-extension-allow-host')
-        await panel.waitForShown('toolbar-extension-connect')
+        await panel.click('allow-host')
+        await panel.waitForShown('connect')
         // The test ends the sign-in on the mock of PostHog, and a published build on posthog.com.
         assert.deepEqual(await allowedOrigins(), ['http://localhost/*'])
     })
@@ -200,7 +200,7 @@ try {
         const tokenRequests = postHog.state.tokenRequests.length
         const known = new Set((await tabs()).map(({ id }) => id))
         postHog.state.consentDelayMs = CONSENT_DELAY_MS
-        await panel.click('toolbar-extension-connect')
+        await panel.click('connect')
         const signIn = await waitFor(
             async () => (await tabs()).find(({ id }) => !known.has(id)),
             'the sign-in window opens'
@@ -213,7 +213,7 @@ try {
 
     await signsIn(panel, postHog, {
         consentDelayMs: CONSENT_DELAY_MS,
-        waitForConnected: async () => await panel.waitForShown('toolbar-extension-allow-sites'),
+        waitForConnected: async () => await panel.waitForShown('allow-sites'),
     })
 
     await step('the panel asks for the websites of the project, and only for them', async () => {
@@ -223,8 +223,8 @@ try {
         // No pattern covers this one without other people's websites.
         await panel.waitForText("can't ask for access to https://*example.org")
         await panel.screenshot('sites')
-        await panel.click('toolbar-extension-allow-sites')
-        await panel.waitForShown('toolbar-extension-mode-actions')
+        await panel.click('allow-sites')
+        await panel.waitForShown('mode-actions')
         assert.deepEqual(await allowedOrigins(), ['http://127.0.0.1/*', 'http://localhost/*'])
     })
 
@@ -248,42 +248,39 @@ try {
     await step('the panel follows the active tab of its window', async () => {
         const other = await safari.run('open', { url: site.url.replace('127.0.0.1', 'localhost') })
         await panel.waitForText('localhost')
-        await panel.waitForShown('toolbar-extension-authorized-urls')
+        await panel.waitForShown('authorized-urls')
         await safari.run('close', { tab: other })
-        await panel.waitForShown('toolbar-extension-mode-actions')
+        await panel.waitForShown('mode-actions')
 
         // Safari hides the URL of a site without access, and the proxy keeps this one from loading.
         const hidden = await safari.run('open', { url: 'https://hidden.example' })
         await panel.waitForText('The tools run only on the authorized URLs')
         await panel.screenshot('hidden-website')
         await safari.run('close', { tab: hidden })
-        await panel.waitForShown('toolbar-extension-mode-actions')
+        await panel.waitForShown('mode-actions')
     })
 
     // Only in Safari does the panel ask for usage data itself.
     await step('nothing is sent before an answer, or after a no, and the tools work', async () => {
-        await panel.waitForShown('toolbar-extension-usage-data-question')
+        await panel.waitForShown('usage-data-question')
         await panel.screenshot('usage-data-question')
         await sleep(USAGE_SETTLE_MS)
         assert.ok(!proxy.hosts.includes(USAGE_HOST))
 
-        await panel.click('toolbar-extension-decline-usage-data')
-        await waitFor(
-            async () => !(await panel.isShown('toolbar-extension-usage-data-question')),
-            'the question goes away'
-        )
+        await panel.click('decline-usage-data')
+        await waitFor(async () => !(await panel.isShown('usage-data-question')), 'the question goes away')
         await panel.reloadPanel()
-        await panel.click('toolbar-extension-mode-actions')
+        await panel.click('mode-actions')
         await panel.waitForText('Clicked sign up')
-        assert.ok(!(await panel.isShown('toolbar-extension-usage-data-question')))
+        assert.ok(!(await panel.isShown('usage-data-question')))
         await sleep(USAGE_SETTLE_MS)
         assert.ok(!proxy.hosts.includes(USAGE_HOST))
     })
 
-    await panel.click('toolbar-extension-settings-toggle')
-    await panel.waitForShown('toolbar-extension-usage-data')
+    await panel.click('settings-toggle')
+    await panel.waitForShown('usage-data')
     await panel.screenshot('usage-data-setting')
-    const changeSetting = async () => await panel.click('toolbar-extension-usage-data')
+    const changeSetting = async () => await panel.click('usage-data')
     await followsUsageDataAnswer(panel, proxy, { allow: changeSetting, refuse: changeSetting })
 
     await switchesProjects(panel, postHog)
@@ -292,7 +289,7 @@ try {
         const { state } = postHog
         Object.assign(state, { scopedTeams: [OTHER_TEAM_ID], consentDelayMs: CONSENT_DELAY_MS })
         const signIns = state.authorizeRequests.length
-        await panel.click('toolbar-extension-connect-another')
+        await panel.click('connect-another')
         await waitFor(() => state.authorizeRequests.length > signIns, 'the consent screen opens')
         await safari.run('close', { tab: panelTab })
         await sleep(CONSENT_DELAY_MS)
@@ -300,10 +297,10 @@ try {
 
         await openPanel()
         await panel.waitForText(`Project ${OTHER_TEAM_ID} ·`)
-        await panel.click('toolbar-extension-settings-toggle')
+        await panel.click('settings-toggle')
         await panel.chooseProject('Example site')
         await panel.waitForText('Example site ·')
-        await panel.waitForShown('toolbar-extension-mode-actions')
+        await panel.waitForShown('mode-actions')
     })
 
     // The step before it opened a new panel.

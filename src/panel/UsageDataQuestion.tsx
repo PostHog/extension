@@ -15,7 +15,7 @@ export function UsageDataQuestion(): JSX.Element | null {
     }
 
     return (
-        <Callout data-attr="toolbar-extension-usage-data-question">
+        <Callout data-attr="usage-data-question">
             <CalloutContent>
                 <CalloutTitle>Share usage data?</CalloutTitle>
                 <CalloutDescription>
@@ -23,18 +23,10 @@ export function UsageDataQuestion(): JSX.Element | null {
                 </CalloutDescription>
             </CalloutContent>
             <CalloutActions>
-                <Button
-                    variant="outline"
-                    onClick={() => answerUsageData(false)}
-                    data-attr="toolbar-extension-decline-usage-data"
-                >
+                <Button variant="outline" onClick={() => answerUsageData(false)} data-attr="decline-usage-data">
                     Don't share
                 </Button>
-                <Button
-                    variant="outline"
-                    onClick={() => answerUsageData(true)}
-                    data-attr="toolbar-extension-allow-usage-data"
-                >
+                <Button variant="outline" onClick={() => answerUsageData(true)} data-attr="allow-usage-data">
                     Share
                 </Button>
             </CalloutActions>

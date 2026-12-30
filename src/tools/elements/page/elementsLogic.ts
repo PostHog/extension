@@ -1,8 +1,8 @@
 import { MakeLogicType, actions, connect, events, kea, listeners, path, reducers, selectors } from 'kea'
 import { collectAllElementsDeep } from 'query-selector-shadow-dom'
 
-import { toolbarConfigLogic } from '~/lib/toolbarConfigLogic'
-import { toolbarPosthogJS } from '~/lib/toolbarPosthogJS'
+import { internalPosthog } from '~/lib/internalPosthog'
+import { sessionLogic } from '~/lib/sessionLogic'
 import { EXPERIMENT_TARGET_SELECTOR } from '~/lib/utils/actions'
 import { currentPageLogic } from '~/page/currentPageLogic'
 import { actionsLogic } from '~/tools/actions/page/actionsLogic'
@@ -19,7 +19,7 @@ import { FragileSelectorResult, checkSelectorFragilityCached } from '~/tools/ele
 import { ActionElementWithMetadata, ElementWithMetadata } from '~/tools/elements/types'
 import type { CountedHTMLElement } from '~/tools/elements/types'
 import { experimentsTabLogic } from '~/tools/experiments/page/experimentsTabLogic'
-import { heatmapToolbarMenuLogic } from '~/tools/heatmaps/page/heatmapToolbarMenuLogic'
+import { heatmapLogic } from '~/tools/heatmaps/page/heatmapLogic'
 import { ActionType } from '~/types'
 
 export type ActionElementMap = Map<HTMLElement, ActionElementWithMetadata[]>
@@ -361,7 +361,7 @@ export const elementsLogic = kea<elementsLogicType>([
                 setSelectedElement: (_, { element }) => element,
                 disableInspect: () => null,
                 createAction: () => null,
-                [heatmapToolbarMenuLogic.actionTypes.disableHeatmap]: () => null,
+                [heatmapLogic.actionTypes.disableHeatmap]: () => null,
                 selectAction: () => null,
             },
         ],
@@ -370,7 +370,7 @@ export const elementsLogic = kea<elementsLogicType>([
             {
                 // keep track of what to disable first with ESC
                 enableInspect: () => 'inspect',
-                [heatmapToolbarMenuLogic.actionTypes.enableHeatmap]: () => 'heatmap',
+                [heatmapLogic.actionTypes.enableHeatmap]: () => 'heatmap',
             },
         ],
         relativePositionCompensation: [
@@ -419,13 +419,10 @@ export const elementsLogic = kea<elementsLogicType>([
             },
         ],
 
-        heatmapEnabled: [
-            () => [heatmapToolbarMenuLogic.selectors.heatmapEnabled],
-            (heatmapEnabled: boolean) => heatmapEnabled,
-        ],
+        heatmapEnabled: [() => [heatmapLogic.selectors.heatmapEnabled], (heatmapEnabled: boolean) => heatmapEnabled],
 
         heatmapElements: [
-            (s) => [heatmapToolbarMenuLogic.selectors.countedElements, s.rectUpdateCounter],
+            (s) => [heatmapLogic.selectors.countedElements, s.rectUpdateCounter],
             (countedElements: import('~/tools/elements/types').CountedHTMLElement[]) => {
                 const windowHeight = window.innerHeight
 
@@ -635,7 +632,7 @@ export const elementsLogic = kea<elementsLogicType>([
                         result.push({
                             ...element,
                             // being able to hover over elements might rely on their original z-index
-                            // so we copy it over to the toolbar element
+                            // so we copy it over to the overlay element
                             apparentZIndex: getMaxZIndex(element.element),
                         })
                     }
@@ -671,12 +668,7 @@ export const elementsLogic = kea<elementsLogicType>([
         ],
 
         selectedElementMeta: [
-            (s) => [
-                s.selectedElement,
-                s.elementMap,
-                s.actionsForElementMap,
-                toolbarConfigLogic.selectors.dataAttributes,
-            ],
+            (s) => [s.selectedElement, s.elementMap, s.actionsForElementMap, sessionLogic.selectors.dataAttributes],
             (
                 selectedElement: HTMLElement | null,
                 elementMap: ElementMap,
@@ -686,7 +678,7 @@ export const elementsLogic = kea<elementsLogicType>([
         ],
 
         hoverElementMeta: [
-            (s) => [s.hoverElement, s.elementMap, s.actionsForElementMap, toolbarConfigLogic.selectors.dataAttributes],
+            (s) => [s.hoverElement, s.elementMap, s.actionsForElementMap, sessionLogic.selectors.dataAttributes],
             (
                 hoverElement: HTMLElement | null,
                 elementMap: ElementMap,
@@ -696,12 +688,7 @@ export const elementsLogic = kea<elementsLogicType>([
         ],
 
         highlightElementMeta: [
-            (s) => [
-                s.highlightElement,
-                s.elementMap,
-                s.actionsForElementMap,
-                toolbarConfigLogic.selectors.dataAttributes,
-            ],
+            (s) => [s.highlightElement, s.elementMap, s.actionsForElementMap, sessionLogic.selectors.dataAttributes],
             (
                 highlightElement: HTMLElement | null,
                 elementMap: ElementMap,
@@ -732,11 +719,11 @@ export const elementsLogic = kea<elementsLogicType>([
             clearZIndexCache()
         },
         enableInspect: () => {
-            toolbarPosthogJS.capture('toolbar mode triggered', { mode: 'inspect', enabled: true })
+            internalPosthog.capture('toolbar mode triggered', { mode: 'inspect', enabled: true })
             actionsLogic.actions.getActions()
         },
         disableInspect: () => {
-            toolbarPosthogJS.capture('toolbar mode triggered', { mode: 'inspect', enabled: false })
+            internalPosthog.capture('toolbar mode triggered', { mode: 'inspect', enabled: false })
         },
         selectElement: ({ element }) => {
             const inspectForAction =
@@ -781,11 +768,11 @@ export const elementsLogic = kea<elementsLogicType>([
                 element,
                 values.elementMap,
                 values.actionsForElementMap,
-                toolbarConfigLogic.values.dataAttributes
+                sessionLogic.values.dataAttributes
             )
             const selector = meta?.actionStep?.selector
 
-            toolbarPosthogJS.capture('toolbar selected HTML element', {
+            internalPosthog.capture('toolbar selected HTML element', {
                 element_tag: element?.tagName.toLowerCase() ?? null,
                 element_type: (element as HTMLInputElement)?.type ?? null,
                 has_href: !!(element as HTMLAnchorElement)?.href,
@@ -856,8 +843,8 @@ export const elementsLogic = kea<elementsLogicType>([
                         return
                     }
 
-                    if (heatmapToolbarMenuLogic.values.areaSelectionActive) {
-                        heatmapToolbarMenuLogic.actions.cancelAreaSelection()
+                    if (heatmapLogic.values.areaSelectionActive) {
+                        heatmapLogic.actions.cancelAreaSelection()
                         return
                     }
 
@@ -871,7 +858,7 @@ export const elementsLogic = kea<elementsLogicType>([
                     }
 
                     if (values.enabledLast === 'heatmap' && values.heatmapEnabled) {
-                        heatmapToolbarMenuLogic.actions.disableHeatmap()
+                        heatmapLogic.actions.disableHeatmap()
                         return
                     }
 
@@ -881,7 +868,7 @@ export const elementsLogic = kea<elementsLogicType>([
                     }
 
                     if (values.heatmapEnabled) {
-                        heatmapToolbarMenuLogic.actions.disableHeatmap()
+                        heatmapLogic.actions.disableHeatmap()
                         return
                     }
                 }

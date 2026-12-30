@@ -3,9 +3,9 @@
 //   dist/chrome/                         the folder to load unpacked in Chrome
 //   dist/firefox/                        the folder to load as a temporary add-on in Firefox
 //   dist/safari/                         the folder to add as a temporary extension in Safari
-//   dist/posthog-toolbar-chrome-*.zip    the package for the Chrome Web Store
-//   dist/posthog-toolbar-firefox-*.zip   the package for addons.mozilla.org
-//   dist/posthog-toolbar-safari-*.zip    the upload for App Store Connect
+//   dist/posthog-extension-chrome-*.zip    the package for the Chrome Web Store
+//   dist/posthog-extension-firefox-*.zip   the package for addons.mozilla.org
+//   dist/posthog-extension-safari-*.zip    the upload for App Store Connect
 //
 // All browsers run the same files. Only the manifest differs.
 // `--watch` rebuilds the folders on every change and skips minification and the zips.
@@ -141,7 +141,7 @@ function writeZip(browser) {
     )
     files['manifest.json'] = Buffer.from(toJson(buildManifest(version, browser)))
     fs.writeFileSync(
-        path.join(distDir, `posthog-toolbar-${browser}-${version}.zip`),
+        path.join(distDir, `posthog-extension-${browser}-${version}.zip`),
         zipSync(files, { mtime: ZIP_ENTRY_DATE })
     )
 }

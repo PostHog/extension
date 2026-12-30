@@ -188,8 +188,8 @@ export async function captureSite({ extensionDir, workDir, shots }) {
         await panel.setViewportSize(PANEL_SIZE)
         await panel.goto(`chrome-extension://${extensionId}/panel.html`)
         await site.bringToFront()
-        await panel.locator('[data-attr="toolbar-extension-connect"]').click({ timeout: 10_000 })
-        await panel.locator('[data-attr="toolbar-extension-mode-inspect"]').waitFor()
+        await panel.locator('[data-attr="connect"]').click({ timeout: 10_000 })
+        await panel.locator('[data-attr="mode-inspect"]').waitFor()
 
         const files = {}
         for (const [name, run] of Object.entries(shots)) {

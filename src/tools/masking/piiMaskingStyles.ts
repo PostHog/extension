@@ -1,6 +1,6 @@
 import { PostHog } from 'posthog-js'
 
-import { TOOLBAR_ROOT_ATTRIBUTE } from '~/tools/elements/elementUtils'
+import { OVERLAY_ROOT_ATTRIBUTE } from '~/tools/elements/elementUtils'
 
 import { replayMaskingConfig } from './replayMaskingConfig'
 
@@ -61,9 +61,9 @@ const getColorPalette = (color: string): [Color, Color, Color, Color, Color] => 
 
 const SPECIFICITY_BOOST = '#ph-pii-mask#ph-pii-mask#ph-pii-mask'
 const BOOSTED = `:not(${SPECIFICITY_BOOST})`
-const NOT_TOOLBAR = `:not([${TOOLBAR_ROOT_ATTRIBUTE}])`
+const NOT_OVERLAY = `:not([${OVERLAY_ROOT_ATTRIBUTE}])`
 // A shadow root has no body, so this names what to leave out instead.
-const ANY_CONTENT = `:not(html, head, head *)${BOOSTED}${NOT_TOOLBAR}`
+const ANY_CONTENT = `:not(html, head, head *)${BOOSTED}${NOT_OVERLAY}`
 
 const MEDIA = ':is(img, svg, video, canvas, iframe, object, embed)'
 
@@ -87,9 +87,9 @@ const HIDDEN_SVG_TEXT_CSS = `
             stroke: transparent !important;
         `
 
-// The toolbar inherits from the page's body, so its root resets the inherited properties.
-const TOOLBAR_RESET_CSS = `
-        [${TOOLBAR_ROOT_ATTRIBUTE}] {
+// The overlay inherits from the page's body, so its root resets the inherited properties.
+const OVERLAY_RESET_CSS = `
+        [${OVERLAY_ROOT_ATTRIBUTE}] {
             color: initial;
             -webkit-text-fill-color: currentcolor;
             -webkit-text-stroke: 0;
@@ -135,7 +135,7 @@ const generatePiiMaskingCSSForSelector = (
 ): string => {
     // The group keeps suffixes like `::before` off the last selector of a list only, and off trailing whitespace.
     // The IDs match nothing. They raise the specificity above the page's own `!important` rules.
-    selector = `:is(${selector.trim()}, ${SPECIFICITY_BOOST})${NOT_TOOLBAR}`
+    selector = `:is(${selector.trim()}, ${SPECIFICITY_BOOST})${NOT_OVERLAY}`
     const shimmerBackground = `linear-gradient(
                 90deg,
                 ${colors[0]} 0%,
@@ -171,10 +171,10 @@ const generatePiiMaskingCSSForSelector = (
         ${selector}${MEDIA},
         ${selector} ${MEDIA} {${HIDDEN_MEDIA_CSS}}
         ${selector},
-        ${selector} ${NOT_TOOLBAR} {${HIDDEN_TEXT_CSS}}
+        ${selector} ${NOT_OVERLAY} {${HIDDEN_TEXT_CSS}}
         ${selector}${SVG_TEXT},
         ${selector} ${SVG_TEXT} {${HIDDEN_SVG_TEXT_CSS}}
-        ${selector} ${NOT_TOOLBAR} {
+        ${selector} ${NOT_OVERLAY} {
             background-image: none !important;
         }
     `
@@ -245,7 +245,7 @@ export const generatePiiMaskingCSS = (baseColor: string, posthog: PostHog | null
     return `
         ${SHIMMER_EFFECT_CSS}
         ${selectorsCss}
-        ${TOOLBAR_RESET_CSS}
+        ${OVERLAY_RESET_CSS}
     `
 }
 
@@ -266,7 +266,7 @@ export const getPiiMaskingWarnings = (posthog: PostHog): string[] => {
             typeof posthog.config.session_recording?.blockClass !== 'string'
         ) {
             warnings.push(
-                "The toolbar's PII masking tool doesn't support non-string `session_recording.blockClass`. If you want to use PII masking, please set it to a string, or file a feature request at https://posthog.com/roadmap."
+                "The extension's PII masking tool doesn't support non-string `session_recording.blockClass`. If you want to use PII masking, please set it to a string, or file a feature request at https://posthog.com/roadmap."
             )
         }
 
@@ -275,7 +275,7 @@ export const getPiiMaskingWarnings = (posthog: PostHog): string[] => {
             typeof posthog.config.session_recording?.maskTextClass !== 'string'
         ) {
             warnings.push(
-                "The toolbar's PII masking tool doesn't support non-string `session_recording.maskTextClass`. If you want to use PII masking, please set it to a string, or file a feature request at https://posthog.com/roadmap."
+                "The extension's PII masking tool doesn't support non-string `session_recording.maskTextClass`. If you want to use PII masking, please set it to a string, or file a feature request at https://posthog.com/roadmap."
             )
         }
 
@@ -284,7 +284,7 @@ export const getPiiMaskingWarnings = (posthog: PostHog): string[] => {
             typeof posthog.config.session_recording?.maskTextSelector !== 'string'
         ) {
             warnings.push(
-                "The toolbar's PII masking tool doesn't support non-string `session_recording.maskTextSelector`. If you want to use PII masking, please set it to a string, or file a feature request at https://posthog.com/roadmap."
+                "The extension's PII masking tool doesn't support non-string `session_recording.maskTextSelector`. If you want to use PII masking, please set it to a string, or file a feature request at https://posthog.com/roadmap."
             )
         }
     }
@@ -298,7 +298,7 @@ export const DEFAULT_PII_MASKING_COLOR = '#888888'
 function styleRoots(root: Document | ShadowRoot): (Document | ShadowRoot)[] {
     const roots = [root]
     root.querySelectorAll('*').forEach((element) => {
-        if (element.hasAttribute(TOOLBAR_ROOT_ATTRIBUTE)) {
+        if (element.hasAttribute(OVERLAY_ROOT_ATTRIBUTE)) {
             return
         }
 
@@ -347,7 +347,7 @@ export function applyPiiMaskingStylesheet(
 let reapplyPiiMasking: (() => void | Promise<void>) | null = null
 
 /**
- * The page can receive the project's masking settings, or add a shadow root or an iframe, after the toolbar starts.
+ * The page can receive the project's masking settings, or add a shadow root or an iframe, after the tools start.
  * So each capture applies the masks again.
  */
 export function onBeforePageCapture(reapply: () => void | Promise<void>): () => void {

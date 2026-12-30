@@ -1,6 +1,6 @@
 import { asRecord } from '~/lib/utils/records'
 import { APP_MESSAGE_OPEN_URL, APP_MESSAGE_PING, OpenUrlResponse, PingResponse } from '~/messaging/appMessages'
-import { PAGE_TOOLBAR_PORT } from '~/messaging/pageToolbarBridge'
+import { PAGE_PORT } from '~/messaging/pageProtocol'
 
 import {
     type ChromeExtensionApi,
@@ -223,13 +223,13 @@ export function extensionFileUrl(path: string): string {
     return extensionBrowser.runtime.getURL(path)
 }
 
-export function connectToPageToolbar(tabId: number): ExtensionPort {
-    return extensionBrowser.tabs.connect(tabId, { name: PAGE_TOOLBAR_PORT })
+export function connectToPage(tabId: number): ExtensionPort {
+    return extensionBrowser.tabs.connect(tabId, { name: PAGE_PORT })
 }
 
-export function onPageToolbarConnect(handler: (port: ExtensionPort) => void): void {
+export function onPageConnect(handler: (port: ExtensionPort) => void): void {
     extensionBrowser.runtime.onConnect.addListener((port) => {
-        if (port.name === PAGE_TOOLBAR_PORT) {
+        if (port.name === PAGE_PORT) {
             handler(port)
         }
     })

@@ -8,7 +8,7 @@ export interface UserBasicType {
     email: string
 }
 
-export type ToolbarEntitlements = Record<string, boolean>
+export type Entitlements = Record<string, boolean>
 
 export interface PaginatedResponse<T> {
     results: T[]
@@ -17,7 +17,8 @@ export interface PaginatedResponse<T> {
 }
 
 export enum AvailableFeature {
-    TOOLBAR_HEATMAPS = 'toolbar_heatmaps',
+    // pinned: PostHog's name for the paid feature
+    HEATMAPS = 'toolbar_heatmaps',
 }
 
 export enum AccessControlLevel {

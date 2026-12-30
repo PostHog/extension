@@ -1,7 +1,7 @@
 import { MakeLogicType, actions, afterMount, connect, kea, path, reducers, selectors } from 'kea'
 import type { PostHog } from 'posthog-js/dist/module'
 
-import { toolbarConfigLogic } from '~/lib/toolbarConfigLogic'
+import { sessionLogic } from '~/lib/sessionLogic'
 import { uuid } from '~/lib/utils/dom'
 import { permanentlyMount } from '~/lib/utils/kea-logic-builders'
 import { CLOUD_INTERNAL_POSTHOG_PROPERTY_KEYS, PROPERTY_KEYS } from '~/taxonomy/taxonomy'
@@ -28,7 +28,7 @@ function tryRegexMatch(text: string, pattern: string): boolean {
 const MAX_EVENTS = 5000
 
 export interface eventDebugMenuLogicValues {
-    posthog: PostHog | null // toolbarConfigLogic
+    posthog: PostHog | null // sessionLogic
     activeFilteredEvents: EventType[]
     bufferedCount: number
     bufferedEvents: EventType[]
@@ -125,7 +125,7 @@ export type eventDebugMenuLogicType = MakeLogicType<
 export const eventDebugMenuLogic = kea<eventDebugMenuLogicType>([
     path(['toolbar', 'debug', 'eventDebugMenuLogic']),
     connect(() => ({
-        values: [toolbarConfigLogic, ['posthog']],
+        values: [sessionLogic, ['posthog']],
     })),
     actions({
         addEvent: (event: EventType) => ({ event }),

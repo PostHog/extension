@@ -1,8 +1,8 @@
-import { toolbarLogger } from '~/lib/toolbarLogger'
-import { captureToolbarException } from '~/lib/toolbarPosthogJS'
+import { captureException } from '~/lib/internalPosthog'
+import { logger } from '~/lib/logger'
 import { delay } from '~/lib/utils/async'
 import { toError } from '~/lib/utils/toError'
-import { TOOLBAR_ROOT_ATTRIBUTE } from '~/tools/elements/elementUtils'
+import { OVERLAY_ROOT_ATTRIBUTE } from '~/tools/elements/elementUtils'
 import { refreshPiiMasking } from '~/tools/masking/piiMaskingStyles'
 
 import { BLANK_IMAGE } from './captureElementImage'
@@ -79,7 +79,7 @@ function populateIframe(iframe: HTMLIFrameElement): void {
     const importedHtml = doc.importNode(document.documentElement, true)
 
     importedHtml.querySelectorAll('script, noscript').forEach((node) => node.remove())
-    importedHtml.querySelectorAll(`[${TOOLBAR_ROOT_ATTRIBUTE}]`).forEach((node) => node.remove())
+    importedHtml.querySelectorAll(`[${OVERLAY_ROOT_ATTRIBUTE}]`).forEach((node) => node.remove())
 
     removePageCode(importedHtml)
 
@@ -242,7 +242,7 @@ export async function captureResponsiveScreenshots(
         } catch (e) {
             const error = toError(e, `Responsive heatmap capture failed at ${width}px`)
             failures.push({ width, error })
-            toolbarLogger.warn('responsive_screenshot', 'Width capture failed', {
+            logger.warn('responsive_screenshot', 'Width capture failed', {
                 width,
                 error: error.message,
             })
@@ -255,7 +255,7 @@ export async function captureResponsiveScreenshots(
     // One exception per run, not one per width, so the occurrence count equals the number of
     // partly-failed captures rather than the number of widths a page happens to fail at.
     if (failures.length > 0) {
-        captureToolbarException(failures[0].error, 'responsive_screenshot', {
+        captureException(failures[0].error, 'responsive_screenshot', {
             failed_widths: failures.map((failure) => failure.width),
             captured_count: captures.length,
             requested_count: widths.length,

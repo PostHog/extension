@@ -1,5 +1,3 @@
-// Kept free of app imports so the toolbar browser extension can bundle it.
-
 /**
  * Firefox does not allow you construct a new URL with e.g. https://*.example.com (which is to be fair more standards compliant than Chrome)
  * when used to probe for e.g. for authorized urls we only care if the proposed URL has a path so we can safely replace the wildcard with a character

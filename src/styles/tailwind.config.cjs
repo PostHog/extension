@@ -189,7 +189,7 @@ const deprecatedColors = {
     // Toasts
     // Update and override from react-toastify
     // which attaches these variables to :root
-    // which means they aren't available in the toolbar
+    // which means they aren't available in the overlay's shadow root
     'toastify-color-dark': 'var(--toastify-color-dark)',
     'toastify-color-light': 'var(--toastify-color-light)',
     'toastify-color-info': 'var(--toastify-color-info)',

@@ -10,7 +10,7 @@
 </h1>
 
 <p align="center">
-  Use PostHog's toolbar in a side panel next to your website, without adding anything to the page.
+  Use PostHog in a side panel next to your website, without adding anything to the page.
 </p>
 
 <p align="center">
@@ -110,7 +110,7 @@ pnpm install --frozen-lockfile
 pnpm build
 ```
 
-The result is `dist/firefox`, and the same files in `dist/posthog-toolbar-firefox-<version>.zip`.
+The result is `dist/firefox`, and the same files in `dist/posthog-extension-firefox-<version>.zip`.
 [esbuild](https://esbuild.github.io) bundles and minifies the code in `src` with the packages in `pnpm-lock.yaml`. Nothing loads code at runtime.
 
 ### Sign in with an unpacked build
@@ -321,7 +321,7 @@ Grant that principal `roles/iam.workloadIdentityUser` on the service account.
   The add-on ID in `scripts/manifest.mjs` can't change after that.
   Then set the repository variable `PUBLISH_TO_FIREFOX` to `true`, so later releases go there too.
   If you submitted an older version than the one in `package.json`, Mozilla never gets that one, so also set `NEVER_LIVE_VERSION` to `firefox:` and the version in `package.json`.
-- **Safari:** the release workflow doesn't publish to the App Store. `pnpm build` writes `dist/posthog-toolbar-safari-<version>.zip`, which a person can upload to [App Store Connect](https://developer.apple.com/documentation/safariservices/packaging-and-distributing-safari-web-extensions-with-app-store-connect).
+- **Safari:** the release workflow doesn't publish to the App Store. `pnpm build` writes `dist/posthog-extension-safari-<version>.zip`, which a person can upload to [App Store Connect](https://developer.apple.com/documentation/safariservices/packaging-and-distributing-safari-web-extensions-with-app-store-connect).
 - **Release app:** create a GitHub App named `Releaser (extension)`, as PostHog's [GitHub Apps guide](https://posthog.com/handbook/engineering/security/github-apps) describes.
   It needs only **Contents: Read and write**, and access to only this repository.
   Its workload federation policy accepts `release.yml` on `main`, for `push` events, in the `Release extension` environment. The app needs no private key.

@@ -11,8 +11,8 @@ import { readPrivate, refreshesOnce, step, waitFor } from './harness.mjs'
 import { OTHER_TEAM_ID, TEAM_ID } from './mockPostHog.mjs'
 import { IMAGE_COLOR, NARROW_PAGE_COLOR, WIDE_PAGE_COLOR } from './testSite.mjs'
 
-const TOOLS = 'toolbar-extension-mode-actions'
-const CONNECT = 'toolbar-extension-connect'
+const TOOLS = 'mode-actions'
+const CONNECT = 'connect'
 // Long enough for posthog-js to send what it queued.
 const USAGE_SETTLE_MS = 4000
 // Long enough for the panel to hear about a new URL.
@@ -25,7 +25,7 @@ const MOCK_TOKEN = /(access|refresh)-[0-9a-f]{8}-/
 
 /** The page tools confirm that they stopped. Until then, a click on a tool still counts as a click on the open one. */
 async function closesTool(panel) {
-    const close = 'toolbar-extension-close-tool'
+    const close = 'close-tool'
     await panel.click(close)
     await waitFor(async () => !(await panel.isShown(close)), 'the tool closes')
 }
@@ -92,8 +92,8 @@ async function readPicture(base64) {
 
 export async function savesHeatmap(panel, { state }) {
     await step('saving a heatmap uploads the page at every width', async () => {
-        await panel.click('toolbar-extension-mode-heatmap')
-        await panel.click('toolbar-extension-heatmap-save')
+        await panel.click('mode-heatmap')
+        await panel.click('heatmap-save')
         await waitFor(() => state.savedHeatmaps.length > 0, 'the heatmap uploads', CAPTURE_MS)
         await panel.waitForText('Heatmap saved.')
         await panel.screenshot('saved-heatmap')
@@ -116,15 +116,15 @@ export async function savesHeatmap(panel, { state }) {
 export async function comparesFlag(panel, site) {
     await step('a flag comparison shows both states and leaves no override', async () => {
         await panel.openSite(site.urlWithPostHog)
-        await panel.click('toolbar-extension-mode-flags')
-        await panel.click('toolbar-extension-flag-compare')
+        await panel.click('mode-flags')
+        await panel.click('flag-compare')
 
-        const back = 'toolbar-extension-flag-comparison-back'
+        const back = 'flag-comparison-back'
         await waitFor(() => panel.isShown(back), 'the comparison ends', CAPTURE_MS)
         await panel.screenshot('flag-comparison')
 
         await panel.click(back)
-        const clearOverrides = '[data-attr="toolbar-extension-flags-clear-overrides"]'
+        const clearOverrides = '[data-attr="flags-clear-overrides"]'
         await waitFor(
             () =>
                 panel.evaluate(
@@ -143,7 +143,7 @@ export async function comparesFlag(panel, site) {
 export async function asksNothingAboutUsageData(panel) {
     await step('the panel leaves the question about usage data to the browser', async () => {
         await panel.waitForShown(TOOLS)
-        assert.ok(!(await panel.isShown('toolbar-extension-usage-data-question')))
+        assert.ok(!(await panel.isShown('usage-data-question')))
     })
 }
 
@@ -197,7 +197,7 @@ export async function followsUsageDataAnswer(panel, proxy, { allow, refuse }) {
         await sleep(USAGE_SETTLE_MS)
         proxy.hosts.length = 0
         await panel.reloadPanel()
-        await panel.click('toolbar-extension-mode-inspect')
+        await panel.click('mode-inspect')
         await sleep(USAGE_SETTLE_MS)
         assert.ok(!isSent(), `asked for ${proxy.hosts}`)
     })
@@ -208,18 +208,18 @@ export async function switchesProjects(panel, { state }) {
     await step('another project takes one sign-in, and going back takes none', async () => {
         const signIns = state.authorizeRequests.length
         state.scopedTeams = [OTHER_TEAM_ID]
-        await panel.click('toolbar-extension-settings-toggle')
-        await panel.waitForShown('toolbar-extension-connect-another')
+        await panel.click('settings-toggle')
+        await panel.waitForShown('connect-another')
         await panel.screenshot('settings')
-        await panel.click('toolbar-extension-connect-another')
+        await panel.click('connect-another')
         await panel.waitForText(`Project ${OTHER_TEAM_ID} ·`)
         await panel.waitForShown(TOOLS)
 
         await panel.reloadPanel()
         // The settings start closed, so this waits for the new page.
-        await waitFor(async () => !(await panel.isShown('toolbar-extension-project')), 'the panel loads again')
+        await waitFor(async () => !(await panel.isShown('project')), 'the panel loads again')
         await panel.waitForText(`Project ${OTHER_TEAM_ID} ·`)
-        await panel.click('toolbar-extension-settings-toggle')
+        await panel.click('settings-toggle')
         await panel.chooseProject('Example site')
         await panel.waitForText('Example site ·')
         await panel.waitForShown(TOOLS)
@@ -231,8 +231,8 @@ export async function switchesProjects(panel, { state }) {
 export async function worksAfterBack(panel, site) {
     await step('the tools work on a page that the person comes back to', async () => {
         await panel.openSite(site.urlWithPostHog)
-        await panel.click('toolbar-extension-mode-flags')
-        await panel.waitForShown('toolbar-extension-flag-compare')
+        await panel.click('mode-flags')
+        await panel.waitForShown('flag-compare')
 
         await panel.goBack()
         await panel.click(TOOLS)
@@ -282,7 +282,7 @@ export async function explainsDeniedRequest(panel, { state }) {
 export async function disconnects(panel, { state }) {
     await step('disconnecting revokes the token and asks to connect again', async () => {
         const connected = await storedProjects(panel)
-        await panel.click('toolbar-extension-disconnect')
+        await panel.click('disconnect')
         await panel.waitForShown(CONNECT)
         await waitFor(() => state.revokedTokens.length === 1, 'PostHog gets the token to revoke')
         assert.equal((await storedProjects(panel)).length, connected.length - 1)

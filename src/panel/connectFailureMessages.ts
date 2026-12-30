@@ -1,4 +1,4 @@
-import type { AuthFailure } from './extensionAuthLogic'
+import type { AuthFailure } from './authLogic'
 
 export const CONNECT_FAILURE_MESSAGES: Record<AuthFailure, string> = {
     cancelled: 'The sign-in window closed before it finished. Connect again to use the tools.',

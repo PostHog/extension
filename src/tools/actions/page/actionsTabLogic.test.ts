@@ -1,16 +1,16 @@
 import { expectLogic } from 'kea-test-utils'
 import type { Mock } from 'vitest'
 
-import { toolbarLogic } from '~/page/toolbarLogic'
+import { visibleMenuLogic } from '~/page/visibleMenuLogic'
 import { initKeaTests, mountSignedInConfig } from '~/test/initKeaTests'
 
 import { actionsLogic } from './actionsLogic'
 import { actionsTabLogic } from './actionsTabLogic'
 
-// The toolbar logger mirrors intentional error/auth paths to the console (its job on
+// The logger mirrors intentional error/auth paths to the console (its job on
 // websites); tests exercise those paths on purpose, so stub the boundary.
-vi.mock('~/lib/toolbarLogger', () => ({
-    toolbarLogger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
+vi.mock('~/lib/logger', () => ({
+    logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }))
 
 const mockAction = {
@@ -31,7 +31,7 @@ describe('actionsTabLogic form submission', () => {
     beforeEach(() => {
         initKeaTests()
         mountSignedInConfig()
-        toolbarLogic().mount()
+        visibleMenuLogic().mount()
         actionsLogic().mount()
         logic = actionsTabLogic()
         logic.mount()

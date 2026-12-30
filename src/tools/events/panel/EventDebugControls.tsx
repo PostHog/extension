@@ -59,7 +59,7 @@ export function EventStreamControls({
                     placeholder="Filter events (or /regex/)"
                     value={searchText}
                     onChange={(event) => onSearch(event.currentTarget.value)}
-                    data-attr={extension ? 'toolbar-extension-events-search' : undefined}
+                    data-attr={extension ? 'events-search' : undefined}
                 />
                 <Badge variant={isPaused ? 'default' : 'success'}>{isPaused ? 'Paused' : 'Live'}</Badge>
                 <Button
@@ -67,7 +67,7 @@ export function EventStreamControls({
                     aria-label={pauseLabel}
                     tooltip={pauseLabel}
                     onClick={onTogglePaused}
-                    data-attr={extension ? 'toolbar-extension-events-pause' : undefined}
+                    data-attr={extension ? 'events-pause' : undefined}
                 >
                     {isPaused ? <IconPlay /> : <IconPause />}
                 </Button>
@@ -77,7 +77,7 @@ export function EventStreamControls({
                     tooltip="Clear events"
                     disabledReason={totalCount === 0 ? 'No events to clear' : null}
                     onClick={onClear}
-                    data-attr={extension ? 'toolbar-extension-events-clear' : undefined}
+                    data-attr={extension ? 'events-clear' : undefined}
                 >
                     <IconTrash />
                 </Button>
@@ -168,7 +168,7 @@ export function EventFilters({
                 tooltip="Export events as JSON"
                 disabledReason={filteredCount === 0 ? 'No events to export' : null}
                 onClick={onExport}
-                data-attr={extension ? 'toolbar-extension-events-export' : undefined}
+                data-attr={extension ? 'events-export' : undefined}
             >
                 <IconDownload />
             </Button>

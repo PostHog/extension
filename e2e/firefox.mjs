@@ -169,7 +169,7 @@ try {
     await refusesTwoProjects(panel, postHog)
     await signsIn(panel, postHog, {
         consentDelayMs: CONSENT_DELAY_MS,
-        waitForConnected: async () => await panel.waitForShown('toolbar-extension-mode-actions'),
+        waitForConnected: async () => await panel.waitForShown('mode-actions'),
     })
     await loadsData(panel)
     await asksNothingAboutUsageData(panel)

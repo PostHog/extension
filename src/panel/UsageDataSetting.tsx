@@ -16,11 +16,7 @@ export function UsageDataSetting(): JSX.Element | null {
 
     return (
         <div className="flex flex-col gap-1">
-            <Switch
-                checked={answer === true}
-                onCheckedChange={answerUsageData}
-                data-attr="toolbar-extension-usage-data"
-            >
+            <Switch checked={answer === true} onCheckedChange={answerUsageData} data-attr="usage-data">
                 Share usage data
             </Switch>
             <p className="m-0 text-xs text-muted-foreground">{USAGE_DATA_DESCRIPTION}</p>

@@ -1,6 +1,6 @@
-import { toolbarUploadMedia } from '~/lib/toolbarFetch'
+import { uploadMedia } from '~/lib/apiFetch'
 import { toError } from '~/lib/utils/toError'
-import { isToolbarRootElement } from '~/tools/elements/elementUtils'
+import { isOverlayRootElement } from '~/tools/elements/elementUtils'
 import { refreshPiiMasking } from '~/tools/masking/piiMaskingStyles'
 
 import { EmptyImageError, captureElementImage } from './captureElementImage'
@@ -10,7 +10,7 @@ export interface ElementScreenshot {
 }
 
 function screenshotFilter(node: Node): boolean {
-    return !(node instanceof HTMLElement && isToolbarRootElement(node))
+    return !(node instanceof HTMLElement && isOverlayRootElement(node))
 }
 
 export interface CaptureOptions {
@@ -54,6 +54,6 @@ export async function captureElementScreenshot(element: HTMLElement, options?: C
 
 export async function uploadScreenshot(blob: Blob): Promise<ElementScreenshot> {
     const file = new File([blob], `screenshot-${Date.now()}.jpg`, { type: 'image/jpeg' })
-    const { id } = await toolbarUploadMedia(file)
+    const { id } = await uploadMedia(file)
     return { mediaId: id }
 }

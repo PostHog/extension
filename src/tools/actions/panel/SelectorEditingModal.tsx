@@ -3,7 +3,7 @@ import { useId } from 'react'
 
 import { Button, Callout, CalloutContent, CalloutDescription, Text } from '@posthog/quill'
 
-import { ToolbarDialog } from '~/lib/ui/ToolbarDialog'
+import { OverlayDialog } from '~/lib/ui/OverlayDialog'
 import { SelectorCount } from '~/tools/elements/panel/SelectorCount'
 import { ElementType } from '~/types'
 
@@ -50,7 +50,7 @@ function SelectorDialog({
     const hasSelector = chosenSelector !== 'no selectors chosen'
 
     return (
-        <ToolbarDialog
+        <OverlayDialog
             open
             onClose={() => setIsOpen(false)}
             title="Edit the selector"
@@ -132,6 +132,6 @@ function SelectorDialog({
                     No elements to display
                 </Text>
             )}
-        </ToolbarDialog>
+        </OverlayDialog>
     )
 }

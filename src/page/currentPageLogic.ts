@@ -58,6 +58,7 @@ export function withoutPostHogInit(href: string): string {
             return href
         }
 
+        // pinned: PostHog's floating toolbar signs in with this parameter.
         // The OAuth callback parameter in the fragment carries an authorization code, which must not leave the page.
         const fragment = href
             .slice(firstHash)

@@ -3,9 +3,9 @@ import { loaders } from 'kea-loaders'
 
 import { toast } from '@posthog/quill'
 
-import { toolbarApi } from '~/lib/toolbarApi'
-import { toolbarPosthogJS } from '~/lib/toolbarPosthogJS'
-import { ToolbarRequestError } from '~/lib/toolbarRequestError'
+import { api } from '~/lib/api'
+import { ApiRequestError } from '~/lib/apiRequestError'
+import { internalPosthog } from '~/lib/internalPosthog'
 import { EventDefinition } from '~/types'
 
 import { captureElementScreenshot, uploadScreenshot } from './screenshot'
@@ -143,7 +143,7 @@ export const screenshotUploadLogic = kea<screenshotUploadLogicType>([
                     }
 
                     await breakpoint(300)
-                    const result = await toolbarApi.eventDefinitions.search(query, {
+                    const result = await api.eventDefinitions.search(query, {
                         context: 'search_event_definitions',
                     })
 
@@ -170,7 +170,7 @@ export const screenshotUploadLogic = kea<screenshotUploadLogicType>([
 
                     // Tagged throw drives submitUploadFailure (which surfaces the toast)
                     // without reporting the failed request as an exception.
-                    const result = await toolbarApi.objectMediaPreviews.create(
+                    const result = await api.objectMediaPreviews.create(
                         {
                             uploaded_media_id: mediaId,
                             event_definition_id: selectedDefinition.id,
@@ -179,7 +179,7 @@ export const screenshotUploadLogic = kea<screenshotUploadLogicType>([
                     )
                     breakpoint()
                     if (!result.ok) {
-                        throw new ToolbarRequestError(result.error.detail, result.status)
+                        throw new ApiRequestError(result.error.detail, result.status)
                     }
 
                     return { success: true }
@@ -203,7 +203,7 @@ export const screenshotUploadLogic = kea<screenshotUploadLogicType>([
             actions.searchEvents({ query: name })
         },
         submitUploadSuccess: () => {
-            toolbarPosthogJS.capture('media preview uploaded', { source: 'toolbar' })
+            internalPosthog.capture('media preview uploaded', { source: 'toolbar' })
             toast.success({ title: 'Screenshot uploaded successfully' })
             actions.closeModal()
             props.onSuccess?.()

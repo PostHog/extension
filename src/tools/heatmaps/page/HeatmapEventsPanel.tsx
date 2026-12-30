@@ -2,9 +2,9 @@ import { useActions, useValues } from 'kea'
 
 import { Button, DataTable, type DataTableProps, Skeleton, Text } from '@posthog/quill'
 
-import { toolbarAppUrl } from '~/lib/toolbarConfigLogic'
+import { appUrl } from '~/lib/sessionLogic'
 import { LinkPrimitive } from '~/lib/ui/LinkPrimitive'
-import { ToolbarDialog } from '~/lib/ui/ToolbarDialog'
+import { OverlayDialog } from '~/lib/ui/OverlayDialog'
 import { urls } from '~/lib/urls'
 import { humanFriendlyDetailedTime } from '~/lib/utils/datetime'
 import { heatmapDataLogic } from '~/tools/heatmaps/heatmapDataLogic'
@@ -42,12 +42,7 @@ const columns: DataTableProps<HeatmapEvent, unknown>['columns'] = [
                     size="xs"
                     variant="link"
                     nativeButton={false}
-                    render={
-                        <LinkPrimitive
-                            to={toolbarAppUrl(urls.sessionProfile(row.original.session_id))}
-                            target="_blank"
-                        />
-                    }
+                    render={<LinkPrimitive to={appUrl(urls.sessionProfile(row.original.session_id))} target="_blank" />}
                 >
                     View session
                 </Button>
@@ -70,7 +65,7 @@ export function HeatmapEventsPanel(): JSX.Element | null {
     }
 
     return (
-        <ToolbarDialog
+        <OverlayDialog
             open
             title="Events in this area"
             onClose={handleClose}
@@ -116,6 +111,6 @@ export function HeatmapEventsPanel(): JSX.Element | null {
                     No events found in this area.
                 </Text>
             )}
-        </ToolbarDialog>
+        </OverlayDialog>
     )
 }

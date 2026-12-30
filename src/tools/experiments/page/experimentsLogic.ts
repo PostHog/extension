@@ -1,7 +1,7 @@
 import { MakeLogicType, actions, kea, path, reducers, selectors } from 'kea'
 import { loaders } from 'kea-loaders'
 
-import { toolbarApi } from '~/lib/toolbarApi'
+import { api } from '~/lib/api'
 import { createFuse } from '~/lib/utils/fuseSearch'
 import { permanentlyMount } from '~/lib/utils/kea-logic-builders'
 import { WebExperiment } from '~/tools/experiments/types'
@@ -102,13 +102,13 @@ export const experimentsLogic = kea<experimentsLogicType>([
             {
                 // oxlint-disable-next-line @typescript-eslint/no-unused-vars
                 getExperiments: async (_ = null, breakpoint: () => void) => {
-                    const result = await toolbarApi.webExperiments.list({
+                    const result = await api.webExperiments.list({
                         context: 'load_experiments',
                     })
                     breakpoint()
 
                     // Any failure (unauthenticated, server error, malformed body) soft-fails to
-                    // the existing list - toolbarApi has already logged/reported it as needed.
+                    // the existing list - api has already logged/reported it as needed.
                     if (!result.ok || !Array.isArray(result.data.results)) {
                         return values.allExperiments
                     }

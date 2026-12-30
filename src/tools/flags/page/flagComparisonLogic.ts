@@ -4,8 +4,8 @@ import type { PostHog } from 'posthog-js/dist/module'
 
 import { toast } from '@posthog/quill'
 
-import { toolbarConfigLogic } from '~/lib/toolbarConfigLogic'
-import { toolbarPosthogJS } from '~/lib/toolbarPosthogJS'
+import { internalPosthog } from '~/lib/internalPosthog'
+import { sessionLogic } from '~/lib/sessionLogic'
 import { PromiseTimeoutError } from '~/lib/utils/async'
 import { permanentlyMount } from '~/lib/utils/kea-logic-builders'
 import { objectsEqual } from '~/lib/utils/objects'
@@ -22,7 +22,7 @@ import {
     writeFlagOverrides,
 } from './flagComparison'
 import { CaptureStillRunningError, FlagOverridesChangedError } from './flagComparisonErrors'
-import { flagsToolbarLogic } from './flagsToolbarLogic'
+import { flagsLogic } from './flagsLogic'
 
 export interface FlagComparisonCapture {
     value: string | boolean
@@ -68,7 +68,7 @@ export function comparisonFailureReason(error: unknown): FlagComparisonFailureRe
 }
 
 export interface flagComparisonLogicValues {
-    posthog: PostHog | null // toolbarConfigLogic
+    posthog: PostHog | null // sessionLogic
     afterCapture: FlagComparisonCapture | null
     afterValue: boolean | string | null
     beforeCapture: FlagComparisonCapture | null
@@ -81,7 +81,7 @@ export interface flagComparisonLogicValues {
 export interface flagComparisonLogicActions {
     checkLocalOverrides: () => {
         value: true
-    } // flagsToolbarLogic
+    } // flagsLogic
     closeComparison: () => {
         value: true
     }
@@ -150,8 +150,8 @@ export type flagComparisonLogicType = MakeLogicType<
 export const flagComparisonLogic = kea<flagComparisonLogicType>([
     path(['toolbar', 'flags', 'flagComparisonLogic']),
     connect(() => ({
-        values: [toolbarConfigLogic, ['posthog']],
-        actions: [flagsToolbarLogic, ['checkLocalOverrides']],
+        values: [sessionLogic, ['posthog']],
+        actions: [flagsLogic, ['checkLocalOverrides']],
     })),
     actions({
         compareFlag: (flag: FlagInfo) => ({ flag }),
@@ -175,7 +175,7 @@ export const flagComparisonLogic = kea<flagComparisonLogicType>([
 
                     const states = comparisonStates(flag)
                     const startedAt = performance.now()
-                    toolbarPosthogJS.capture('toolbar feature flag comparison started', {
+                    internalPosthog.capture('toolbar feature flag comparison started', {
                         state_count: states.length,
                     })
 
@@ -231,7 +231,7 @@ export const flagComparisonLogic = kea<flagComparisonLogicType>([
                     }
 
                     const identical = captures.every((capture) => capture.sameAsOff)
-                    toolbarPosthogJS.capture('toolbar feature flag comparison completed', {
+                    internalPosthog.capture('toolbar feature flag comparison completed', {
                         state_count: states.length,
                         identical,
                         duration_ms: Math.round(performance.now() - startedAt),
@@ -276,7 +276,7 @@ export const flagComparisonLogic = kea<flagComparisonLogicType>([
     }),
     listeners(() => ({
         compareFlagFailure: ({ errorObject }) => {
-            toolbarPosthogJS.capture('toolbar feature flag comparison failed', {
+            internalPosthog.capture('toolbar feature flag comparison failed', {
                 reason: comparisonFailureReason(errorObject),
             })
             if (errorObject instanceof FlagOverridesChangedError) {

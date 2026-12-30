@@ -1,4 +1,4 @@
-/** The parts of posthog-js that the toolbar's debug info reads. Any posthog-js version on a page fits it. */
+/** The parts of posthog-js that the debug info reads. Any posthog-js version on a page fits it. */
 export interface DebugInfoPosthog {
     version?: string
     config?: { api_host?: string; ui_host?: string | null; rageclick?: unknown }

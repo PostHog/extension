@@ -1,7 +1,7 @@
 import { MakeLogicType, actions, kea, path, reducers, selectors } from 'kea'
 import { loaders } from 'kea-loaders'
 
-import { toolbarApi } from '~/lib/toolbarApi'
+import { api } from '~/lib/api'
 import { createFuse } from '~/lib/utils/fuseSearch'
 import { permanentlyMount } from '~/lib/utils/kea-logic-builders'
 import { ActionType } from '~/types'
@@ -102,7 +102,7 @@ export const actionsLogic = kea<actionsLogicType>([
             {
                 // oxlint-disable-next-line @typescript-eslint/no-unused-vars
                 getActions: async (_ = null, breakpoint: () => void) => {
-                    const result = await toolbarApi.actions.list({
+                    const result = await api.actions.list({
                         context: 'load_actions',
                     })
                     breakpoint()

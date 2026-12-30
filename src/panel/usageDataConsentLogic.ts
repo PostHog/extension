@@ -2,7 +2,7 @@ import { MakeLogicType, actions, afterMount, connect, kea, listeners, path, redu
 
 import { asksForUsageData, getUsageDataAnswer, saveUsageDataAnswer } from '~/browser/usageDataConsent'
 
-import { extensionPanelLogic } from './extensionPanelLogic'
+import { panelLogic } from './panelLogic'
 
 /** `null` where the panel doesn't ask, and until it knows the answer. */
 type UsageDataAnswer = boolean | 'unanswered' | null
@@ -15,7 +15,7 @@ export interface usageDataConsentLogicActions {
     answerUsageData: (allowed: boolean) => { allowed: boolean }
     loadAnswer: () => { value: true }
     setAnswer: (answer: UsageDataAnswer) => { answer: UsageDataAnswer }
-    setUsageDataAllowed: (allowed: boolean) => { allowed: boolean } // extensionPanelLogic
+    setUsageDataAllowed: (allowed: boolean) => { allowed: boolean } // panelLogic
 }
 
 export type usageDataConsentLogicType = MakeLogicType<usageDataConsentLogicValues, usageDataConsentLogicActions>
@@ -23,7 +23,7 @@ export type usageDataConsentLogicType = MakeLogicType<usageDataConsentLogicValue
 /** The panel's own question about usage data. Only Safari needs it, so in other browsers the answer stays null. */
 export const usageDataConsentLogic = kea<usageDataConsentLogicType>([
     path(['toolbar', 'extension', 'usageDataConsentLogic']),
-    connect(() => ({ actions: [extensionPanelLogic, ['setUsageDataAllowed']] })),
+    connect(() => ({ actions: [panelLogic, ['setUsageDataAllowed']] })),
 
     actions({
         answerUsageData: (allowed: boolean) => ({ allowed }),

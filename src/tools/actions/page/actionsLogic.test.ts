@@ -42,7 +42,7 @@ const installFetchMock = (): void => {
     )
 }
 
-describe('toolbar actionsLogic', () => {
+describe('actionsLogic', () => {
     let logic: ReturnType<typeof actionsLogic.build>
 
     beforeEach(() => {

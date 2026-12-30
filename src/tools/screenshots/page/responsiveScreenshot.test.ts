@@ -6,23 +6,23 @@ import { captureResponsiveScreenshots } from './responsiveScreenshot'
 vi.mock('./screenshot', () => ({
     captureElementScreenshot: vi.fn(() => Promise.reject(new Error('capture failed'))),
 }))
-vi.mock('~/lib/toolbarPosthogJS', () => ({
-    captureToolbarException: vi.fn(),
+vi.mock('~/lib/internalPosthog', () => ({
+    captureException: vi.fn(),
 }))
-vi.mock('~/lib/toolbarLogger', () => ({
-    toolbarLogger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
+vi.mock('~/lib/logger', () => ({
+    logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }))
 
 const { captureElementScreenshot } = await vi.importMock<any>('./screenshot')
-const { captureToolbarException } = await vi.importMock<any>('~/lib/toolbarPosthogJS')
-const { toolbarLogger } = await vi.importMock<any>('~/lib/toolbarLogger')
+const { captureException } = await vi.importMock<any>('~/lib/internalPosthog')
+const { logger } = await vi.importMock<any>('~/lib/logger')
 
 describe('captureResponsiveScreenshots', () => {
     beforeEach(() => {
         vi.useFakeTimers()
         ;(captureElementScreenshot as Mock).mockImplementation(() => Promise.reject(new Error('capture failed')))
-        ;(captureToolbarException as Mock).mockClear()
-        ;(toolbarLogger.warn as Mock).mockClear()
+        ;(captureException as Mock).mockClear()
+        ;(logger.warn as Mock).mockClear()
     })
     afterEach(() => {
         vi.useRealTimers()
@@ -44,9 +44,9 @@ describe('captureResponsiveScreenshots', () => {
         await vi.runAllTimersAsync()
         await promise
 
-        expect(toolbarLogger.warn).toHaveBeenCalledTimes(3)
-        expect(captureToolbarException).toHaveBeenCalledTimes(1)
-        expect(captureToolbarException).toHaveBeenCalledWith(expect.any(Error), 'responsive_screenshot', {
+        expect(logger.warn).toHaveBeenCalledTimes(3)
+        expect(captureException).toHaveBeenCalledTimes(1)
+        expect(captureException).toHaveBeenCalledWith(expect.any(Error), 'responsive_screenshot', {
             failed_widths: [320, 768, 1440],
             captured_count: 0,
             requested_count: 3,

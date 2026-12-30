@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 
-import { toolbarConfigLogic } from '~/lib/toolbarConfigLogic'
+import { sessionLogic } from '~/lib/sessionLogic'
 
 export function useScrollSync(): {
     innerRef: React.RefObject<HTMLDivElement>
@@ -10,7 +10,7 @@ export function useScrollSync(): {
     const scrollYRef = useRef<number>(0)
 
     useEffect(() => {
-        const posthogInstance = toolbarConfigLogic.findMounted()?.values.posthog ?? null
+        const posthogInstance = sessionLogic.findMounted()?.values.posthog ?? null
 
         let rafId: number | undefined
         let lastScrollY = -1

@@ -1,16 +1,16 @@
 import { useValues } from 'kea'
 
-import { toolbarConfigLogic } from '~/lib/toolbarConfigLogic'
+import { sessionLogic } from '~/lib/sessionLogic'
 import { heatmapDataLogic } from '~/tools/heatmaps/heatmapDataLogic'
 
-import { heatmapToolbarMenuLogic } from './heatmapToolbarMenuLogic'
+import { heatmapLogic } from './heatmapLogic'
 import { ScrollDepthMouseCanvas, scrollDepthColor } from './ScrollDepthCanvas'
 import { useMousePosition } from './useMousePosition'
 import { useShiftKeyPressed } from './useShiftKeyPressed'
 
 function ScrollDepthMouseInfo(): JSX.Element | null {
-    const { posthog } = useValues(toolbarConfigLogic)
-    const { heatmapElements, rawHeatmapLoading } = useValues(heatmapToolbarMenuLogic)
+    const { posthog } = useValues(sessionLogic)
+    const { heatmapElements, rawHeatmapLoading } = useValues(heatmapLogic)
     const { heatmapTooltipNoun } = useValues(heatmapDataLogic({ context: 'toolbar' }))
 
     const shiftPressed = useShiftKeyPressed()
@@ -35,10 +35,10 @@ function ScrollDepthMouseInfo(): JSX.Element | null {
 }
 
 export function ScrollDepth(): JSX.Element | null {
-    const { posthog } = useValues(toolbarConfigLogic)
+    const { posthog } = useValues(sessionLogic)
 
     const { heatmapEnabled, heatmapFilters, heatmapElements, scrollDepthPosthogJsError, heatmapColorPalette } =
-        useValues(heatmapToolbarMenuLogic)
+        useValues(heatmapLogic)
 
     if (!heatmapEnabled || !heatmapFilters.enabled || heatmapFilters.type !== 'scrolldepth') {
         return null

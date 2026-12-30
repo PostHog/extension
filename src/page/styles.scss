@@ -1,8 +1,6 @@
 *,
 *::before,
 *::after {
-    --z-toolbar: 2147483020;
-
     box-sizing: border-box;
 }
 
@@ -15,19 +13,4 @@
 
 [data-quill][theme] {
     color: var(--foreground);
-}
-
-.fade-component-container {
-    position: fixed;
-    z-index: var(--z-toolbar);
-}
-
-.toolbar-global-fade-container {
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-
-    > * {
-        pointer-events: auto;
-    }
 }

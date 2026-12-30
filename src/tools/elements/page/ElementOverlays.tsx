@@ -1,10 +1,10 @@
 import { useActions, useValues } from 'kea'
 import { MouseEvent as ReactMouseEvent, useMemo } from 'react'
 
-import { getBoxColors, isInToolbarRoot } from '~/tools/elements/elementUtils'
+import { getBoxColors, isInOverlayRoot } from '~/tools/elements/elementUtils'
 import { HeatmapCanvas } from '~/tools/heatmaps/page/HeatmapCanvas'
+import { heatmapLogic } from '~/tools/heatmaps/page/heatmapLogic'
 import { HeatmapOverlayElements, getStableElementId } from '~/tools/heatmaps/page/HeatmapOverlayElements'
-import { heatmapToolbarMenuLogic } from '~/tools/heatmaps/page/heatmapToolbarMenuLogic'
 import { ScrollDepth } from '~/tools/heatmaps/page/ScrollDepth'
 import { useShiftKeyPressed } from '~/tools/heatmaps/page/useShiftKeyPressed'
 
@@ -31,8 +31,8 @@ export function ElementOverlays(): JSX.Element {
     } = useValues(elementsLogic)
     const { setHoverElement, selectElement } = useActions(elementsLogic)
     const { highestClickCount, areaSelectionActive, areaHoverElement, heatmapAreaFilter, areaCandidates } =
-        useValues(heatmapToolbarMenuLogic)
-    const { refreshClickmap, setAreaHover, selectHeatmapAreaFilter } = useActions(heatmapToolbarMenuLogic)
+        useValues(heatmapLogic)
+    const { refreshClickmap, setAreaHover, selectHeatmapAreaFilter } = useActions(heatmapLogic)
 
     const shiftPressed = useShiftKeyPressed(refreshClickmap)
     // while picking an area the page itself must receive pointer events, so all overlays pass through
@@ -62,14 +62,14 @@ export function ElementOverlays(): JSX.Element {
         // the real page leaf under the pointer (not this overlay box) anchors the arrow-key
         // walk, so pressing down still shrinks toward what the user is pointing at
         const leaf = (document.elementsFromPoint(e.clientX, e.clientY) as HTMLElement[]).find(
-            (el) => !isInToolbarRoot(el)
+            (el) => !isInOverlayRoot(el)
         )
         setAreaHover(leaf ?? element, element)
     }
 
     return (
         <div
-            id="posthog-toolbar-elements"
+            id="posthog-element-overlays"
             className="w-full h-full absolute top-0 pointer-events-none z-[2147483010]"
             style={{
                 top: relativePositionCompensation,

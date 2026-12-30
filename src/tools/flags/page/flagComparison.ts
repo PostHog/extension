@@ -1,7 +1,7 @@
 import type { PostHog } from 'posthog-js'
 
 import { withTimeout } from '~/lib/utils/async'
-import { isInToolbarRoot } from '~/tools/elements/elementUtils'
+import { isInOverlayRoot } from '~/tools/elements/elementUtils'
 import { captureElementScreenshot } from '~/tools/screenshots/page/screenshot'
 
 import { CaptureStillRunningError } from './flagComparisonErrors'
@@ -21,16 +21,16 @@ export function writeFlagOverrides(posthog: PostHog, flags: FlagOverrides | null
     posthog.featureFlags.overrideFeatureFlags({ flags: flags ?? false })
 }
 
-function isToolbarMutation(mutation: MutationRecord): boolean {
+function isOverlayMutation(mutation: MutationRecord): boolean {
     const element = mutation.target instanceof HTMLElement ? mutation.target : mutation.target.parentElement
-    return !!element && isInToolbarRoot(element)
+    return !!element && isInOverlayRoot(element)
 }
 
 export function waitForPageToSettle(quietMs: number = SETTLE_QUIET_MS, maxMs: number = SETTLE_MAX_MS): Promise<void> {
     return new Promise((resolve) => {
         let quietTimer: ReturnType<typeof setTimeout> | undefined
         const observer = new MutationObserver((mutations) => {
-            if (mutations.some((mutation) => !isToolbarMutation(mutation))) {
+            if (mutations.some((mutation) => !isOverlayMutation(mutation))) {
                 restartQuietTimer()
             }
         })

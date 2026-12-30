@@ -3,9 +3,9 @@ import { loaders } from 'kea-loaders'
 
 import { toast } from '@posthog/quill'
 
-import { toolbarApi } from '~/lib/toolbarApi'
-import { toolbarAppUrl, toolbarConfigLogic } from '~/lib/toolbarConfigLogic'
-import { ToolbarRequestError } from '~/lib/toolbarRequestError'
+import { api } from '~/lib/api'
+import { ApiRequestError } from '~/lib/apiRequestError'
+import { appUrl, sessionLogic } from '~/lib/sessionLogic'
 import { urls } from '~/lib/urls'
 import { currentPageLogic } from '~/page/currentPageLogic'
 import {
@@ -15,7 +15,7 @@ import {
 } from '~/tools/screenshots/page/responsiveScreenshot'
 import { captureElementScreenshot } from '~/tools/screenshots/page/screenshot'
 
-import { heatmapToolbarMenuLogic } from './heatmapToolbarMenuLogic'
+import { heatmapLogic } from './heatmapLogic'
 
 interface HeatmapCaptureResult {
     id: string
@@ -35,9 +35,9 @@ export interface CaptureSummary {
 export interface heatmapCaptureLogicValues {
     href: string // currentPageLogic
     wildcardHref: string // currentPageLogic
-    windowWidth: number // heatmapToolbarMenuLogic
-    isAuthenticated: boolean // toolbarConfigLogic
-    uiHost: string // toolbarConfigLogic
+    windowWidth: number // heatmapLogic
+    isAuthenticated: boolean // sessionLogic
+    uiHost: string // sessionLogic
     captureProgress: CaptureProgress | null
     captureResult: HeatmapCaptureResult | null
     captureResultLoading: boolean
@@ -108,9 +108,9 @@ export const heatmapCaptureLogic = kea<heatmapCaptureLogicType>([
         values: [
             currentPageLogic,
             ['href', 'wildcardHref'],
-            heatmapToolbarMenuLogic,
+            heatmapLogic,
             ['windowWidth'],
-            toolbarConfigLogic,
+            sessionLogic,
             ['uiHost', 'isAuthenticated'],
         ],
     })),
@@ -152,11 +152,11 @@ export const heatmapCaptureLogic = kea<heatmapCaptureLogicType>([
                             ? buildMultiWidthFormData(values.href, values.wildcardHref, captures)
                             : await buildSingleWidthFormData(values.href, values.wildcardHref, values.windowWidth)
 
-                    const result = await toolbarApi.savedHeatmaps.capture(formData, {
+                    const result = await api.savedHeatmaps.capture(formData, {
                         context: 'capture_heatmap',
                     })
                     if (!result.ok) {
-                        throw new ToolbarRequestError(result.error.detail, result.status)
+                        throw new ApiRequestError(result.error.detail, result.status)
                     }
 
                     return result.data
@@ -173,7 +173,7 @@ export const heatmapCaptureLogic = kea<heatmapCaptureLogicType>([
 
             const action = {
                 label: 'Open in PostHog',
-                onClick: () => window.open(toolbarAppUrl(urls.heatmap(captureResult.short_id)), '_blank'),
+                onClick: () => window.open(appUrl(urls.heatmap(captureResult.short_id)), '_blank'),
             }
             const summary = values.captureSummary
             if (!summary || summary.savedWidths === summary.totalWidths) {

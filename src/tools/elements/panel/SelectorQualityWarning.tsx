@@ -38,6 +38,7 @@ export function SelectorQualityWarning({ selector, compact = false }: SelectorQu
                         size="inline"
                         nativeButton={false}
                         render={
+                            // pinned: the page's address in PostHog's docs
                             <LinkPrimitive to="https://posthog.com/docs/toolbar#2-element-filters" target="_blank" />
                         }
                     >

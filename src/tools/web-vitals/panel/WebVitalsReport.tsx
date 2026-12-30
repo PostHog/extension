@@ -15,7 +15,7 @@ import {
 } from '@posthog/quill'
 
 import { LinkPrimitive } from '~/lib/ui/LinkPrimitive'
-import type { WebVitalsMetrics } from '~/tools/web-vitals/page/webVitalsToolbarLogic'
+import type { WebVitalsMetrics } from '~/tools/web-vitals/page/webVitalsLogic'
 import type { WebVitalsMetric } from '~/types'
 
 import {

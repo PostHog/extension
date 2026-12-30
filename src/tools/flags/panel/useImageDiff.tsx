@@ -359,7 +359,7 @@ interface ImageDiffView {
     closeZoom: () => void
 }
 
-// Visual review and the toolbar share the canvas, but supply their own controls and zoom dialog.
+// The caller supplies the controls and the zoom dialog.
 export function useImageDiff(
     {
         baselineUrl,

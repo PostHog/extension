@@ -12,7 +12,7 @@ import {
     ToggleGroupItem,
 } from '@posthog/quill'
 
-import { ToolbarDialog } from '~/lib/ui/ToolbarDialog'
+import { OverlayDialog } from '~/lib/ui/OverlayDialog'
 import type { FlagComparisonCapture } from '~/tools/flags/page/flagComparisonLogic'
 
 import { type ComparisonMode, useImageDiff } from './useImageDiff'
@@ -87,7 +87,7 @@ export function FlagComparisonDiff({
                         <ToggleGroupItem
                             key={String(capture.value)}
                             value={String(capture.value)}
-                            data-attr="toolbar-flag-comparison-variant"
+                            data-attr="flag-comparison-variant"
                             className="max-w-full"
                         >
                             <span className="truncate" translate="no">
@@ -158,7 +158,7 @@ export function FlagComparisonDiff({
                 </div>
                 {body}
             </Card>
-            <ToolbarDialog open={!!zoomedImage} title={zoomedImage?.label} size="full" onClose={closeZoom}>
+            <OverlayDialog open={!!zoomedImage} title={zoomedImage?.label} size="full" onClose={closeZoom}>
                 <div
                     data-attr="visual-review-zoomed-image"
                     className="flex h-[calc(100dvh-10rem)] min-h-0 items-center justify-center"
@@ -167,7 +167,7 @@ export function FlagComparisonDiff({
                         <img src={zoomedImage.url} alt={zoomedImage.label} className="h-full w-full object-contain" />
                     )}
                 </div>
-            </ToolbarDialog>
+            </OverlayDialog>
         </div>
     )
 }

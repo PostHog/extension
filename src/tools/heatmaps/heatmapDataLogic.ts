@@ -6,8 +6,8 @@ import { windowValues } from 'kea-window-values'
 
 import { toast } from '@posthog/quill'
 
-import { toolbarApiPath, toolbarFetch } from '~/lib/toolbarFetch'
-import { ToolbarRequestError } from '~/lib/toolbarRequestError'
+import { sessionApiPath, apiFetch } from '~/lib/apiFetch'
+import { ApiRequestError } from '~/lib/apiRequestError'
 
 import { DEFAULT_HEATMAP_FILTERS, DEFAULT_HEATMAP_HEIGHT, calculateViewportRange } from './heatmapFilters'
 import {
@@ -78,25 +78,25 @@ export interface HeatmapDataLogicProps {
     context: 'toolbar'
 }
 
-/** A failed request is an expected outcome, so it becomes a `ToolbarRequestError`, which is not reported as an exception. */
+/** A failed request is an expected outcome, so it becomes an `ApiRequestError`, which is not reported as an exception. */
 async function fetchHeatmapData(apiURL: string): Promise<Response> {
     let response: Response
     try {
-        response = await toolbarFetch(apiURL, 'GET')
+        response = await apiFetch(apiURL, 'GET')
     } catch {
-        throw new ToolbarRequestError('Network error while loading heatmap data')
+        throw new ApiRequestError('Network error while loading heatmap data')
     }
 
     if (response.status !== 200) {
-        throw new ToolbarRequestError(await parseHeatmapErrorMessage(response), response.status)
+        throw new ApiRequestError(await parseHeatmapErrorMessage(response), response.status)
     }
 
     return response
 }
 
 function heatmapApiPath(endpoint: '' | 'events/'): string {
-    // Without a session there is no project, and toolbarFetch refuses the request before it is sent.
-    return toolbarApiPath('team', `heatmaps/${endpoint}`) ?? `/api/heatmap/${endpoint}`
+    // Without a session there is no project, and apiFetch refuses the request before it is sent.
+    return sessionApiPath('team', `heatmaps/${endpoint}`) ?? `/api/heatmap/${endpoint}`
 }
 
 // A row added but not yet pointed at an event carries a null id. It selects nothing, and the API rejects
@@ -459,7 +459,7 @@ export const heatmapDataLogic = kea<heatmapDataLogicType>([
                     const { date_from, date_to, filter_test_accounts, cohort_ids, events } = values.commonFilters
                     const { type, aggregation } = values.heatmapFilters
 
-                    // toolbar fetch collapses queryparams but this URL has multiple with the same name
+                    // apiFetch collapses queryparams but this URL has multiple with the same name
                     const apiURL = `${heatmapApiPath('')}${encodeParams(
                         {
                             type,

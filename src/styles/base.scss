@@ -420,6 +420,7 @@
     --color-product-skills-dark: rgb(251 154 168);
     --color-product-tasks-light: rgb(231 56 103);
     --color-product-tasks-dark: rgb(249 144 174);
+    /* PostHog's color for its Toolbar product */
     --color-product-toolbar-light: rgb(227 50 122);
     --color-product-toolbar-dark: rgb(248 134 183);
     --color-product-web-scripts-light: rgb(222 45 141);
@@ -1179,7 +1180,7 @@
 // Restore a real default border color (Tailwind v4 preflight resets it to currentColor).
 // Kept in @layer components - one layer above preflight's @layer base - so it wins by layer
 // order rather than source order. Source order is unreliable: vite 8's rolldown CSS pipeline
-// can emit preflight after this rule, and inside the toolbar's shadow root there is no <html>
+// can emit preflight after this rule, and inside the overlay's shadow root there is no <html>
 // to raise specificity against. Layer order holds in both places, so a bare `*` still yields
 // to component and utility borders (higher layers / unlayered) as before.
 @layer components {
