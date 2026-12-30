@@ -334,9 +334,17 @@ Make it a team key with the **Admin** role. Apple signs the app with [certificat
 
 - **First Safari version:** a person creates the app in App Store Connect and uploads the first version from Xcode.
   `node scripts/package-safari.mjs dist/safari <folder> <build number>` makes the Mac app after `pnpm build`, and `open <folder>/PostHog.xcarchive` shows it in Xcode, where **Distribute App** uploads it.
+  The build also registers the app with macOS, so Safari lists one more PostHog extension, which you can't uninstall there. To undo it, unregister the app and delete the build products:
+
+  ```sh
+  find <folder>/derived -name PostHog.app -exec /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -u {} \;
+  rm -rf <folder>/derived
+  ```
+
   When Apple has approved that version, set the repository variable `PUBLISH_TO_SAFARI` to `true`. Before that, the next release would wait for it.
   If `package.json` has a later version by then, the App Store never gets that one, so also set `NEVER_LIVE_VERSION` to `safari:` and that version.
   A release's build number is the number and the attempt of its workflow run, such as `14.1`. Give a later upload by hand a higher number than the last one, but lower than the next run's, because Apple refuses a lower number.
+
 - **Release app:** create a GitHub App named `Releaser (extension)`, as PostHog's [GitHub Apps guide](https://posthog.com/handbook/engineering/security/github-apps) describes.
   It needs only **Contents: Read and write**, and access to only this repository.
   Its workload federation policy accepts `release.yml` on `main`, for `push` events, in the `Release extension` environment. The app needs no private key.

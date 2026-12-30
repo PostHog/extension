@@ -2,6 +2,9 @@
 //
 //   node scripts/package-safari.mjs <safari build folder> <output folder> <build number>
 //
+// It registers a second PostHog extension with Safari on the Mac it runs on. "Set up releases" in README.md says how to
+// undo that.
+//
 // Writes `PostHog.xcarchive` to the output folder. Needs macOS with Xcode, and no Apple account: the archive has only a
 // local signature, which `publish-safari.mjs` replaces. The release workflow runs this without installing dependencies,
 // so it uses only what Node and Xcode have.
@@ -93,6 +96,9 @@ function buildArchive(project) {
         MACOSX_DEPLOYMENT_TARGET: OLDEST_MACOS,
         INFOPLIST_KEY_LSApplicationCategoryType: CATEGORY,
         INFOPLIST_KEY_NSHumanReadableCopyright: `${new Date().getFullYear()} PostHog Inc.`,
+        // The extension encrypts only with the browser's own functions. Without this answer, App Store Connect asks a person
+        // about each build.
+        INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: 'NO',
         DEVELOPMENT_TEAM: APPLE_TEAM_ID,
         // A local signature needs no certificate. Without any, the archive would lose the sandbox entitlements, which the
         // App Store asks for.
@@ -131,6 +137,7 @@ function checkBundle(bundle, bundleId) {
     assert.equal(readInfo('CFBundleVersion'), buildNumber)
     assert.equal(readInfo('LSMinimumSystemVersion'), OLDEST_MACOS)
     assert.equal(readInfo('LSApplicationCategoryType'), CATEGORY)
+    assert.equal(readInfo('ITSAppUsesNonExemptEncryption'), 'false')
 
     const executable = path.join(bundle, 'Contents/MacOS', readInfo('CFBundleExecutable'))
     assert.deepEqual(read('lipo', ['-archs', executable]).split(' ').sort(), ARCHITECTURES)
