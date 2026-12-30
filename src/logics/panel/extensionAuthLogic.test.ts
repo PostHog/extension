@@ -1,13 +1,17 @@
 import { expectLogic } from 'kea-test-utils'
 
-import { connect, fetchPanelContext } from '~/browser/backgroundClient'
+import { connect, fetchPanelContext, onSignInFinished } from '~/browser/backgroundClient'
 import type { SignInResponse } from '~/messaging/backgroundMessages'
 import { toolbarPosthogJS } from '~/shared/toolbarPosthogJS'
 import { initKeaTests } from '~/test/initKeaTests'
 
 import { extensionAuthLogic } from './extensionAuthLogic'
 
-vi.mock('~/browser/backgroundClient', () => ({ connect: vi.fn(), fetchPanelContext: vi.fn() }))
+vi.mock('~/browser/backgroundClient', () => ({
+    connect: vi.fn(),
+    fetchPanelContext: vi.fn(),
+    onSignInFinished: vi.fn(() => () => undefined),
+}))
 vi.mock('~/browser/extensionBrowser', () => ({
     getActiveTab: vi.fn(async () => null),
     getStoredUiHost: vi.fn(async () => 'https://eu.posthog.com'),
@@ -66,6 +70,28 @@ describe('extensionAuthLogic', () => {
 
         logic.actions.setUiHost('https://us.posthog.com')
         expect(logic.values.failure).toBeNull()
+    })
+
+    test('waits for the message with the result when the background cannot wait itself', async () => {
+        vi.mocked(connect).mockResolvedValue({ status: 'waiting' })
+        await expectLogic(logic, () => logic.actions.authenticate()).toFinishAllListeners()
+        expect(logic.values).toMatchObject({ authenticating: true })
+
+        const [[finish]] = vi.mocked(onSignInFinished).mock.calls.slice(-1)
+        finish({ status: 'signed-in' })
+        await expectLogic(logic).toFinishAllListeners()
+
+        expect(logic.values).toMatchObject({ authenticating: false, failure: null })
+        expect(fetchPanelContext).toHaveBeenCalledTimes(2)
+    })
+
+    test('shows nothing about a failed sign-in of another panel', async () => {
+        const [[finish]] = vi.mocked(onSignInFinished).mock.calls.slice(-1)
+        finish({ status: 'failed', reason: 'cancelled' })
+        await expectLogic(logic).toFinishAllListeners()
+
+        expect(logic.values.failure).toBeNull()
+        expect(toolbarPosthogJS.capture).not.toHaveBeenCalledWith('toolbar extension authenticated', expect.anything())
     })
 
     test('shows no failure of a sign-in to a host the person left', async () => {

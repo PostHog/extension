@@ -14,6 +14,7 @@ import { launchWithExtension } from './chromium.mjs'
 import { distDir, screenshotPath, startTest, step, pointAtMockPostHog } from './harness.mjs'
 import {
     asksAgainAfterSecond401,
+    asksNothingAboutUsageData,
     asksToConnect,
     comparesFlag,
     disconnects,
@@ -117,6 +118,7 @@ try {
     await loadsData(panel)
     await screenshot(website, 'website')
 
+    await asksNothingAboutUsageData(panel)
     await hidesTokens(panel, site)
     await refreshesExpiredToken(panel, postHog)
 

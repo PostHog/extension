@@ -1,8 +1,12 @@
-import type {
+import { extensionBrowser } from '~/browser/extensionApi'
+import {
     PanelContext,
-    PanelContextResult,
     PanelContextResponse,
+    PanelContextResult,
+    SIGN_IN_FINISHED_MESSAGE,
     SessionKey,
+    SignInFinished,
+    SignInFinishedMessage,
     SignInResponse,
 } from '~/messaging/backgroundMessages'
 
@@ -13,7 +17,8 @@ import {
     saveProjectName,
     setCurrentProject,
 } from './connectedProjects'
-import { authorizedFetch, endSession, signIn } from './session'
+import { type SignInResult, authorizedFetch, endSession, finishSignIn, signIn } from './session'
+import type { PendingSignIn } from './signInWindow'
 
 const REQUEST_TIMEOUT_MS = 5000
 
@@ -22,6 +27,18 @@ type Fields = Record<string, unknown>
 /** Signs in to the project the person picks on the consent screen, and shows that project in the panel. */
 export async function connectProject(uiHost: string): Promise<SignInResponse> {
     const result = await signIn(uiHost)
+    return result.status === 'waiting' ? result : await showSignedInProject(uiHost, result)
+}
+
+/** Reports to every open panel, because the one that asked can be closed by now. */
+export async function finishConnecting(signIn: PendingSignIn, callbackUrl: string | undefined): Promise<void> {
+    const response = await showSignedInProject(signIn.uiHost, await finishSignIn(signIn, callbackUrl))
+    await extensionBrowser.runtime
+        .sendMessage({ type: SIGN_IN_FINISHED_MESSAGE, response } satisfies SignInFinishedMessage)
+        .catch(() => undefined)
+}
+
+async function showSignedInProject(uiHost: string, result: SignInResult): Promise<SignInFinished> {
     if (result.status === 'failed') {
         return result
     }

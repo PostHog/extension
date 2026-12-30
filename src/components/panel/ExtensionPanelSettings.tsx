@@ -19,6 +19,7 @@ import { extensionPanelLogic } from '~/logics/panel/extensionPanelLogic'
 import { canonicalizeUiHost } from '~/shared/uiHost'
 
 import { ExtensionProjectSetting } from './ExtensionProjectSetting'
+import { UsageDataSetting } from './UsageDataSetting'
 
 const CLOUD_HOSTS = [
     { value: 'https://us.posthog.com', label: 'PostHog Cloud US' },
@@ -110,6 +111,7 @@ export function ExtensionPanelSettings(): JSX.Element {
                             </Button>
                         </div>
                     ) : null}
+                    <UsageDataSetting />
                 </div>
             ) : null}
         </div>

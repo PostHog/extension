@@ -48,6 +48,12 @@ jobs:
                   path: dist/firefox
                   if-no-files-found: error
                   retention-days: 14
+            - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              with:
+                  name: posthog-extension-safari
+                  path: dist/safari
+                  if-no-files-found: error
+                  retention-days: 14
 
     workflows:
         name: Check the workflows
@@ -100,3 +106,52 @@ jobs:
             - run: pnpm test:e2e:firefox
               env:
                   FIREFOX_VERSION: ${{ matrix.version }}
+
+    safari:
+        name: Test in Safari's engine (${{ matrix.os }})
+        runs-on: ${{ matrix.os }}
+        timeout-minutes: 20
+        strategy:
+            fail-fast: false
+            matrix:
+                # The test uses the system's WebKit, which stays older than the one inside an updated Safari.
+                # So the oldest system comes closest to the oldest Safari in the manifest.
+                os: [macos-15, macos-26]
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+            - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+            - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+              with:
+                  node-version-file: .nvmrc
+                  cache: pnpm
+            - run: pnpm install --frozen-lockfile
+
+            - name: Show the versions
+              run: |
+                  sw_vers
+                  /usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' /Applications/Safari.app/Contents/Info.plist
+
+            - run: pnpm test:e2e:safari
+
+    safari-app:
+        name: Package the Mac app
+        needs: check
+        runs-on: macos-26
+        timeout-minutes: 15
+        steps:
+            - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+              with:
+                  name: posthog-extension-safari
+                  path: extension
+
+            # Nothing is signed or published. The bundle ID is only for this check.
+            # Its last part must equal the app name, because the packager builds the app's own ID from that name.
+            - run: |
+                  xcrun safari-web-extension-packager extension \
+                      --project-location "$RUNNER_TEMP/safari" --app-name PostHog --bundle-identifier com.example.PostHog \
+                      --macos-only --copy-resources --no-open --no-prompt --force
+                  project=$(find "$RUNNER_TEMP/safari" -name '*.xcodeproj' -print -quit)
+                  xcodebuild -project "$project" -scheme PostHog -configuration Release \
+                      -derivedDataPath "$RUNNER_TEMP/derived" CODE_SIGNING_ALLOWED=NO -quiet build

@@ -1,4 +1,6 @@
+import type { SiteAccess } from '~/browser/siteAccess'
 import { checkUrlIsAuthorized } from '~/lib/components/AuthorizedUrlList/authorizedUrlMatching'
+import { LOOPBACK_HOSTNAMES } from '~/lib/utils/loopback'
 import type { PanelContextResult } from '~/messaging/backgroundMessages'
 
 export type UnsupportedPageReason = 'browser-page' | 'insecure-page' | 'extension-store'
@@ -10,8 +12,10 @@ export type ExtensionPanelState =
     | { kind: 'not-connected' }
     /** This PostHog version is too old for the extension. */
     | { kind: 'unsupported-posthog' }
+    | { kind: 'site-permission-needed' }
     | { kind: 'no-toolbar-access' }
-    | { kind: 'unauthorized-url'; origin: string }
+    /** The origin is null when the browser hides it, because the extension has no access to that site. */
+    | { kind: 'unauthorized-url'; origin: string | null }
     /** The PostHog app itself, when the project doesn't list it as an authorized URL. */
     | { kind: 'posthog-app' }
     | { kind: 'error' }
@@ -25,12 +29,12 @@ export interface ExtensionPanelInputs {
     hostPermission: boolean | null
     /** What PostHog says about the current project, `null` while it loads. */
     context: PanelContextResult | null
+    /** `null` while the permission check is pending. */
+    siteAccess: SiteAccess | null
 }
 
 // Browsers block every extension from scripting their own extension store.
 const EXTENSION_STORE_HOSTNAMES = new Set(['chromewebstore.google.com', 'chrome.google.com', 'addons.mozilla.org'])
-
-const LOOPBACK_HOSTNAMES = new Set(['localhost', '127.0.0.1', '[::1]'])
 
 /** PostHog authorizes http(s) sites only, and plain http only on loopback hosts. */
 function unsupportedPageReason(tabUrl: string | null): UnsupportedPageReason | null {
@@ -66,6 +70,7 @@ export function getExtensionPanelState({
     uiHost,
     hostPermission,
     context,
+    siteAccess,
 }: ExtensionPanelInputs): ExtensionPanelState {
     if (tabUrl === undefined || hostPermission === null) {
         return { kind: 'checking' }
@@ -87,7 +92,20 @@ export function getExtensionPanelState({
         case 'error':
             return { kind: 'error' }
         case 'connected':
-            return getPageState(tabUrl, uiHost, context.context.authorizedUrls)
+            return tabUrl || siteAccess?.status === 'every-site'
+                ? getPageState(tabUrl, uiHost, context.context.authorizedUrls)
+                : getHiddenPageState(siteAccess?.status)
+    }
+}
+
+function getHiddenPageState(status: 'granted' | 'missing' | undefined): ExtensionPanelState {
+    switch (status) {
+        case undefined:
+            return { kind: 'checking' }
+        case 'missing':
+            return { kind: 'site-permission-needed' }
+        case 'granted':
+            return { kind: 'unauthorized-url', origin: null }
     }
 }
 

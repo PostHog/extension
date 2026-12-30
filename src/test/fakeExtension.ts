@@ -13,7 +13,24 @@ const TEST_UI_HOST = 'http://localhost'
 
 type StorageArea = ReturnType<typeof fakeStorageArea>
 
-function fakeStorageArea(): {
+export interface FakeEvent<Args extends unknown[]> {
+    addListener: (listener: (...args: Args) => void) => void
+    removeListener: (listener: (...args: Args) => void) => void
+    emit: (...args: Args) => void
+    listeners: Set<(...args: Args) => void>
+}
+
+export function fakeEvent<Args extends unknown[]>(): FakeEvent<Args> {
+    const listeners = new Set<(...args: Args) => void>()
+    return {
+        addListener: (listener) => void listeners.add(listener),
+        removeListener: (listener) => void listeners.delete(listener),
+        emit: (...args) => listeners.forEach((listener) => listener(...args)),
+        listeners,
+    }
+}
+
+export function fakeStorageArea(): {
     contents: Record<string, unknown>
     get: (key: string) => Promise<Record<string, unknown>>
     set: (items: Record<string, unknown>) => Promise<void>
@@ -88,6 +105,7 @@ export function installFakeExtension(): FakeExtension {
         sidePanel: {},
         storage,
         identity,
+        permissions: { contains: async () => true },
         runtime: {
             id: 'extension-id',
             onInstalled,

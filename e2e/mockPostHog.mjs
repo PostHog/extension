@@ -164,6 +164,9 @@ export async function startMockPostHog(
             void issueToken(request, response)
         } else if (url.pathname === '/oauth/revoke/') {
             void revokeToken(request, response)
+        } else if (url.pathname === '/signed-in') {
+            // The page where a sign-in ends in Safari. The other browsers have an address of their own for that.
+            response.end('You can close this window.')
         } else if (url.pathname.startsWith('/api/projects/')) {
             void answerApi(request, url, response)
         } else {
@@ -185,7 +188,7 @@ const contextFor = (websiteOrigin) => ({
     user: { distinct_id: 'user-distinct-id' },
     organization: { id: '00000000-0000-4000-8000-000000000001', name: 'Example Inc.' },
     project: { id: PROJECT_ID, name: 'Example site' },
-    authorized_urls: [websiteOrigin],
+    authorized_urls: [websiteOrigin, 'https://*example.org'],
     data_attributes: ['data-attr'],
     entitlements: { toolbar_heatmaps: true },
 })

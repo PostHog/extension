@@ -17,9 +17,45 @@ export interface WidthCapture {
     blob: Blob
 }
 
+const NO_SCRIPTS = 'allow-same-origin'
+
+/** Safari also stops our own listeners in a document without scripts, so waiting for one of its images never ends. */
+function runsOurListeners(doc: Document): boolean {
+    let hasRun = false
+    const target = doc.createElement('i')
+    target.addEventListener('test', () => (hasRun = true), { once: true })
+    target.dispatchEvent(new Event('test'))
+
+    return hasRun
+}
+
+/** Keeps the page's own code from running again in a copy that allows scripts. The `<script>` tags are gone already. */
+function removePageCode(root: Element): void {
+    for (const element of [root, ...root.querySelectorAll('*')]) {
+        for (const name of element.getAttributeNames()) {
+            if (name.toLowerCase().startsWith('on')) {
+                element.removeAttribute(name)
+            }
+        }
+    }
+
+    root.querySelectorAll('iframe').forEach((frame) => frame.setAttribute('sandbox', NO_SCRIPTS))
+    root.querySelectorAll('object, embed').forEach((plugin) => plugin.remove())
+}
+
 async function buildReflowIframe(width: number): Promise<HTMLIFrameElement> {
+    const iframe = await openReflowIframe(width, NO_SCRIPTS)
+    if (!iframe.contentDocument || runsOurListeners(iframe.contentDocument)) {
+        return iframe
+    }
+
+    iframe.remove()
+    return await openReflowIframe(width, `${NO_SCRIPTS} allow-scripts`)
+}
+
+async function openReflowIframe(width: number, sandbox: string): Promise<HTMLIFrameElement> {
     const iframe = document.createElement('iframe')
-    iframe.setAttribute('sandbox', 'allow-same-origin')
+    iframe.setAttribute('sandbox', sandbox)
     iframe.setAttribute('aria-hidden', 'true')
     iframe.setAttribute('tabindex', '-1')
     iframe.style.cssText = `position:fixed;top:0;left:-100000px;width:${width}px;height:${window.innerHeight}px;border:0;`
@@ -43,6 +79,8 @@ function populateIframe(iframe: HTMLIFrameElement): void {
     importedHtml.querySelectorAll('script, noscript').forEach((node) => node.remove())
     importedHtml.querySelectorAll(`[${TOOLBAR_ROOT_ATTRIBUTE}]`).forEach((node) => node.remove())
 
+    removePageCode(importedHtml)
+
     let head = importedHtml.querySelector('head')
     if (!head) {
         head = doc.createElement('head')
@@ -53,7 +91,13 @@ function populateIframe(iframe: HTMLIFrameElement): void {
     base.href = document.baseURI
     head.insertBefore(base, head.firstChild)
 
-    doc.replaceChild(importedHtml, doc.documentElement)
+    // Safari shows nothing in a document whose root element was replaced, so the root stays.
+    const root = doc.documentElement
+    for (const { name, value } of importedHtml.attributes) {
+        root.setAttribute(name, value)
+    }
+
+    root.replaceChildren(...importedHtml.childNodes)
 
     copyCanvases(doc)
 }

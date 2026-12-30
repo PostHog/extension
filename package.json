@@ -20,9 +20,10 @@
         "format:check": "oxfmt --check",
         "check:package": "node scripts/check-package.mjs",
         "test": "vitest run",
-        "test:e2e": "pnpm test:e2e:chrome && pnpm test:e2e:firefox",
+        "test:e2e": "pnpm test:e2e:chrome && pnpm test:e2e:firefox && pnpm test:e2e:safari",
         "test:e2e:chrome": "node e2e/chrome.mjs",
         "test:e2e:firefox": "node e2e/firefox.mjs",
+        "test:e2e:safari": "node e2e/safari.mjs",
         "store-listing": "node store-listing/generate/index.mjs"
     },
     "dependencies": {
@@ -90,7 +91,8 @@
     },
     "browserslist": [
         "chrome >= 116",
-        "firefox >= 140"
+        "firefox >= 140",
+        "safari >= 18.4"
     ],
     "packageManager": "pnpm@12.27.0"
 }

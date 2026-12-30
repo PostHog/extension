@@ -21,10 +21,10 @@ export const FIREFOX_ADDON_ID = 'extension@posthog.com'
 
 /**
  * @param {string} version
- * @param {'chrome' | 'firefox'} browser
+ * @param {'chrome' | 'firefox' | 'safari'} browser
  */
 export function buildManifest(version, browser) {
-    return { ...sharedManifest(version), ...(browser === 'firefox' ? FIREFOX_MANIFEST : CHROME_MANIFEST) }
+    return { ...sharedManifest(version), ...BROWSER_MANIFESTS[browser] }
 }
 
 /** @param {string} version */
@@ -39,17 +39,24 @@ function sharedManifest(version) {
             default_title: 'Open PostHog',
             default_icon: ICONS,
         },
-        // Every site, because the panel follows the active tab without a click on the extension button, which
-        // `activeTab` needs.
-        host_permissions: EVERY_SITE,
         web_accessible_resources: [{ resources: ['content.css', 'assets/*'], matches: EVERY_SITE }],
     }
 }
 
-const PERMISSIONS = ['identity', 'scripting', 'storage']
+const PERMISSIONS = ['scripting', 'storage']
+
+// For Firefox, which has no service worker for extensions, and Safari, which can run either. Their default policy also
+// upgrades every request to HTTPS, which breaks a self-hosted PostHog on plain HTTP.
+const BACKGROUND_PAGE = {
+    background: { scripts: ['background.js'] },
+    content_security_policy: { extension_pages: "script-src 'self'" },
+}
 
 const CHROME_MANIFEST = {
-    permissions: [...PERMISSIONS, 'sidePanel'],
+    // Every site, because the panel follows the active tab without a click on the extension button, which `activeTab`
+    // needs.
+    host_permissions: EVERY_SITE,
+    permissions: ['identity', ...PERMISSIONS, 'sidePanel'],
     side_panel: { default_path: 'panel.html' },
     // The PostHog app asks whether the extension is installed, and asks it to open an authorized URL. Only the cloud
     // app hosts, because a sender also sets the extension's PostHog host.
@@ -59,21 +66,21 @@ const CHROME_MANIFEST = {
     // The first release that keeps the service worker alive while the sign-in window is open, and that opens the
     // panel from the toolbar button.
     minimum_chrome_version: '116',
-    // Chrome runs the background script only in a service worker, which Firefox doesn't have for extensions.
+    // Chrome runs a background script only in a service worker.
     background: { service_worker: 'background.js' },
 }
 
 const FIREFOX_MANIFEST = {
-    permissions: PERMISSIONS,
+    ...BACKGROUND_PAGE,
+    // Every site, for the same reason as in Chrome.
+    host_permissions: EVERY_SITE,
+    permissions: ['identity', ...PERMISSIONS],
     sidebar_action: {
         default_panel: 'panel.html',
         default_title: 'PostHog',
         default_icon: ICONS,
         open_at_install: false,
     },
-    background: { scripts: ['background.js'] },
-    // Firefox's default policy also upgrades every request to HTTPS, which breaks a self-hosted PostHog on plain HTTP.
-    content_security_policy: { extension_pages: "script-src 'self'" },
     browser_specific_settings: {
         gecko: {
             id: FIREFOX_ADDON_ID,
@@ -87,3 +94,17 @@ const FIREFOX_MANIFEST = {
         },
     },
 }
+
+const SAFARI_MANIFEST = {
+    ...BACKGROUND_PAGE,
+    permissions: PERMISSIONS,
+    // Safari starts without access to any site. The panel asks for PostHog and for the project's authorized URLs, never for
+    // all of them.
+    optional_host_permissions: EVERY_SITE,
+    browser_specific_settings: {
+        // The first release that loads an extension folder without Xcode, which is how a build gets tested.
+        safari: { strict_min_version: '18.4' },
+    },
+}
+
+const BROWSER_MANIFESTS = { chrome: CHROME_MANIFEST, firefox: FIREFOX_MANIFEST, safari: SAFARI_MANIFEST }

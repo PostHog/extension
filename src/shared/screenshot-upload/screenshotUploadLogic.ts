@@ -19,7 +19,7 @@ export interface screenshotUploadLogicValues {
     eventName: string
     isModalOpen: boolean
     isTakingScreenshot: boolean
-    previewUrl: string | null
+    screenshot: Blob | null
     selectedDefinition: EventDefinition | null
     uploadResult: {
         success: boolean
@@ -31,8 +31,8 @@ export interface screenshotUploadLogicActions {
     closeModal: () => {
         value: true
     }
-    openModal: (previewUrl: string) => {
-        previewUrl: string
+    openModal: (screenshot: Blob) => {
+        screenshot: Blob
     }
     searchEvents: ({ query }: { query: string }) => {
         query: string
@@ -103,7 +103,7 @@ export const screenshotUploadLogic = kea<screenshotUploadLogicType>([
         selectEvent: (definition: EventDefinition) => ({ definition }),
         takeScreenshot: true,
         takeScreenshotFailure: (error: string) => ({ error }),
-        openModal: (previewUrl: string) => ({ previewUrl }),
+        openModal: (screenshot: Blob) => ({ screenshot }),
         closeModal: true,
     }),
 
@@ -113,7 +113,7 @@ export const screenshotUploadLogic = kea<screenshotUploadLogicType>([
             { takeScreenshot: () => true, openModal: () => false, takeScreenshotFailure: () => false },
         ],
         isModalOpen: [false, { openModal: () => true, closeModal: () => false }],
-        previewUrl: [null as string | null, { openModal: (_, { previewUrl }) => previewUrl, closeModal: () => null }],
+        screenshot: [null as Blob | null, { openModal: (_, { screenshot }) => screenshot, closeModal: () => null }],
         eventName: [
             '',
             {
@@ -159,18 +159,12 @@ export const screenshotUploadLogic = kea<screenshotUploadLogicType>([
             null as null | { success: boolean },
             {
                 submitUpload: async (_, breakpoint) => {
-                    const { previewUrl, selectedDefinition } = screenshotUploadLogic.values
-                    if (!previewUrl || !selectedDefinition) {
+                    const { screenshot, selectedDefinition } = screenshotUploadLogic.values
+                    if (!screenshot || !selectedDefinition) {
                         throw new Error('Please select an event')
                     }
 
-                    const previewResponse = await fetch(previewUrl)
-                    if (!previewResponse.ok) {
-                        throw new ToolbarRequestError('Failed to read screenshot preview', previewResponse.status)
-                    }
-
-                    const blob = await previewResponse.blob()
-                    const { mediaId } = await uploadScreenshot(blob)
+                    const { mediaId } = await uploadScreenshot(screenshot)
                     breakpoint()
 
                     // Tagged throw drives submitUploadFailure (which surfaces the toast)
@@ -193,22 +187,16 @@ export const screenshotUploadLogic = kea<screenshotUploadLogicType>([
         ],
     }),
 
-    listeners(({ actions, props, values }) => ({
+    listeners(({ actions, props }) => ({
         takeScreenshot: async () => {
             try {
-                const blob = await captureElementScreenshot(document.documentElement)
-                actions.openModal(URL.createObjectURL(blob))
+                actions.openModal(await captureElementScreenshot(document.documentElement))
             } catch (error) {
                 actions.takeScreenshotFailure(error instanceof Error ? error.message : String(error))
             }
         },
         takeScreenshotFailure: ({ error }) => {
             toast.error({ title: `Failed to take screenshot: ${error}` })
-        },
-        closeModal: () => {
-            if (values.previewUrl) {
-                URL.revokeObjectURL(values.previewUrl)
-            }
         },
         setEventName: ({ name }) => {
             actions.searchEvents({ query: name })

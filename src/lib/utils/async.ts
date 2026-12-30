@@ -19,6 +19,16 @@ export function delay(ms: number, signal?: AbortSignal): Promise<void> {
     })
 }
 
+/** Returns a function that runs its tasks one after another, for changes that read a value and then write it. */
+export function createQueue(): <T>(task: () => Promise<T>) => Promise<T> {
+    let last: Promise<unknown> = Promise.resolve()
+    return (task) => {
+        const result = last.then(task)
+        last = result.catch(() => undefined)
+        return result
+    }
+}
+
 export interface RetryOptions {
     /** Maximum number of attempts before giving up. Defaults to 3. */
     maxAttempts?: number

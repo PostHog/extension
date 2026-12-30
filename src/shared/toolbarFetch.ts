@@ -2,6 +2,7 @@ import { combineUrl, encodeParams } from 'kea-router'
 
 import { sendApiRequest } from '~/browser/backgroundClient'
 import { ToolbarRouteScope, toolbarScopedPath } from '~/lib/toolbar/toolbarProject'
+import { readAsDataUrl } from '~/lib/utils/readAsDataUrl'
 import type { ApiRequestBody, FormField } from '~/messaging/backgroundMessages'
 
 import { toolbarConfigLogic } from './toolbarConfigLogic'
@@ -14,12 +15,7 @@ export function toolbarApiPath(scope: ToolbarRouteScope, path: string): string |
 }
 
 async function toBase64(file: Blob): Promise<string> {
-    const dataUrl = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader()
-        reader.onload = () => resolve(reader.result as string)
-        reader.onerror = () => reject(reader.error)
-        reader.readAsDataURL(file)
-    })
+    const dataUrl = await readAsDataUrl(file)
     return dataUrl.slice(dataUrl.indexOf(',') + 1)
 }
 

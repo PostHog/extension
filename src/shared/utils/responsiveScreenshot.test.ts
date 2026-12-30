@@ -53,6 +53,25 @@ describe('captureResponsiveScreenshots', () => {
         })
     })
 
+    it('copies the look of the page, and none of its code', async () => {
+        document.documentElement.className = 'dark'
+        document.body.innerHTML = '<p onclick="track()">Pricing</p><iframe></iframe><script>track()</script>'
+        const copies: string[] = []
+        ;(captureElementScreenshot as Mock).mockImplementation((root: HTMLElement) => {
+            copies.push(root.outerHTML)
+            return Promise.resolve(new Blob())
+        })
+
+        const promise = captureResponsiveScreenshots([320])
+        await vi.runAllTimersAsync()
+        await promise
+        document.documentElement.removeAttribute('class')
+
+        expect(copies).toEqual([expect.stringMatching(/^<html[^>]* class="dark"/)])
+        expect(copies[0]).toContain('<p>Pricing</p><iframe sandbox="allow-same-origin"></iframe>')
+        expect(copies[0]).not.toContain('track()')
+    })
+
     it('waits for a stalled image once and leaves it blank at every width', async () => {
         const image = document.createElement('img')
         image.src = 'https://example.com/stalled.png'

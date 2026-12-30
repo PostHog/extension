@@ -1,4 +1,8 @@
+import type { SiteAccess } from '~/browser/siteAccess'
+
 import { ExtensionPanelInputs, getExtensionPanelState, openableAuthorizedUrls } from './extensionPanelState'
+
+const siteAccess = (status: SiteAccess['status']): SiteAccess => ({ status, patterns: [], uncoveredUrls: [] })
 
 const connected = (...authorizedUrls: string[]): ExtensionPanelInputs['context'] => ({
     status: 'connected',
@@ -16,6 +20,7 @@ const READY_INPUTS: ExtensionPanelInputs = {
     uiHost: 'https://us.posthog.com',
     hostPermission: true,
     context: connected('https://example.com'),
+    siteAccess: siteAccess('every-site'),
 }
 
 describe('extensionPanelState', () => {
@@ -66,6 +71,17 @@ describe('extensionPanelState', () => {
             ['an older PostHog', { context: { status: 'unsupported' } }, { kind: 'unsupported-posthog' }],
             ['a refused project', { context: { status: 'denied' } }, { kind: 'no-toolbar-access' }],
             ['a failed request', { context: { status: 'error' } }, { kind: 'error' }],
+            ['a hidden page before the check', { tabUrl: null, siteAccess: null }, { kind: 'checking' }],
+            [
+                'a hidden page without access to the websites',
+                { tabUrl: null, siteAccess: siteAccess('missing') },
+                { kind: 'site-permission-needed' },
+            ],
+            [
+                'a hidden page next to allowed websites',
+                { tabUrl: null, siteAccess: siteAccess('granted') },
+                { kind: 'unauthorized-url', origin: null },
+            ],
             [
                 'page not in authorized URLs',
                 { context: connected('https://example.co') },
