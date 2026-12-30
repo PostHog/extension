@@ -275,8 +275,8 @@ importers:
         specifier: 18.3.1
         version: 18.3.1(react@18.3.1)
       tailwind-merge:
-        specifier: ^2.6.2
-        version: 2.6.2
+        specifier: ^3.7.3
+        version: 3.7.3
       tailwindcss:
         specifier: 4.3.5
         version: 4.3.5
@@ -4005,6 +4005,9 @@ packages:
   tailwind-merge@2.6.2:
     resolution: {integrity: sha512-o2TX9QB8K2cfaJYgMwv96uAUQK5SqpRJHD2vGDK5nyF/tk9PQTZFpwgsDsySQjlIbYdZ6ZDkk5W+bSuWSe92AA==}
 
+  tailwind-merge@3.7.3:
+    resolution: {integrity: sha512-mso1nJGehpi+6B8vjy21KqSBRiH07O2gTohSaf7TjbNTYRtT8CHqKJ+6IykDEhfE8e1UpKX7Cx5WjL3QI7jbrQ==}
+
   tailwindcss-scroll-mask@0.0.5:
     resolution: {integrity: sha512-qNfg7/fdTKN2Pf7aOHJs+mahw5s4vmyiIqmNA5YDjTPJZ1i1npi59DhfiQ+qSbAt6CbzWfdd/RB3PDLDYyDGGg==}
     peerDependencies:
@@ -7575,6 +7578,8 @@ snapshots:
   sync-message-port@1.2.0: {}
 
   tailwind-merge@2.6.2: {}
+
+  tailwind-merge@3.7.3: {}
 
   tailwindcss-scroll-mask@0.0.5(tailwindcss@4.3.5):
     dependencies:
