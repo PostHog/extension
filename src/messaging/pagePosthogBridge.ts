@@ -7,7 +7,7 @@ import {
     PageAgentRequestMessage,
     isPageAgentReplyMessage,
 } from './pageAgentProtocol'
-import type { PageAnalyticsInfo, PageDebugInfo, PageFeatureFlagsSnapshot } from './pageToolbarBridge'
+import type { PageAnalyticsInfo, PageDebugInfo, PageFeatureFlagsSnapshot } from './pageProtocol'
 
 export interface PageFlagMutationStatus {
     pending: boolean
@@ -85,7 +85,7 @@ export function onPagePosthogAppeared(handler: () => void): void {
 }
 
 /**
- * Stands in for the page's posthog-js in the content script. The toolbar's logics read posthog-js synchronously, so
+ * Stands in for the page's posthog-js in the content script. The tools' logics read posthog-js synchronously, so
  * this keeps a copy of the page's flag state and updates it as soon as it sends a change, before the page agent answers.
  */
 export class PagePosthogBridge {
@@ -97,7 +97,7 @@ export class PagePosthogBridge {
     private debugInfoRequests = new Map<number, (info: PageDebugInfo | null) => void>()
     private mutationStatus: PageFlagMutationStatus = { pending: false, error: null, revision: 0 }
     private removeListener: () => void
-    /** The parts of posthog-js that the toolbar's logics read. */
+    /** The parts of posthog-js that the tools' logics read. */
     readonly posthog: PostHog
 
     constructor(

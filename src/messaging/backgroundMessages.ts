@@ -1,5 +1,5 @@
-import type { ToolbarProject } from '~/lib/toolbar/toolbarProject'
-import type { ToolbarEntitlements } from '~/types'
+import type { Project } from '~/lib/project'
+import type { Entitlements } from '~/types'
 
 // Messages to the background service worker, which holds the OAuth tokens and makes every request that needs one.
 // No message or answer carries a token.
@@ -25,7 +25,7 @@ export interface TabBinding {
     tabId: number
     origin: string
     uiHost: string
-    project: ToolbarProject
+    project: Project
 }
 
 export type PanelMessage =
@@ -47,10 +47,10 @@ export interface ConnectedProject {
 /** What the panel needs to know about the project it shows. */
 export interface PanelContext {
     distinctId: string | null
-    project: ToolbarProject & { name: string }
+    project: Project & { name: string }
     authorizedUrls: string[]
     dataAttributes: string[]
-    entitlements: ToolbarEntitlements
+    entitlements: Entitlements
 }
 
 export type PanelContextResult =

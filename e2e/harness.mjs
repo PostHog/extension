@@ -167,7 +167,7 @@ export function scriptedPanel(evaluate) {
                 `${name} shows`
             ),
         chooseProject: async (name) => {
-            await press('[data-attr="toolbar-extension-project"]')
+            await press('[data-attr="project"]')
             // The list ignores a press right after it opens.
             await sleep(500)
             await press('[role="option"]', name)

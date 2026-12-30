@@ -89,7 +89,7 @@ try {
         waitForText: async (text) => await page.getByText(text).first().waitFor(),
         click: async (name) => await find(name).click(),
         chooseProject: async (name) => {
-            await find('toolbar-extension-project').click()
+            await find('project').click()
             await screenshot(page, 'projects')
             await page.getByRole('option', { name }).click()
         },
@@ -108,11 +108,11 @@ try {
     await asksToConnect(panel, postHog)
     await refusesTwoProjects(panel, postHog)
     await signsIn(panel, postHog, {
-        waitForConnected: async () => await panel.waitForShown('toolbar-extension-mode-actions'),
+        waitForConnected: async () => await panel.waitForShown('mode-actions'),
     })
 
     await step('the page tools start on the page', async () => {
-        await website.locator('#__POSTHOG_TOOLBAR_EXTENSION__').waitFor({ state: 'attached' })
+        await website.locator('#__POSTHOG_EXTENSION__').waitFor({ state: 'attached' })
     })
 
     await loadsData(panel)

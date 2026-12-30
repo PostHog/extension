@@ -6,7 +6,7 @@ import { createQueue } from '~/lib/utils/async'
 
 import { type AuthorizationRequest, isCallbackFor } from './oauth'
 
-// pinned: session storage key that the background page reads again after it restarts
+// Don't rename: a background page that restarts after an update reads this key to finish a sign-in.
 const PENDING_KEY = 'posthogPendingSignIn'
 
 const WINDOW_SIZE = { width: 520, height: 720 }

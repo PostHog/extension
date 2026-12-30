@@ -4,7 +4,7 @@ import { readPrivate, writePrivate } from './privateStorage'
 // Firefox's name for usage events. The manifest asks for it as optional.
 const USAGE_DATA = 'technicalAndInteraction'
 
-// pinned: private storage key of the answer the person gave in the panel
+// Don't rename: a new key loses the answer that the person gave in the panel.
 const ANSWER_KEY = 'posthogUsageDataAllowed'
 
 /**

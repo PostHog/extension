@@ -413,7 +413,7 @@ jobs:
                   for browser in chrome firefox; do
                       manifest_version=$(jq -r '.version' "dist/$browser/manifest.json")
                       if [ "$manifest_version" != "$NEW_VERSION" ] ||
-                          [ ! -f "dist/posthog-toolbar-$browser-$NEW_VERSION.zip" ]; then
+                          [ ! -f "dist/posthog-extension-$browser-$NEW_VERSION.zip" ]; then
                           echo "::error::The $browser build has version $manifest_version, not $NEW_VERSION"
                           exit 1
                       fi
@@ -421,13 +421,13 @@ jobs:
 
             # Mozilla's reviewers build the extension from this archive and compare the result with the package.
             - name: Pack the source for Mozilla
-              run: git archive --format=zip --output="dist/posthog-toolbar-source-$NEW_VERSION.zip" HEAD
+              run: git archive --format=zip --output="dist/posthog-extension-source-$NEW_VERSION.zip" HEAD
 
             - name: Upload the packages
               uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
               with:
                   name: posthog-extension-${{ env.NEW_VERSION }}
-                  path: dist/posthog-toolbar-*-${{ env.NEW_VERSION }}.zip
+                  path: dist/posthog-extension-*-${{ env.NEW_VERSION }}.zip
                   if-no-files-found: error
                   retention-days: 90
 
@@ -478,7 +478,7 @@ jobs:
               env:
                   ZIP_DIR: ${{ steps.package.outputs.download-path }}
               run: |
-                  zip_file="$ZIP_DIR/posthog-toolbar-chrome-$NEW_VERSION.zip"
+                  zip_file="$ZIP_DIR/posthog-extension-chrome-$NEW_VERSION.zip"
                   if [ ! -f "$zip_file" ]; then
                       echo "::error::The build artifact has no $zip_file"
                       exit 1
@@ -644,8 +644,8 @@ jobs:
                   ZIP_DIR: ${{ steps.packages.outputs.download-path }}
               run: |
                   node scripts/publish-firefox.mjs "$NEW_VERSION" \
-                      "$ZIP_DIR/posthog-toolbar-firefox-$NEW_VERSION.zip" \
-                      "$ZIP_DIR/posthog-toolbar-source-$NEW_VERSION.zip"
+                      "$ZIP_DIR/posthog-extension-firefox-$NEW_VERSION.zip" \
+                      "$ZIP_DIR/posthog-extension-source-$NEW_VERSION.zip"
 
     # A separate job, so the Slack action never runs beside the publishing credentials.
     notify-published:

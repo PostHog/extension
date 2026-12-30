@@ -21,7 +21,7 @@ if (!fs.existsSync(path.join(extensionDir, 'panel.html'))) {
 const byDataAttr = (name) => `[data-attr="${name}"]`
 
 async function openTool(panel, mode) {
-    await panel.locator(byDataAttr(`toolbar-extension-mode-${mode}`)).click()
+    await panel.locator(byDataAttr(`mode-${mode}`)).click()
     // Keeps the hover style of the click out of the picture.
     await panel.mouse.move(200, 745)
 }
@@ -33,7 +33,7 @@ const SHOTS = {
     },
     events: async ({ site, panel }) => {
         await openTool(panel, 'events')
-        await panel.locator(byDataAttr('toolbar-extension-events-search')).waitFor()
+        await panel.locator(byDataAttr('events-search')).waitFor()
         const events = [
             ['destination_searched', { destination: 'Adirondacks' }],
             ['trip_dates_selected', { nights: 3 }],

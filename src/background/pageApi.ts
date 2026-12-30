@@ -1,5 +1,5 @@
 import { extensionBrowser } from '~/browser/extensionApi'
-import type { ToolbarProject, ToolbarRouteScope } from '~/lib/toolbar/toolbarProject'
+import type { Project, ApiRouteScope } from '~/lib/project'
 import type { ApiRequest, ApiRequestBody, ApiResponse, TabBinding } from '~/messaging/backgroundMessages'
 
 import { authorizedFetch } from './session'
@@ -23,7 +23,7 @@ async function getBinding(tabId: number): Promise<TabBinding | null> {
 }
 
 /** Every request the page tools make. `:id` stands for a number. */
-const ALLOWED_ROUTES: { method: string; scope: ToolbarRouteScope; path: string }[] = [
+const ALLOWED_ROUTES: { method: string; scope: ApiRouteScope; path: string }[] = [
     { method: 'GET', scope: 'project', path: 'actions/' },
     { method: 'POST', scope: 'project', path: 'actions/' },
     { method: 'PATCH', scope: 'project', path: 'actions/:id/' },
@@ -46,7 +46,7 @@ const ALLOWED_ROUTES: { method: string; scope: ToolbarRouteScope; path: string }
 export function resolveApiUrl(
     { method, path }: Pick<ApiRequest, 'method' | 'path'>,
     uiHost: string,
-    project: ToolbarProject
+    project: Project
 ): URL | null {
     let url: URL
     try {

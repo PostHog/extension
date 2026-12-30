@@ -1,0 +1,529 @@
+import { querySelectorAllDeep } from 'query-selector-shadow-dom'
+import { CSSProperties } from 'react'
+
+import { logger } from '~/lib/logger'
+import { captureException } from '~/lib/thisPosthog'
+import { CLICK_TARGETS, CLICK_TARGET_SELECTOR, TAGS_TO_IGNORE } from '~/lib/utils/actions'
+import { finder } from '~/lib/vendor/finder'
+import { ActionStepForm } from '~/tools/actions/types'
+import { ActionStepType } from '~/types'
+
+import { ElementRect } from './types'
+
+// The content script draws its overlay in this host.
+export const OVERLAY_ID = '__POSTHOG_EXTENSION__'
+// The overlay's root has it, so it doesn't count as page content.
+// Toolbar naming exception: after an update, this attribute finds the overlay that the version before it left on the page.
+export const OVERLAY_ROOT_ATTRIBUTE = 'data-posthog-toolbar-root'
+
+export function isOverlayRootElement(element: Element): boolean {
+    return element.hasAttribute(OVERLAY_ROOT_ATTRIBUTE)
+}
+
+/** True for an overlay root and everything inside it, shadow DOM included. */
+export function isInOverlayRoot(element: HTMLElement): boolean {
+    for (let current: HTMLElement | null = element; current; current = getParent(current)) {
+        if (isOverlayRootElement(current)) {
+            return true
+        }
+    }
+
+    return false
+}
+
+const elementToQueryCache = new WeakMap<HTMLElement, string | undefined>()
+function getSafeText(el: HTMLElement): string {
+    if (!el.childNodes || !el.childNodes.length) {
+        return ''
+    }
+
+    let elText = ''
+    el.childNodes.forEach((child) => {
+        if (child.nodeType !== 3 || !child.textContent) {
+            return
+        }
+
+        elText += child.textContent
+            .trim()
+            .replace(/[\r\n]/g, ' ')
+            .replace(/[ ]+/g, ' ') // normalize whitespace
+            .substring(0, 255)
+    })
+    return elText
+}
+
+export function elementToQuery(element: HTMLElement, dataAttributes: string[]): string | undefined {
+    if (!element) {
+        return
+    }
+
+    if (elementToQueryCache.has(element)) {
+        return elementToQueryCache.get(element)
+    }
+
+    const result = computeElementQuery(element, dataAttributes)
+    elementToQueryCache.set(element, result)
+    return result
+}
+
+function computeElementQuery(element: HTMLElement, dataAttributes: string[]): string | undefined {
+    for (const { name, value } of Array.from(element.attributes)) {
+        if (!dataAttributes.includes(name)) {
+            continue
+        }
+
+        const escapedSelector = `[${CSS.escape(name)}="${CSS.escape(value)}"]`
+        const unescapedSelector = `[${name}="${value}"]`
+
+        if (querySelectorAllDeep(escapedSelector).length === 1) {
+            // if we return the _valid_ escaped CSS,
+            // the action matching in PostHog might not match it
+            // because it's not really CSS matching
+            return unescapedSelector
+        }
+    }
+
+    try {
+        const foundSelector = finder(element, {
+            tagName: (name) => !TAGS_TO_IGNORE.includes(name),
+            // include several selectors e.g. prefer .project-homepage > .project-header > .project-title over .project-title
+            seedMinLength: 5,
+            attr: (name, value) => {
+                // preference to data attributes if they exist
+                // that aren't in the PostHog preferred list - they were returned early above
+                return name.startsWith('data-') && value.length < 100 && !containsUnstableGeneratedId(value)
+            },
+            // the combination guard tripped and cut the candidate search short -
+            // the selector may degrade to a brittle positional path - record host
+            // and depth so we can see how often and where pathological DOMs hit this
+            onCombinationsCapped: ({ levels }) =>
+                logger.warn('element_selector', 'finder hit maxCombinations cap, candidate search truncated', {
+                    host: window.location.host,
+                    levels,
+                }),
+        })
+        return unescapeCssSelector(foundSelector)
+    } catch (error) {
+        logger.warn('element_selector', 'Error while trying to find a selector for element')
+        captureException(error, 'element_selector_computation')
+        return undefined
+    }
+}
+
+export function elementToActionStep(element: HTMLElement, dataAttributes: string[]): ActionStepType {
+    const query = elementToQuery(element, dataAttributes)
+
+    return {
+        event: '$autocapture',
+        href: element.getAttribute('href') || '',
+        text: getSafeText(element) || '',
+        selector: query || '',
+        url: window.location.protocol + '//' + window.location.host + window.location.pathname,
+        url_matching: 'exact',
+    }
+}
+
+function hasCursorPointer(element: HTMLElement): boolean {
+    return window.getComputedStyle(element)?.getPropertyValue('cursor') === 'pointer'
+}
+
+export function getParent(element: HTMLElement): HTMLElement | null {
+    const parent = element.parentNode
+    // 11 = DOCUMENT_FRAGMENT_NODE
+    if (parent?.nodeType === window.Node.DOCUMENT_FRAGMENT_NODE) {
+        return (parent as ShadowRoot).host as HTMLElement
+    }
+
+    if (parent?.nodeType === window.Node.ELEMENT_NODE) {
+        return parent as HTMLElement
+    }
+
+    return null
+}
+
+export function trimElement(
+    element: HTMLElement,
+    options?: { selector?: string; cursorPointerCache?: WeakMap<HTMLElement, boolean> }
+): HTMLElement | null {
+    const target_selector = options?.selector || CLICK_TARGET_SELECTOR
+    const cursorPointerCache = options?.cursorPointerCache
+    if (!element) {
+        return null
+    }
+
+    const parent = getParent(element)
+    if (parent && isInOverlayRoot(parent)) {
+        return null
+    }
+
+    let loopElement = element
+
+    while (true) {
+        if (loopElement.children.length === 1) {
+            loopElement = loopElement.children[0] as HTMLElement
+        } else {
+            break
+        }
+    }
+
+    const hasCachedPointer = (el: HTMLElement): boolean => {
+        if (!cursorPointerCache) {
+            return window.getComputedStyle(el).getPropertyValue('cursor') === 'pointer'
+        }
+
+        const cached = cursorPointerCache.get(el)
+        if (cached !== undefined) {
+            return cached
+        }
+
+        const result = window.getComputedStyle(el).getPropertyValue('cursor') === 'pointer'
+        cursorPointerCache.set(el, result)
+        return result
+    }
+
+    while (loopElement) {
+        const parent = getParent(loopElement)
+        if (!parent) {
+            return null
+        }
+
+        if (loopElement.matches?.(target_selector)) {
+            return loopElement
+        }
+
+        if (hasCachedPointer(loopElement) && !hasCachedPointer(parent)) {
+            return loopElement
+        }
+
+        loopElement = parent
+    }
+
+    return null
+}
+
+export function inBounds(min: number, value: number, max: number): number {
+    return Math.max(min, Math.min(max, value))
+}
+
+export function elementIsVisible(element: HTMLElement, cache: WeakMap<HTMLElement, boolean>): boolean {
+    try {
+        const alreadyCached = cache.get(element)
+        if (alreadyCached !== undefined) {
+            return alreadyCached
+        }
+
+        if (element.checkVisibility) {
+            const nativeIsVisible = element.checkVisibility({
+                checkOpacity: true,
+                checkVisibilityCSS: true,
+            })
+            cache.set(element, nativeIsVisible)
+            return nativeIsVisible
+        }
+
+        const style = window.getComputedStyle(element)
+        const isInvisible = style.display === 'none' || style.visibility === 'hidden' || parseFloat(style.opacity) === 0
+        if (isInvisible) {
+            cache.set(element, false)
+            return false
+        }
+
+        // Check parent chain for display/visibility
+        let parent = element.parentElement
+        while (parent) {
+            // Check cache first
+            const cached = cache.get(parent)
+            if (cached !== undefined) {
+                if (!cached) {
+                    return false
+                }
+
+                // If cached as visible, skip to next parent
+                parent = parent.parentElement
+                continue
+            }
+
+            const parentStyle = window.getComputedStyle(parent)
+            const parentVisible = parentStyle.display !== 'none' && parentStyle.visibility !== 'hidden'
+
+            cache.set(parent, parentVisible)
+
+            if (!parentVisible) {
+                return false
+            }
+
+            parent = parent.parentElement
+        }
+
+        // Check if element has actual rendered dimensions
+        const rect = element.getBoundingClientRect()
+        const elementHasActualRenderedDimensions =
+            rect.width > 0 ||
+            rect.height > 0 ||
+            // Some elements might be 0x0 but still visible (e.g., inline elements with content)
+            element.getClientRects().length > 0
+        cache.set(element, elementHasActualRenderedDimensions)
+        return elementHasActualRenderedDimensions
+    } catch {
+        // if we can't get the computed style, we'll assume the element is visible
+        return true
+    }
+}
+
+export function getAllClickTargets(
+    startNode: Document | HTMLElement | ShadowRoot = document,
+    selector?: string
+): HTMLElement[] {
+    const targetSelector = selector || CLICK_TARGET_SELECTOR
+    const elements = startNode.querySelectorAll(targetSelector) as unknown as HTMLElement[]
+
+    const allElements = [...(startNode.querySelectorAll('*') as unknown as HTMLElement[])]
+
+    // loop through all elements and getComputedStyle
+    const pointerElements = allElements.filter((el) => {
+        if (CLICK_TARGETS.indexOf(el.tagName.toLowerCase()) >= 0) {
+            return false
+        }
+
+        const compStyles = window.getComputedStyle(el)
+        return compStyles.getPropertyValue('cursor') === 'pointer'
+    })
+
+    const shadowElements = allElements
+        .filter((el) => el.shadowRoot && !isOverlayRootElement(el))
+        .map((el: HTMLElement) => (el.shadowRoot ? getAllClickTargets(el.shadowRoot, targetSelector) : []))
+        .reduce((a, b) => {
+            a.push(...b)
+            return a
+        }, [] as HTMLElement[])
+    const selectedElements = [...elements, ...pointerElements, ...shadowElements]
+        .map((e) => trimElement(e, { selector: targetSelector }))
+        .filter((e) => e)
+    const uniqueElements = Array.from(new Set(selectedElements)) as HTMLElement[]
+
+    const visibilityCache = new WeakMap<HTMLElement, boolean>()
+    return uniqueElements.filter((el) => elementIsVisible(el, visibilityCache))
+}
+
+function isParentOf(element: HTMLElement, possibleParent: HTMLElement): boolean {
+    let loopElement = element as HTMLElement | null
+    while (loopElement) {
+        if (loopElement !== element && loopElement === possibleParent) {
+            return true
+        }
+
+        loopElement = getParent(loopElement)
+    }
+
+    return false
+}
+
+export function getElementForStep(step: ActionStepForm, allElements?: HTMLElement[]): HTMLElement | null {
+    if (!step) {
+        return null
+    }
+
+    let selector = ''
+    if (step.selector && (step.selector_selected || typeof step.selector_selected === 'undefined')) {
+        selector = step.selector
+    }
+
+    if (step.href && (step.href_selected || typeof step.href_selected === 'undefined')) {
+        selector += `[href="${CSS.escape(step.href)}"]`
+    }
+
+    const hasText = step.text && step.text.trim() && (step.text_selected || typeof step.text_selected === 'undefined')
+
+    if (!selector && !hasText) {
+        return null
+    }
+
+    let elements = [] as HTMLElement[]
+    try {
+        elements = [...querySelectorAllDeep(selector || '*', document, allElements)]
+    } catch (e) {
+        logger.error('element_step_selector', 'Cannot use selector', { selector })
+        captureException(e, 'element_step_selector', { selector })
+        return null
+    }
+
+    if (hasText && step?.text) {
+        const textToSearch = step.text.toString().trim()
+        elements = elements.filter(
+            (e) =>
+                TAGS_TO_IGNORE.indexOf(e.tagName.toLowerCase()) === -1 &&
+                e.innerText?.trim() === textToSearch &&
+                (e.matches(CLICK_TARGET_SELECTOR) || hasCursorPointer(e))
+        )
+        elements = elements.filter((e) => !elements.find((e2) => isParentOf(e2, e)))
+    }
+
+    if (elements.length === 1) {
+        return elements[0]
+    }
+
+    // TODO: what if multiple match?
+
+    return null
+}
+
+export function getBoxColors(color: 'blue' | 'red' | 'green', hover = false, opacity = 0.2): CSSProperties | undefined {
+    if (color === 'blue') {
+        return {
+            backgroundBlendMode: 'multiply',
+            background: `hsla(240, 90%, 58%, ${opacity})`,
+            boxShadow: `hsla(240, 90%, 27%, 0.2) 0px 3px 10px ${hover ? 4 : 0}px`,
+            outline: `hsla(240, 90%, 58%, 0.5) solid 1px`,
+        }
+    }
+
+    if (color === 'red') {
+        return {
+            backgroundBlendMode: 'multiply',
+            background: `hsla(4, 90%, 58%, ${opacity})`,
+            boxShadow: `hsla(4, 90%, 27%, 0.2) 0px 3px 10px ${hover ? 5 : 0}px`,
+            outline: `hsla(4, 90%, 58%, 0.5) solid 1px`,
+        }
+    }
+
+    return undefined
+}
+
+export function rectEqual(a?: ElementRect, b?: ElementRect): boolean {
+    if (a === b) {
+        return true
+    }
+
+    if (!a || !b) {
+        return false
+    }
+
+    return a.top === b.top && a.left === b.left && a.right === b.right && a.bottom === b.bottom
+}
+
+export const EMPTY_STYLE: Record<string, any> = {}
+
+export function getRectForElement(element: HTMLElement): ElementRect {
+    const elements = [elementToAreaRect(element)]
+
+    let loopElement = element
+    while (loopElement.children.length === 1) {
+        loopElement = loopElement.children[0] as HTMLElement
+        elements.push(elementToAreaRect(loopElement))
+    }
+
+    let maxArea = 0
+    let maxRect = elements[0].rect
+
+    for (const { rect, area } of elements) {
+        if (area >= maxArea) {
+            maxArea = area
+            maxRect = rect
+        }
+    }
+
+    return maxRect
+}
+
+let zoomCache = new WeakMap<HTMLElement, number[]>()
+let pageUsesZoom: boolean | undefined
+
+export function invalidateZoomCache(): void {
+    pageUsesZoom = undefined
+    zoomCache = new WeakMap()
+}
+
+const getZoomLevel = (el: HTMLElement): number[] => {
+    if (pageUsesZoom === false) {
+        return []
+    }
+
+    const cached = zoomCache.get(el)
+    if (cached !== undefined) {
+        return cached
+    }
+
+    const zooms: number[] = []
+    const getZoom = (current: HTMLElement): void => {
+        const zoom = window.getComputedStyle(current).getPropertyValue('zoom')
+        const rzoom = zoom ? parseFloat(zoom) : 1
+        if (rzoom !== 1) {
+            zooms.push(rzoom)
+        }
+
+        if (current.parentElement?.parentElement) {
+            getZoom(current.parentElement)
+        }
+    }
+
+    getZoom(el)
+    zooms.reverse()
+
+    if (zooms.length > 0) {
+        pageUsesZoom = true
+    }
+
+    zoomCache.set(el, zooms)
+    return zooms
+}
+
+const getRect = (el: HTMLElement): ElementRect => {
+    if (!el) {
+        return { x: 0, y: 0, width: 0, height: 0, top: 0, right: 0, bottom: 0, left: 0 }
+    }
+
+    const rect = el?.getBoundingClientRect()
+    const zooms = getZoomLevel(el)
+    const rectWithZoom: ElementRect = {
+        bottom: zooms.reduce((a, b) => a * b, rect.bottom),
+        height: zooms.reduce((a, b) => a * b, rect.height),
+        left: zooms.reduce((a, b) => a * b, rect.left),
+        right: zooms.reduce((a, b) => a * b, rect.right),
+        top: zooms.reduce((a, b) => a * b, rect.top),
+        width: zooms.reduce((a, b) => a * b, rect.width),
+        x: zooms.reduce((a, b) => a * b, rect.x),
+        y: zooms.reduce((a, b) => a * b, rect.y),
+    }
+    return rectWithZoom
+}
+
+function elementToAreaRect(element: HTMLElement): { element: HTMLElement; rect: ElementRect; area: number } {
+    const rect = getRect(element)
+    return {
+        element,
+        rect,
+        area: (rect.width ?? 0) * (rect.height ?? 0),
+    }
+}
+
+/*
+ * KLUDGE: finder() builds selectors with CSS.escape, e.g. [data-attr="session\.recording\.preview"]
+ * or [data-id="base-ui-\:rg\:-viewport"]. That's valid CSS, but our action/element matching compares
+ * raw attribute values, so the escapes must be removed. This handles single-character escapes
+ * (\. -> ., \: -> :) and hex code-point escapes (\31 -> 1) without being a fully general CSS unescaper.
+ *
+ * Safety: this only works correctly because finder's wordLike gate rejects id/class tokens that
+ * contain ':', so unescaping outside quoted attribute values never produces pseudo-class collisions.
+ * If that gate is ever relaxed, this function will need to become attribute-value-aware.
+ */
+export function unescapeCssSelector(foundSelector: string): string {
+    return foundSelector.replace(/\\([0-9a-fA-F]{1,6} ?|.)/g, (_, escaped: string) => {
+        if (/^[0-9a-fA-F]/.test(escaped)) {
+            // hex code-point escape: \31 23-foo → "123-foo", \: would not reach here
+            const codePoint = parseInt(escaped, 16)
+            // guard invalid code points (> U+10FFFF or 0) per CSS spec - fall back to U+FFFD
+            return codePoint === 0 || codePoint > 0x10ffff ? '�' : String.fromCodePoint(codePoint)
+        }
+
+        return escaped
+    })
+}
+
+// React's useId() emits per-render identifiers like ":r5:" (React <= 18) or "«r5»" (React 19),
+// which component libraries embed in DOM attributes (e.g. data-id="base-ui-:rg:-viewport").
+// They change between renders and deploys, so a selector built on one never matches recorded events.
+const UNSTABLE_GENERATED_ID_REGEX = /:r[0-9a-z]*:|«r[0-9a-z]*»/i
+
+export function containsUnstableGeneratedId(value: string): boolean {
+    return UNSTABLE_GENERATED_ID_REGEX.test(value)
+}

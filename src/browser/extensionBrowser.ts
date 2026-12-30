@@ -1,6 +1,6 @@
 import { asRecord } from '~/lib/utils/records'
 import { APP_MESSAGE_OPEN_URL, APP_MESSAGE_PING, OpenUrlResponse, PingResponse } from '~/messaging/appMessages'
-import { PAGE_TOOLBAR_PORT } from '~/messaging/pageToolbarBridge'
+import { PAGE_PORT } from '~/messaging/pageProtocol'
 
 import {
     type ChromeExtensionApi,
@@ -17,7 +17,7 @@ import { followedWindowId, openPanelInWindow } from './panelWindow'
 import { readPrivate, writePrivate } from './privateStorage'
 import { connectOrigins } from './siteAccess'
 
-// pinned: extension storage key, renaming it resets the saved PostHog host
+// Don't rename: a new key loses the PostHog host that people saved.
 const UI_HOST_STORAGE_KEY = 'posthogUiHost'
 
 const CONTENT_SCRIPT_FILE = 'content.js'
@@ -223,13 +223,13 @@ export function extensionFileUrl(path: string): string {
     return extensionBrowser.runtime.getURL(path)
 }
 
-export function connectToPageToolbar(tabId: number): ExtensionPort {
-    return extensionBrowser.tabs.connect(tabId, { name: PAGE_TOOLBAR_PORT })
+export function connectToPage(tabId: number): ExtensionPort {
+    return extensionBrowser.tabs.connect(tabId, { name: PAGE_PORT })
 }
 
-export function onPageToolbarConnect(handler: (port: ExtensionPort) => void): void {
+export function onPageConnect(handler: (port: ExtensionPort) => void): void {
     extensionBrowser.runtime.onConnect.addListener((port) => {
-        if (port.name === PAGE_TOOLBAR_PORT) {
+        if (port.name === PAGE_PORT) {
             handler(port)
         }
     })

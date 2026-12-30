@@ -3,9 +3,9 @@
 //   dist/chrome/                         the folder to load unpacked in Chrome
 //   dist/firefox/                        the folder to load as a temporary add-on in Firefox
 //   dist/safari/                         the folder to add as a temporary extension in Safari
-//   dist/posthog-toolbar-chrome-*.zip    the package for the Chrome Web Store
-//   dist/posthog-toolbar-firefox-*.zip   the package for addons.mozilla.org
-//   dist/posthog-toolbar-safari-*.zip    the upload for App Store Connect
+//   dist/posthog-extension-chrome-*.zip    the package for the Chrome Web Store
+//   dist/posthog-extension-firefox-*.zip   the package for addons.mozilla.org
+//   dist/posthog-extension-safari-*.zip    the upload for App Store Connect
 //
 // All browsers run the same files. Only the manifest differs.
 // `--watch` rebuilds the folders on every change and skips minification and the zips.
@@ -21,7 +21,7 @@ import path from 'node:path'
 import postcss from 'postcss'
 import postcssPresetEnv from 'postcss-preset-env'
 
-import { ICON_FILES, STORE_PUBLIC_KEY, buildManifest } from './manifest.mjs'
+import { STORE_PUBLIC_KEY, buildManifest, iconFiles } from './manifest.mjs'
 
 const root = path.resolve(import.meta.dirname, '..')
 const distDir = path.join(root, 'dist')
@@ -102,15 +102,22 @@ function toJson(value) {
     return `${JSON.stringify(value, null, 4)}\n`
 }
 
-function copyStaticFiles() {
-    fs.copyFileSync(path.join(root, 'src/panel.html'), path.join(outDir, 'panel.html'))
-    for (const icon of ICON_FILES) {
-        fs.mkdirSync(path.dirname(path.join(outDir, icon)), { recursive: true })
-        fs.copyFileSync(path.join(root, 'public', icon), path.join(outDir, icon))
+/**
+ * @param {string} folder
+ * @param {ReturnType<typeof buildManifest> & { key?: string }} manifest
+ */
+function writeManifest(folder, manifest) {
+    for (const icon of iconFiles(manifest)) {
+        fs.mkdirSync(path.dirname(path.join(folder, icon)), { recursive: true })
+        fs.copyFileSync(path.join(root, 'public', icon), path.join(folder, icon))
     }
 
-    const manifest = { ...buildManifest(version, 'chrome'), key: STORE_PUBLIC_KEY }
-    fs.writeFileSync(path.join(outDir, 'manifest.json'), toJson(manifest))
+    fs.writeFileSync(path.join(folder, 'manifest.json'), toJson(manifest))
+}
+
+function copyStaticFiles() {
+    fs.copyFileSync(path.join(root, 'src/panel.html'), path.join(outDir, 'panel.html'))
+    writeManifest(outDir, { ...buildManifest(version, 'chrome'), key: STORE_PUBLIC_KEY })
 }
 
 const COPIED_BROWSERS = /** @type {const} */ (['firefox', 'safari'])
@@ -119,7 +126,7 @@ function copyToOtherBrowsers() {
     for (const browser of COPIED_BROWSERS) {
         const folder = path.join(distDir, browser)
         fs.cpSync(outDir, folder, { recursive: true })
-        fs.writeFileSync(path.join(folder, 'manifest.json'), toJson(buildManifest(version, browser)))
+        writeManifest(folder, buildManifest(version, browser))
     }
 }
 
@@ -141,7 +148,7 @@ function writeZip(browser) {
     )
     files['manifest.json'] = Buffer.from(toJson(buildManifest(version, browser)))
     fs.writeFileSync(
-        path.join(distDir, `posthog-toolbar-${browser}-${version}.zip`),
+        path.join(distDir, `posthog-extension-${browser}-${version}.zip`),
         zipSync(files, { mtime: ZIP_ENTRY_DATE })
     )
 }
