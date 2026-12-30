@@ -9,6 +9,8 @@ export async function startBlockingProxy() {
     const server = http.createServer((_request, response) => response.writeHead(502).end())
     server.on('connect', (request, socket) => {
         hosts.push(request.url.split(':')[0])
+        // The browser can drop the connection first, and an error without a listener ends the test.
+        socket.on('error', () => {})
         socket.end('HTTP/1.1 502 Bad Gateway\r\n\r\n')
     })
     await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
