@@ -177,3 +177,7 @@ export const isChrome = (browser: ExtensionBrowserApi): browser is ChromeExtensi
 export const isFirefox = (browser: ExtensionBrowserApi): browser is FirefoxExtensionApi => 'sidebarAction' in browser
 export const isSafari = (browser: ExtensionBrowserApi): browser is SafariExtensionApi =>
     !isChrome(browser) && !isFirefox(browser)
+
+/** The same question for a content script, which can only tell by the address of the extension's files. */
+export const isSafariContentScript = (): boolean =>
+    !/^(chrome|moz)-extension:/.test(extensionBrowser.runtime.getURL(''))

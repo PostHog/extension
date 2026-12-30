@@ -1,5 +1,9 @@
 import { toBlob } from 'html-to-image'
 
+import { isSafariContentScript } from '~/browser/extensionApi'
+
+import { drawWhenImagesLoaded } from './drawWhenImagesLoaded'
+
 /** html-to-image does not re-export its options type. */
 export type CaptureImageOptions = NonNullable<Parameters<typeof toBlob>[1]>
 
@@ -48,6 +52,7 @@ export async function captureElementImage(element: HTMLElement, options?: Captur
         imagePlaceholder: BLANK_IMAGE,
         onImageErrorHandler: () => {},
         fetchRequestInit: { signal: AbortSignal.timeout(RESOURCE_FETCH_TIMEOUT_MS) },
+        ...(isSafariContentScript() ? drawWhenImagesLoaded : {}),
         ...options,
     })
 

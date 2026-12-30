@@ -192,7 +192,7 @@ patchedDependencies:
   '@base-ui/utils@0.5.0': c25c4734cc997d0eec882b628a0231f91805610478dba85f65a60f0ba6fbb80a
   dayjs@1.11.11: 2e3e09d22bbc20d8961e0392c318f12ffada0babb6422f03b5538af8b2707852
   heatmap.js@2.0.5: d95e6638894935a75bd93b60b5243cb825892a1eedcc4c9a125a3e7dce8b64f0
-  html-to-image@1.11.13: f0a5786708aab63eb75c89a2c8de10a8da63fce02a5d9ab588fbe684cab8951e
+  html-to-image@1.11.13: 143fd548aeb0366ff9c5b863656654a252678234e0708df481d7fcd9a4201995
   kea@4.0.0-pre.6: 139b8d1f1304f9d9da452a9a1244c94ea679dbcb85687d8999563146879fb6f5
 
 importers:
@@ -234,7 +234,7 @@ importers:
         version: 2.0.5(patch_hash=d95e6638894935a75bd93b60b5243cb825892a1eedcc4c9a125a3e7dce8b64f0)
       html-to-image:
         specifier: 1.11.13
-        version: 1.11.13(patch_hash=f0a5786708aab63eb75c89a2c8de10a8da63fce02a5d9ab588fbe684cab8951e)
+        version: 1.11.13(patch_hash=143fd548aeb0366ff9c5b863656654a252678234e0708df481d7fcd9a4201995)
       kea:
         specifier: 4.0.0-pre.6
         version: 4.0.0-pre.6(patch_hash=139b8d1f1304f9d9da452a9a1244c94ea679dbcb85687d8999563146879fb6f5)(react@18.3.1)
@@ -6170,7 +6170,7 @@ snapshots:
     dependencies:
       whatwg-encoding: 3.1.1
 
-  html-to-image@1.11.13(patch_hash=f0a5786708aab63eb75c89a2c8de10a8da63fce02a5d9ab588fbe684cab8951e): {}
+  html-to-image@1.11.13(patch_hash=143fd548aeb0366ff9c5b863656654a252678234e0708df481d7fcd9a4201995): {}
 
   htmlparser2@10.1.0:
     dependencies:
