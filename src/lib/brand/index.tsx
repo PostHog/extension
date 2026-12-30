@@ -11,7 +11,7 @@ import { cn } from '~/lib/utils/css-classes'
  * Named logo sizes. Callers pick one of these instead of hand-tuning pixel dimensions per surface -
  * `md` is the standard logo (the landscape mark renders at the ubiquitous 160px width). A token sets
  * the rendered **height**; width always follows from the mark's aspect ratio, so call sites never
- * set width and height themselves. Omit `size` to fill the container (`width: 100%`, e.g. the toolbar).
+ * set width and height themselves. Omit `size` to fill the container (`width: 100%`).
  */
 export type LogoSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl'
 

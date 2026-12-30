@@ -1,8 +1,8 @@
 name: Release
 
 # Releases the extension from Sampo changesets. A changeset on main asks for approval. The approved run commits the
-# version bump to main, builds the extension from that commit and submits it to the Chrome Web Store and to
-# addons.mozilla.org.
+# version bump to main, builds the extension from that commit, submits it to the Chrome Web Store, to
+# addons.mozilla.org and to the App Store for Safari.
 # See "Releases" in README.md.
 
 on:
@@ -151,6 +151,7 @@ jobs:
               if: steps.recheck-changesets.outputs.has-changesets == 'true'
               env:
                   PUBLISH_TO_FIREFOX: ${{ vars.PUBLISH_TO_FIREFOX }}
+                  PUBLISH_TO_SAFARI: ${{ vars.PUBLISH_TO_SAFARI }}
                   NEVER_LIVE_VERSION: ${{ vars.NEVER_LIVE_VERSION }}
               run: node scripts/check-live.mjs "$(jq -r '.version' package.json)"
 
@@ -188,7 +189,7 @@ jobs:
 
             - name: Install Rust
               if: steps.recheck-changesets.outputs.has-changesets == 'true'
-              uses: dtolnay/rust-toolchain@3c5f7ea28cd621ae0bf5283f0e981fb97b8a7af9
+              uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
               with:
                   toolchain: 1.91.1
                   components: cargo
@@ -395,10 +396,10 @@ jobs:
                   ref: ${{ needs.check-version-bump.outputs.release-commit }}
                   persist-credentials: false
 
-            - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+            - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
             # No cache: a pull request run could have written it, and this build ships to every user.
-            - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+            - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
               with:
                   node-version-file: .nvmrc
 
@@ -410,10 +411,10 @@ jobs:
 
             - name: Check the built version
               run: |
-                  for browser in chrome firefox; do
+                  for browser in chrome firefox safari; do
                       manifest_version=$(jq -r '.version' "dist/$browser/manifest.json")
                       if [ "$manifest_version" != "$NEW_VERSION" ] ||
-                          [ ! -f "dist/posthog-toolbar-$browser-$NEW_VERSION.zip" ]; then
+                          [ ! -f "dist/posthog-extension-$browser-$NEW_VERSION.zip" ]; then
                           echo "::error::The $browser build has version $manifest_version, not $NEW_VERSION"
                           exit 1
                       fi
@@ -421,13 +422,13 @@ jobs:
 
             # Mozilla's reviewers build the extension from this archive and compare the result with the package.
             - name: Pack the source for Mozilla
-              run: git archive --format=zip --output="dist/posthog-toolbar-source-$NEW_VERSION.zip" HEAD
+              run: git archive --format=zip --output="dist/posthog-extension-source-$NEW_VERSION.zip" HEAD
 
             - name: Upload the packages
               uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
               with:
                   name: posthog-extension-${{ env.NEW_VERSION }}
-                  path: dist/posthog-toolbar-*-${{ env.NEW_VERSION }}.zip
+                  path: dist/posthog-extension-*-${{ env.NEW_VERSION }}.zip
                   if-no-files-found: error
                   retention-days: 90
 
@@ -478,7 +479,7 @@ jobs:
               env:
                   ZIP_DIR: ${{ steps.package.outputs.download-path }}
               run: |
-                  zip_file="$ZIP_DIR/posthog-toolbar-chrome-$NEW_VERSION.zip"
+                  zip_file="$ZIP_DIR/posthog-extension-chrome-$NEW_VERSION.zip"
                   if [ ! -f "$zip_file" ]; then
                       echo "::error::The build artifact has no $zip_file"
                       exit 1
@@ -487,7 +488,7 @@ jobs:
 
             - name: Authenticate to Google
               id: google
-              uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+              uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
               with:
                   workload_identity_provider: ${{ vars.CHROME_WEB_STORE_WORKLOAD_IDENTITY_PROVIDER }}
                   service_account: ${{ vars.CHROME_WEB_STORE_SERVICE_ACCOUNT }}
@@ -626,7 +627,7 @@ jobs:
                       /.nvmrc
                   sparse-checkout-cone-mode: false
 
-            - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+            - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
               with:
                   node-version-file: .nvmrc
 
@@ -644,13 +645,77 @@ jobs:
                   ZIP_DIR: ${{ steps.packages.outputs.download-path }}
               run: |
                   node scripts/publish-firefox.mjs "$NEW_VERSION" \
-                      "$ZIP_DIR/posthog-toolbar-firefox-$NEW_VERSION.zip" \
-                      "$ZIP_DIR/posthog-toolbar-source-$NEW_VERSION.zip"
+                      "$ZIP_DIR/posthog-extension-firefox-$NEW_VERSION.zip" \
+                      "$ZIP_DIR/posthog-extension-source-$NEW_VERSION.zip"
+
+    # The first Safari version goes to App Store Connect by hand too, so this waits for a person to turn it on.
+    publish-safari:
+        name: Publish extension to the App Store for Safari
+        needs: [check-version-bump, build]
+        if: >-
+            !cancelled()
+            && github.repository == 'PostHog/extension'
+            && github.ref == 'refs/heads/main'
+            && vars.PUBLISH_TO_SAFARI == 'true'
+            && needs.check-version-bump.result == 'success'
+            && needs.build.result == 'success'
+        runs-on: macos-26
+        timeout-minutes: 45
+        # Holds the App Store Connect API key for main only.
+        environment: safari-app-store
+        concurrency:
+            group: release-extension-publish-safari
+            cancel-in-progress: false
+        permissions:
+            contents: read
+        env:
+            NEW_VERSION: ${{ needs.check-version-bump.outputs.new-version }}
+            # Apple takes a Mac build only when its number is higher than every earlier one, also of another version.
+            BUILD_NUMBER: ${{ github.run_number }}.${{ github.run_attempt }}
+        steps:
+            - name: Checkout the publishing scripts
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  ref: ${{ needs.check-version-bump.outputs.release-commit }}
+                  persist-credentials: false
+                  sparse-checkout: |
+                      /scripts/package-safari.mjs
+                      /scripts/publish-safari.mjs
+                      /scripts/safari-app-icon.png
+                      /CHANGELOG.md
+                      /.nvmrc
+                  sparse-checkout-cone-mode: false
+
+            - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+              with:
+                  node-version-file: .nvmrc
+
+            - name: Download the packages
+              id: packages
+              uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+              with:
+                  name: posthog-extension-${{ env.NEW_VERSION }}
+                  path: ${{ runner.temp }}/extension
+
+            # Without the key, which only the last step gets.
+            - name: Package the Mac app
+              env:
+                  ZIP_DIR: ${{ steps.packages.outputs.download-path }}
+              run: |
+                  unzip -q "$ZIP_DIR/posthog-extension-safari-$NEW_VERSION.zip" -d "$RUNNER_TEMP/safari-build"
+                  node scripts/package-safari.mjs "$RUNNER_TEMP/safari-build" "$RUNNER_TEMP/safari-app" "$BUILD_NUMBER"
+
+            - name: Submit to the App Store for Safari
+              env:
+                  APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+                  APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+                  APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
+              run: node scripts/publish-safari.mjs "$NEW_VERSION" "$BUILD_NUMBER" "$RUNNER_TEMP/safari-app/PostHog.xcarchive"
 
     # A separate job, so the Slack action never runs beside the publishing credentials.
     notify-published:
         name: Notify Slack - Release Published
-        needs: [notify-approval-needed, check-version-bump, publish]
+        needs: [notify-approval-needed, check-version-bump, publish, publish-firefox, publish-safari]
         if: >-
             !cancelled()
             && needs.publish.result == 'success'
@@ -664,14 +729,16 @@ jobs:
                   slack_bot_token: ${{ secrets.SLACK_CLIENT_LIBRARIES_BOT_TOKEN }}
                   slack_channel_id: ${{ vars.SLACK_APPROVALS_CLIENT_LIBRARIES_CHANNEL_ID }}
                   thread_ts: ${{ needs.notify-approval-needed.outputs.slack_ts }}
-                  message: Extension v${{ needs.check-version-bump.outputs.new-version }} submitted to the Chrome Web Store for review.
+                  message: >-
+                      Extension v${{ needs.check-version-bump.outputs.new-version }} submitted for review to
+                      ${{ needs.publish-firefox.result == 'success' && 'addons.mozilla.org, ' || '' }}${{ needs.publish-safari.result == 'success' && 'the App Store for Safari, ' || '' }}the Chrome Web Store.
                   emoji_reaction: rocket
 
     # A failed check or build skips the publish, so those count too. A job that times out ends as cancelled, not failed,
     # so both results count.
     notify-publish-failed:
         name: Notify Slack - Publish Failed
-        needs: [notify-approval-needed, check-version-bump, build, publish, publish-firefox]
+        needs: [notify-approval-needed, check-version-bump, build, publish, publish-firefox, publish-safari]
         if: >-
             !cancelled()
             && needs.notify-approval-needed.outputs.slack_ts != ''
@@ -680,6 +747,7 @@ jobs:
                 || contains(fromJSON('["failure", "cancelled"]'), needs.build.result)
                 || contains(fromJSON('["failure", "cancelled"]'), needs.publish.result)
                 || contains(fromJSON('["failure", "cancelled"]'), needs.publish-firefox.result)
+                || contains(fromJSON('["failure", "cancelled"]'), needs.publish-safari.result)
             )
         runs-on: ubuntu-24.04
         timeout-minutes: 5

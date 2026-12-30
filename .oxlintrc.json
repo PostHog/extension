@@ -149,12 +149,7 @@
             }
         },
         {
-            "files": [
-                "src/{shared,lib,taxonomy,messaging,browser}/**",
-                "src/{components,logics}/page/**",
-                "src/content.tsx",
-                "src/pageAgent.ts"
-            ],
+            "files": ["src/content.tsx", "src/pageAgent.ts", "src/page/**", "src/tools/*/page/**"],
             "rules": {
                 "no-restricted-imports": [
                     "error",
@@ -165,8 +160,8 @@
                                 "message": "Only the background script holds the sign-in. Ask it with a message from `~/messaging/backgroundMessages`."
                             },
                             {
-                                "group": ["**/logics/panel/**", "**/components/panel/**"],
-                                "message": "The page's scripts can't import the panel. Share code through `~/shared` or `~/messaging`."
+                                "group": ["**/panel/**"],
+                                "message": "The page's scripts can't import the panel. Move what both use out of the `panel` folder, or talk through `~/messaging`."
                             }
                         ]
                     }
@@ -174,11 +169,7 @@
             }
         },
         {
-            "files": [
-                "src/panel.tsx",
-                "src/logics/panel/**",
-                "src/components/{actions,debug,elements,experiments,flags,more,panel,stats,web-vitals}/**"
-            ],
+            "files": ["src/panel.tsx", "src/panel/**", "src/tools/*/panel/**"],
             "rules": {
                 "typescript/no-restricted-imports": [
                     "error",
@@ -189,9 +180,34 @@
                                 "message": "Only the background script holds the sign-in. Ask it with a message from `~/messaging/backgroundMessages`."
                             },
                             {
-                                "group": ["**/logics/page/**", "**/components/page/**"],
+                                "group": ["**/page/**"],
                                 "allowTypeImports": true,
                                 "message": "The panel can only import types from the page's scripts. It talks to them through `~/messaging`."
+                            }
+                        ]
+                    }
+                ]
+            }
+        },
+        {
+            "files": ["src/{lib,taxonomy,messaging,browser}/**", "src/tools/*/*"],
+            "rules": {
+                "typescript/no-restricted-imports": [
+                    "error",
+                    {
+                        "patterns": [
+                            {
+                                "group": ["**/background/**"],
+                                "message": "Only the background script holds the sign-in. Ask it with a message from `~/messaging/backgroundMessages`."
+                            },
+                            {
+                                "group": ["**/panel/**"],
+                                "message": "The panel and the page's scripts both use this file, so it can't import either."
+                            },
+                            {
+                                "group": ["**/page/**"],
+                                "allowTypeImports": true,
+                                "message": "The panel and the page's scripts both use this file, so it can only import types from the page's."
                             }
                         ]
                     }

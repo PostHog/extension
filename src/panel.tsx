@@ -8,9 +8,9 @@ import { createRoot } from 'react-dom/client'
 import '~/styles/tailwind.css'
 import { ToastProvider, TooltipProvider } from '@posthog/quill'
 
-import { ExtensionPanel } from './components/panel/ExtensionPanel'
-import { extensionAuthLogic } from './logics/panel/extensionAuthLogic'
-import { extensionPanelLogic } from './logics/panel/extensionPanelLogic'
+import { authLogic } from '~/panel/authLogic'
+import { Panel } from '~/panel/Panel'
+import { panelLogic } from '~/panel/panelLogic'
 
 // The app's styles pick their colors from the body's theme attribute, which the panel takes from the browser.
 const darkModeQuery = window.matchMedia('(prefers-color-scheme: dark)')
@@ -19,15 +19,15 @@ applyBrowserTheme()
 darkModeQuery.addEventListener('change', applyBrowserTheme)
 
 resetContext({ plugins: [disposablesPlugin, loadersPlugin, subscriptionsPlugin] })
-extensionPanelLogic.mount()
-extensionAuthLogic.mount()
+panelLogic.mount()
+authLogic.mount()
 
 const container = document.getElementById('root')
 if (container) {
     createRoot(container).render(
         <ToastProvider placement="top-center">
             <TooltipProvider>
-                <ExtensionPanel />
+                <Panel />
             </TooltipProvider>
         </ToastProvider>
     )

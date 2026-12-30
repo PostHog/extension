@@ -2,7 +2,7 @@ import { APP_MESSAGE_OPEN_URL, APP_MESSAGE_PING } from '~/messaging/appMessages'
 
 const createTab = vi.fn(async () => ({ id: 2 }))
 const openSidePanel = vi.fn(async () => undefined)
-const setStorage = vi.fn(async () => undefined)
+const sidePanel = { open: openSidePanel, setPanelBehavior: async () => undefined }
 const queryTabs = vi.fn(async () => [{ id: 5, url: 'https://example.com/' }])
 const getCurrentWindow = vi.fn(async () => ({ id: 7 }))
 const onActivated = { addListener: vi.fn(), removeListener: vi.fn() }
@@ -12,25 +12,25 @@ const onUpdated = { addListener: vi.fn(), removeListener: vi.fn() }
 ;(globalThis as unknown as { browser: unknown }).browser = {
     tabs: { create: createTab, query: queryTabs, onActivated, onUpdated },
     windows: { getCurrent: getCurrentWindow },
-    sidePanel: { open: openSidePanel },
-    storage: { local: { set: setStorage, setAccessLevel: async () => undefined } },
 }
 
 describe('respondToAppMessage', () => {
     let respondToAppMessage: typeof import('./extensionBrowser').respondToAppMessage
+    let getStoredUiHost: typeof import('./extensionBrowser').getStoredUiHost
 
     beforeAll(async () => {
-        ;({ respondToAppMessage } = await import('./extensionBrowser'))
+        ;({ respondToAppMessage, getStoredUiHost } = await import('./extensionBrowser'))
     })
 
     beforeEach(() => {
         createTab.mockClear()
-        setStorage.mockClear()
         openSidePanel.mockReset()
     })
 
     test('answers a ping', async () => {
-        await expect(respondToAppMessage({ type: APP_MESSAGE_PING }, {})).resolves.toEqual({ installed: true })
+        await expect(respondToAppMessage({ type: APP_MESSAGE_PING }, {}, sidePanel)).resolves.toEqual({
+            installed: true,
+        })
     })
 
     test.each([
@@ -39,7 +39,7 @@ describe('respondToAppMessage', () => {
         ['a data URL', { type: APP_MESSAGE_OPEN_URL, url: 'data:text/html,hi' }],
         ['a missing URL', { type: APP_MESSAGE_OPEN_URL }],
     ])('ignores %s', (_, message) => {
-        expect(respondToAppMessage(message, {})).toBeUndefined()
+        expect(respondToAppMessage(message, {}, sidePanel)).toBeUndefined()
 
         expect(createTab).not.toHaveBeenCalled()
     })
@@ -52,13 +52,14 @@ describe('respondToAppMessage', () => {
 
         const response = await respondToAppMessage(
             { type: APP_MESSAGE_OPEN_URL, url: 'https://example.com/' },
-            { origin: 'https://eu.posthog.com', tab: { windowId: 7 } }
+            { origin: 'https://eu.posthog.com', tab: { windowId: 7 } },
+            sidePanel
         )
 
         expect(response).toEqual({ opened: true, panelOpened })
         expect(createTab).toHaveBeenCalledWith({ url: 'https://example.com/' })
         expect(openSidePanel).toHaveBeenCalledWith({ windowId: 7 })
-        await vi.waitFor(() => expect(setStorage).toHaveBeenCalledWith({ posthogUiHost: 'https://eu.posthog.com' }))
+        await vi.waitFor(async () => expect(await getStoredUiHost()).toBe('https://eu.posthog.com'))
     })
 
     test('answers that the tab opened when Chrome takes too long to open the side panel', async () => {
@@ -68,7 +69,8 @@ describe('respondToAppMessage', () => {
 
             const response = respondToAppMessage(
                 { type: APP_MESSAGE_OPEN_URL, url: 'https://example.com/' },
-                { tab: { windowId: 7 } }
+                { tab: { windowId: 7 } },
+                sidePanel
             )
             await vi.advanceTimersByTimeAsync(1000)
 

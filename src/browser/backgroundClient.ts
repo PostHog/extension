@@ -1,17 +1,23 @@
+import { delay } from '~/lib/utils/async'
+import { asRecord } from '~/lib/utils/records'
 import {
     API_REQUEST_MESSAGE,
     ApiRequest,
     ApiRequestMessage,
     ApiResponse,
     BIND_TAB_MESSAGE,
+    CONNECT_MESSAGE,
+    DISCONNECT_PROJECT_MESSAGE,
+    PANEL_CONTEXT_MESSAGE,
+    PanelContextResponse,
     PanelMessage,
-    SESSION_STATUS_MESSAGE,
-    SIGN_IN_MESSAGE,
-    SIGN_OUT_MESSAGE,
+    SELECT_PROJECT_MESSAGE,
+    SIGN_IN_FINISHED_MESSAGE,
     SessionKey,
-    SessionStatusResponse,
+    SignInFinished,
     SignInResponse,
     TabBinding,
+    WAKE_MESSAGE,
 } from '~/messaging/backgroundMessages'
 
 import { extensionBrowser } from './extensionApi'
@@ -28,7 +34,7 @@ function canRepeat(message: Message): boolean {
         return message.request.method === 'GET'
     }
 
-    return message.type !== SIGN_IN_MESSAGE
+    return message.type !== CONNECT_MESSAGE
 }
 
 /**
@@ -45,7 +51,7 @@ async function deliver(message: Message, attempt = 1): Promise<unknown> {
         }
     }
 
-    await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS))
+    await delay(RETRY_DELAY_MS)
     return await deliver(message, attempt + 1)
 }
 
@@ -59,20 +65,39 @@ async function send(message: Message): Promise<unknown> {
     return response
 }
 
-export async function isSignedIn(key: SessionKey): Promise<boolean> {
-    return ((await send({ type: SESSION_STATUS_MESSAGE, key })) as SessionStatusResponse).signedIn
-}
-
-/** Opens PostHog's consent screen. Call it only from a click. */
-export async function signIn(key: SessionKey): Promise<SignInResponse> {
+/** Opens PostHog's consent screen, where the person picks a project. Call it only from a click. */
+export async function connect(uiHost: string): Promise<SignInResponse> {
     // A repeated sign-in could open a second window, so a message that is safe to repeat starts the background first.
-    await isSignedIn(key)
+    await send({ type: WAKE_MESSAGE })
 
-    return (await send({ type: SIGN_IN_MESSAGE, key })) as SignInResponse
+    return (await send({ type: CONNECT_MESSAGE, uiHost })) as SignInResponse
 }
 
-export async function signOut(key: SessionKey): Promise<void> {
-    await send({ type: SIGN_OUT_MESSAGE, key })
+/** Returns a function that removes the listener. */
+export function onSignInFinished(handler: (response: SignInFinished) => void): () => void {
+    const { onMessage } = extensionBrowser.runtime
+    const listener = (message: unknown): void => {
+        const { type, response } = asRecord(message)
+        if (type === SIGN_IN_FINISHED_MESSAGE) {
+            handler(response as SignInFinished)
+        }
+    }
+
+    onMessage.addListener(listener)
+    return () => onMessage.removeListener(listener)
+}
+
+/** What the panel shows for this host: the current project, and the others the person connected. */
+export async function fetchPanelContext(uiHost: string): Promise<PanelContextResponse> {
+    return (await send({ type: PANEL_CONTEXT_MESSAGE, uiHost })) as PanelContextResponse
+}
+
+export async function selectProject(key: SessionKey): Promise<void> {
+    await send({ type: SELECT_PROJECT_MESSAGE, key })
+}
+
+export async function disconnectProject(key: SessionKey): Promise<void> {
+    await send({ type: DISCONNECT_PROJECT_MESSAGE, key })
 }
 
 /** Lets the page tools in a tab use a session. */

@@ -35,20 +35,11 @@ export const ACTIONS = [
     created_at: '2026-01-01T00:00:00Z',
 }))
 
-export const sessionAnswers = {
-    '/api/users/@me/': {
-        distinct_id: 'example-person',
-        email: 'person@example.com',
-        organization: {
-            id: 'organization-id',
-            name: PROJECT_NAME,
-            teams: [{ id: TEAM_ID, project_id: PROJECT_ID, name: PROJECT_NAME }],
-        },
-        team: { id: TEAM_ID, project_id: PROJECT_ID, name: PROJECT_NAME },
-    },
-    '/api/user/toolbar_entitlements': { entitlements: { toolbar_heatmaps: true } },
-    [`/api/organizations/organization-id/projects/${PROJECT_ID}/`]: {
-        app_urls: [SITE_ORIGIN],
-        data_attributes: ['data-attr'],
-    },
+export const PANEL_CONTEXT = {
+    user: { distinct_id: 'example-person' },
+    organization: { id: '00000000-0000-4000-8000-000000000001', name: PROJECT_NAME },
+    project: { id: PROJECT_ID, name: PROJECT_NAME },
+    authorized_urls: [SITE_ORIGIN],
+    data_attributes: ['data-attr'],
+    entitlements: { toolbar_heatmaps: true },
 }
