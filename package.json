@@ -48,7 +48,7 @@
         "kea-subscriptions": "^3.0.1",
         "kea-waitfor": "^0.2.1",
         "kea-window-values": "^3.0.1",
-        "posthog-js": "^1.467.2",
+        "posthog-js": "^1.467.13",
         "query-selector-shadow-dom": "^1.0.0",
         "react": "^18.3.1",
         "react-dom": "^18.3.1",
