@@ -152,6 +152,10 @@ jobs:
                   xcrun safari-web-extension-packager extension \
                       --project-location "$RUNNER_TEMP/safari" --app-name PostHog --bundle-identifier com.example.PostHog \
                       --macos-only --copy-resources --no-open --no-prompt --force
+
+                  echo "Icons of the app, and the one in the manifest:"
+                  find "$RUNNER_TEMP/safari" extension/icons -name '*.png' -exec sips -g pixelWidth -g hasAlpha {} \; -exec md5 -q {} \;
+
                   project=$(find "$RUNNER_TEMP/safari" -name '*.xcodeproj' -print -quit)
                   xcodebuild -project "$project" -scheme PostHog -configuration Release \
                       -derivedDataPath "$RUNNER_TEMP/derived" CODE_SIGNING_ALLOWED=NO -quiet build
