@@ -80,7 +80,7 @@
         "oxlint-tsgolint": "^7.1.2000",
         "playwright": "1.60.0",
         "postcss": "^8.5.0",
-        "postcss-preset-env": "^10.6.1",
+        "postcss-preset-env": "^11.6.3",
         "sass": "^1.107.1",
         "selenium-webdriver": "^4.55.0",
         "tailwindcss-scroll-mask": "^0.0.3",
