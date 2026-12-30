@@ -185,10 +185,33 @@ index f6b0d96829c8a3301c142cacd07079e85b1f64fd..c516c470bf587cc4e1005b067e6d1626
          const baseUrl = rule.parentStyleSheet
              ? rule.parentStyleSheet.href
 diff --git a/es/index.js b/es/index.js
-index 0eda9388109fc26752b7df643813f80e135c95e5..270f4a97d4abf0bb1556e3fd7d1039ab7cd93c35 100644
+index 0eda9388109fc26752b7df643813f80e135c95e5..33ca3a0cb00438fc9d18ef89308b712e403c159c 100644
 --- a/es/index.js
 +++ b/es/index.js
-@@ -51,7 +51,7 @@ export async function toJpeg(node, options = {}) {
+@@ -9,7 +9,7 @@ export async function toSvg(node, options = {}) {
+     await embedWebFonts(clonedNode, options);
+     await embedImages(clonedNode, options);
+     applyStyle(clonedNode, options);
+-    const datauri = await nodeToDataURL(clonedNode, width, height);
++    const datauri = await nodeToDataURL(clonedNode, width, height, options);
+     return datauri;
+ }
+ export async function toCanvas(node, options = {}) {
+@@ -32,7 +32,12 @@ export async function toCanvas(node, options = {}) {
+         context.fillStyle = options.backgroundColor;
+         context.fillRect(0, 0, canvas.width, canvas.height);
+     }
+-    context.drawImage(img, 0, 0, canvas.width, canvas.height);
++    if (options.drawSvg) {
++        await options.drawSvg(context, img);
++    }
++    else {
++        context.drawImage(img, 0, 0, canvas.width, canvas.height);
++    }
+     return canvas;
+ }
+ export async function toPixelData(node, options = {}) {
+@@ -51,7 +56,7 @@ export async function toJpeg(node, options = {}) {
  }
  export async function toBlob(node, options = {}) {
      const canvas = await toCanvas(node, options);
@@ -197,8 +220,25 @@ index 0eda9388109fc26752b7df643813f80e135c95e5..270f4a97d4abf0bb1556e3fd7d1039ab
      return blob;
  }
  export async function getFontEmbedCSS(node, options = {}) {
+diff --git a/es/types.d.ts b/es/types.d.ts
+index a832baf45e95d7b3bb076ecacd46e73493f3e9ef..fd589b2a8b7593658595bd9af39d5a58ec4b9c9a 100644
+--- a/es/types.d.ts
++++ b/es/types.d.ts
+@@ -93,4 +93,12 @@ export interface Options {
+      * An event handler for the error event when any image in html has problem with loading.
+      */
+     onImageErrorHandler?: OnErrorEventHandler;
++    /**
++     * Changes the SVG before it's turned into a URL.
++     */
++    prepareSvg?: (svg: SVGSVGElement) => Promise<void>;
++    /**
++     * Draws the loaded SVG, instead of the one `drawImage` that fills the canvas.
++     */
++    drawSvg?: (context: CanvasRenderingContext2D, image: HTMLImageElement) => Promise<void>;
+ }
 diff --git a/es/util.js b/es/util.js
-index 90a3cd19a6bcc763d98cbd476fde17f4bc0428fa..7c16761d3a1ff11ebb603a3693d74204656e3b4b 100644
+index 90a3cd19a6bcc763d98cbd476fde17f4bc0428fa..d9b22e84ce6c33106f93d86721f415538457ec0d 100644
 --- a/es/util.js
 +++ b/es/util.js
 @@ -11,16 +11,17 @@ export function resolveUrl(url, baseUrl) {
@@ -239,6 +279,25 @@ index 90a3cd19a6bcc763d98cbd476fde17f4bc0428fa..7c16761d3a1ff11ebb603a3693d74204
                  requestAnimationFrame(() => resolve(img));
              });
          };
+@@ -165,7 +168,7 @@ export async function svgToDataURL(svg) {
+         .then(encodeURIComponent)
+         .then((html) => `data:image/svg+xml;charset=utf-8,${html}`);
+ }
+-export async function nodeToDataURL(node, width, height) {
++export async function nodeToDataURL(node, width, height, options = {}) {
+     const xmlns = 'http://www.w3.org/2000/svg';
+     const svg = document.createElementNS(xmlns, 'svg');
+     const foreignObject = document.createElementNS(xmlns, 'foreignObject');
+@@ -179,6 +182,9 @@ export async function nodeToDataURL(node, width, height) {
+     foreignObject.setAttribute('externalResourcesRequired', 'true');
+     svg.appendChild(foreignObject);
+     foreignObject.appendChild(node);
++    if (options.prepareSvg) {
++        await options.prepareSvg(svg);
++    }
+     return svgToDataURL(svg);
+ }
+ export const isInstanceOfElement = (node, instance) => {
 diff --git a/lib/clone-node.js b/lib/clone-node.js
 index 214f4d30a50baae7f007d2399eeac298366538c7..a881e63325fbd9d77682164e4919d66d9ec2e79b 100644
 --- a/lib/clone-node.js
@@ -437,10 +496,29 @@ index c91538bd9c3afa63326a91267fb7b5b9c999cccd..af4d87c9ebe96b1a75bd1091f450d4ec
                              .map(function (rule) {
                              var baseUrl = rule.parentStyleSheet
 diff --git a/lib/index.js b/lib/index.js
-index b8f1e8969373ea3b6a4217a884d129e471bbdf7c..252557f16f850650cdbcd041d89ab681fa36d49d 100644
+index b8f1e8969373ea3b6a4217a884d129e471bbdf7c..bb096ae0f785ad56e6b7124a1c48a00280e90769 100644
 --- a/lib/index.js
 +++ b/lib/index.js
-@@ -163,7 +163,7 @@ function toBlob(node, options) {
+@@ -60,7 +60,7 @@ function toSvg(node, options) {
+                 case 3:
+                     _b.sent();
+                     (0, apply_style_1.applyStyle)(clonedNode, options);
+-                    return [4 /*yield*/, (0, util_1.nodeToDataURL)(clonedNode, width, height)];
++                    return [4 /*yield*/, (0, util_1.nodeToDataURL)(clonedNode, width, height, options)];
+                 case 4:
+                     datauri = _b.sent();
+                     return [2 /*return*/, datauri];
+@@ -99,6 +99,9 @@ function toCanvas(node, options) {
+                         context.fillStyle = options.backgroundColor;
+                         context.fillRect(0, 0, canvas.width, canvas.height);
+                     }
++                    if (options.drawSvg) {
++                        return [2 /*return*/, options.drawSvg(context, img).then(function () { return canvas; })];
++                    }
+                     context.drawImage(img, 0, 0, canvas.width, canvas.height);
+                     return [2 /*return*/, canvas];
+             }
+@@ -163,7 +166,7 @@ function toBlob(node, options) {
                  case 0: return [4 /*yield*/, toCanvas(node, options)];
                  case 1:
                      canvas = _a.sent();
@@ -449,8 +527,25 @@ index b8f1e8969373ea3b6a4217a884d129e471bbdf7c..252557f16f850650cdbcd041d89ab681
                  case 2:
                      blob = _a.sent();
                      return [2 /*return*/, blob];
+diff --git a/lib/types.d.ts b/lib/types.d.ts
+index a832baf45e95d7b3bb076ecacd46e73493f3e9ef..fd589b2a8b7593658595bd9af39d5a58ec4b9c9a 100644
+--- a/lib/types.d.ts
++++ b/lib/types.d.ts
+@@ -93,4 +93,12 @@ export interface Options {
+      * An event handler for the error event when any image in html has problem with loading.
+      */
+     onImageErrorHandler?: OnErrorEventHandler;
++    /**
++     * Changes the SVG before it's turned into a URL.
++     */
++    prepareSvg?: (svg: SVGSVGElement) => Promise<void>;
++    /**
++     * Draws the loaded SVG, instead of the one `drawImage` that fills the canvas.
++     */
++    drawSvg?: (context: CanvasRenderingContext2D, image: HTMLImageElement) => Promise<void>;
+ }
 diff --git a/lib/util.js b/lib/util.js
-index 6a6ae9c8bd15b276d46773d853c2182aaba8326e..55968896a06e928da2a03f7f2af176ab2352c81b 100644
+index 6a6ae9c8bd15b276d46773d853c2182aaba8326e..dfe8a05ce508cbc01ba12e244549065335f1e826 100644
 --- a/lib/util.js
 +++ b/lib/util.js
 @@ -50,16 +50,17 @@ function resolveUrl(url, baseUrl) {
@@ -491,3 +586,23 @@ index 6a6ae9c8bd15b276d46773d853c2182aaba8326e..55968896a06e928da2a03f7f2af176ab
                  requestAnimationFrame(function () { return resolve(img); });
              });
          };
+@@ -224,7 +227,8 @@ function svgToDataURL(svg) {
+     });
+ }
+ exports.svgToDataURL = svgToDataURL;
+-function nodeToDataURL(node, width, height) {
++function nodeToDataURL(node, width, height, options) {
++    if (options === void 0) { options = {}; }
+     return __awaiter(this, void 0, void 0, function () {
+         var xmlns, svg, foreignObject;
+         return __generator(this, function (_a) {
+@@ -241,6 +245,9 @@ function nodeToDataURL(node, width, height) {
+             foreignObject.setAttribute('externalResourcesRequired', 'true');
+             svg.appendChild(foreignObject);
+             foreignObject.appendChild(node);
++            if (options.prepareSvg) {
++                return [2 /*return*/, options.prepareSvg(svg).then(function () { return svgToDataURL(svg); })];
++            }
+             return [2 /*return*/, svgToDataURL(svg)];
+         });
+     });

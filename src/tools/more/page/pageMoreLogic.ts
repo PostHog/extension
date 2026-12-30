@@ -1,0 +1,378 @@
+import { MakeLogicType, actions, afterMount, connect, kea, listeners, path, props, reducers, selectors } from 'kea'
+import { loaders } from 'kea-loaders'
+import type { PostHog } from 'posthog-js'
+
+import { sessionLogic } from '~/lib/sessionLogic'
+import { readAsDataUrl } from '~/lib/utils/readAsDataUrl'
+import type { PagePosthogBridge } from '~/messaging/pagePosthogBridge'
+import type { PageDebugInfo, PageMoreState } from '~/messaging/pageProtocol'
+import {
+    DEFAULT_PII_MASKING_COLOR,
+    applyPiiMaskingStylesheet,
+    getPiiMaskingWarnings,
+    onBeforePageCapture,
+} from '~/tools/masking/piiMaskingStyles'
+import { jpegDataUrl } from '~/tools/screenshots/page/jpegDataUrl'
+import { screenshotUploadLogic } from '~/tools/screenshots/page/screenshotUploadLogic'
+import type { EventDefinition } from '~/types'
+
+export type PageMoreCommand =
+    | { type: 'reload-debug-info' }
+    | { type: 'set-pii-masking'; enabled: boolean }
+    | { type: 'set-pii-masking-color'; color: string }
+    | { type: 'take-screenshot' }
+    | { type: 'set-screenshot-event-name'; name: string }
+    | { type: 'select-screenshot-event'; id: string }
+    | { type: 'upload-screenshot' }
+    | { type: 'close-screenshot' }
+
+// Toolbar naming exception: after an update, this ID finds the style that the version before it left on the page.
+const PII_MASKING_STYLESHEET_ID = 'posthog-toolbar-extension-pii-masking'
+
+// The panel shows the screenshot at its own width, so a small copy keeps the message light.
+const SCREENSHOT_PREVIEW_WIDTH = 640
+
+type ScreenshotResult = PageMoreState['screenshot']['result']
+
+interface PageMoreLogicProps {
+    /** Null when the page has no `window.posthog`. */
+    posthogBridge: PagePosthogBridge | null
+}
+
+export interface pageMoreLogicValues {
+    eventDefinitions: EventDefinition[] // screenshotUploadLogic
+    eventDefinitionsLoading: boolean // screenshotUploadLogic
+    eventName: string // screenshotUploadLogic
+    isModalOpen: boolean // screenshotUploadLogic
+    isTakingScreenshot: boolean // screenshotUploadLogic
+    selectedDefinition: EventDefinition | null // screenshotUploadLogic
+    uploadResultLoading: boolean // screenshotUploadLogic
+    posthog: PostHog | null // sessionLogic
+    debugInfo: PageDebugInfo | null
+    debugInfoLoading: boolean
+    pageState: PageMoreState
+    piiMaskingColor: string
+    piiMaskingEnabled: boolean
+    piiWarnings: string[]
+    screenshotPreview: string | null
+    screenshotResult: ScreenshotResult
+    suggestions: PageMoreState['screenshot']['suggestions']
+}
+
+export interface pageMoreLogicActions {
+    closeModal: () => {
+        value: true
+    } // screenshotUploadLogic
+    openModal: (screenshot: Blob) => {
+        screenshot: Blob
+    } // screenshotUploadLogic
+    submitUpload: (_: any) => any // screenshotUploadLogic
+    submitUploadFailure: (
+        error: string,
+        errorObject?: any
+    ) => {
+        error: string
+        errorObject?: any
+    } // screenshotUploadLogic
+    submitUploadSuccess: (
+        uploadResult: {
+            success: true
+        },
+        payload?: any
+    ) => {
+        payload?: any
+        uploadResult: {
+            success: true
+        }
+    } // screenshotUploadLogic
+    takeScreenshot: () => {
+        value: true
+    } // screenshotUploadLogic
+    takeScreenshotFailure: (error: string) => {
+        error: string
+    } // screenshotUploadLogic
+    handleCommand: (command: PageMoreCommand) => {
+        command: PageMoreCommand
+    }
+    loadDebugInfo: () => any
+    loadDebugInfoFailure: (
+        error: string,
+        errorObject?: any
+    ) => {
+        error: string
+        errorObject?: any
+    }
+    loadDebugInfoSuccess: (
+        debugInfo: PageDebugInfo | null,
+        payload?: any
+    ) => {
+        debugInfo: PageDebugInfo | null
+        payload?: any
+    }
+    openMore: () => {
+        value: true
+    }
+    setPiiMaskingColor: (color: string) => {
+        color: string
+    }
+    setPiiMaskingEnabled: (enabled: boolean) => {
+        enabled: boolean
+    }
+    setScreenshotPreview: (dataUrl: string | null) => {
+        dataUrl: string | null
+    }
+}
+
+export interface pageMoreLogicMeta {
+    __keaTypeGenInternalSelectorTypes: {
+        piiWarnings: (posthog: PostHog | null, piiMaskingEnabled: boolean) => string[]
+        suggestions: (eventDefinitions: EventDefinition[]) => PageMoreState['screenshot']['suggestions']
+        pageState: (
+            debugInfo: PageDebugInfo | null,
+            debugInfoLoading: boolean,
+            piiMaskingEnabled: boolean,
+            piiMaskingColor: string,
+            piiWarnings: string[],
+            isTakingScreenshot: boolean,
+            isModalOpen: boolean,
+            eventName: string,
+            suggestions: {
+                id: string
+                name: string
+            }[],
+            eventDefinitionsLoading: boolean,
+            selectedDefinition: EventDefinition | null,
+            uploadResultLoading: boolean,
+            screenshotResult:
+                | {
+                      status: 'uploaded'
+                  }
+                | {
+                      error: string
+                      status: 'failed'
+                  }
+                | null
+        ) => PageMoreState
+    }
+}
+
+export type pageMoreLogicType = MakeLogicType<
+    pageMoreLogicValues,
+    pageMoreLogicActions,
+    PageMoreLogicProps,
+    pageMoreLogicMeta
+>
+
+/** Runs in the content script for the "More" menu tools. */
+export const pageMoreLogic = kea<pageMoreLogicType>([
+    path(['tools', 'more', 'pageMoreLogic']),
+    props({} as PageMoreLogicProps),
+    connect(() => ({
+        values: [
+            sessionLogic,
+            ['posthog'],
+            screenshotUploadLogic,
+            [
+                'isTakingScreenshot',
+                'isModalOpen',
+                'eventName',
+                'eventDefinitions',
+                'eventDefinitionsLoading',
+                'selectedDefinition',
+                'uploadResultLoading',
+            ],
+        ],
+        actions: [
+            screenshotUploadLogic,
+            [
+                'takeScreenshot',
+                'takeScreenshotFailure',
+                'openModal',
+                'closeModal',
+                'submitUpload',
+                'submitUploadSuccess',
+                'submitUploadFailure',
+            ],
+        ],
+    })),
+    actions({
+        openMore: true,
+        handleCommand: (command: PageMoreCommand) => ({ command }),
+        setPiiMaskingEnabled: (enabled: boolean) => ({ enabled }),
+        setPiiMaskingColor: (color: string) => ({ color }),
+        setScreenshotPreview: (dataUrl: string | null) => ({ dataUrl }),
+    }),
+    loaders(({ props }) => ({
+        debugInfo: [
+            null as PageDebugInfo | null,
+            {
+                loadDebugInfo: async () => (await props.posthogBridge?.readDebugInfo()) ?? null,
+            },
+        ],
+    })),
+    reducers({
+        piiMaskingEnabled: [false, { persist: true }, { setPiiMaskingEnabled: (_, { enabled }) => enabled }],
+        piiMaskingColor: [
+            DEFAULT_PII_MASKING_COLOR as string,
+            { persist: true },
+            { setPiiMaskingColor: (_, { color }) => color },
+        ],
+        // The host sends the preview in its own message, so it stays out of the state the panel gets on every change.
+        screenshotPreview: [
+            null as string | null,
+            { setScreenshotPreview: (_, { dataUrl }) => dataUrl, closeModal: () => null },
+        ],
+        screenshotResult: [
+            null as ScreenshotResult,
+            {
+                takeScreenshot: () => null,
+                submitUpload: () => null,
+                submitUploadSuccess: () => ({ status: 'uploaded' }),
+                submitUploadFailure: (_, { error }) => ({ status: 'failed', error }),
+                takeScreenshotFailure: (_, { error }) => ({ status: 'failed', error }),
+            },
+        ],
+    }),
+    selectors({
+        piiWarnings: [
+            (s) => [s.posthog, s.piiMaskingEnabled],
+            (posthog: PostHog | null, piiMaskingEnabled: boolean): string[] =>
+                posthog && piiMaskingEnabled ? getPiiMaskingWarnings(posthog) : [],
+        ],
+        suggestions: [
+            (s) => [s.eventDefinitions],
+            (eventDefinitions: EventDefinition[]): PageMoreState['screenshot']['suggestions'] =>
+                eventDefinitions.map(({ id, name }) => ({ id, name })),
+        ],
+        pageState: [
+            (s) => [
+                s.debugInfo,
+                s.debugInfoLoading,
+                s.piiMaskingEnabled,
+                s.piiMaskingColor,
+                s.piiWarnings,
+                s.isTakingScreenshot,
+                s.isModalOpen,
+                s.eventName,
+                s.suggestions,
+                s.eventDefinitionsLoading,
+                s.selectedDefinition,
+                s.uploadResultLoading,
+                s.screenshotResult,
+            ],
+            (
+                debugInfo: PageDebugInfo | null,
+                debugInfoLoading: boolean,
+                piiMaskingEnabled: boolean,
+                piiMaskingColor: string,
+                piiWarnings: string[],
+                isTakingScreenshot: boolean,
+                isModalOpen: boolean,
+                eventName: string,
+                suggestions: PageMoreState['screenshot']['suggestions'],
+                eventDefinitionsLoading: boolean,
+                selectedDefinition: EventDefinition | null,
+                uploadResultLoading: boolean,
+                screenshotResult: ScreenshotResult
+            ): PageMoreState => ({
+                debugInfo,
+                debugInfoLoading,
+                piiMaskingEnabled,
+                piiMaskingColor,
+                piiWarnings,
+                screenshot: {
+                    taking: isTakingScreenshot,
+                    open: isModalOpen,
+                    eventName,
+                    suggestions,
+                    suggestionsLoading: eventDefinitionsLoading,
+                    selectedEventId: selectedDefinition?.id ?? null,
+                    uploading: uploadResultLoading,
+                    result: screenshotResult,
+                },
+            }),
+        ],
+    }),
+    listeners(({ actions, values }) => {
+        const applyPiiMasking = (): void =>
+            applyPiiMaskingStylesheet(
+                PII_MASKING_STYLESHEET_ID,
+                values.piiMaskingEnabled,
+                values.piiMaskingColor,
+                values.posthog
+            )
+        return {
+            openMore: () => {
+                actions.loadDebugInfo()
+            },
+            setPiiMaskingEnabled: applyPiiMasking,
+            setPiiMaskingColor: applyPiiMasking,
+            openModal: async ({ screenshot }) => {
+                try {
+                    const imageUrl = await readAsDataUrl(screenshot)
+                    actions.setScreenshotPreview(await jpegDataUrl(imageUrl, SCREENSHOT_PREVIEW_WIDTH))
+                } catch {
+                    actions.takeScreenshotFailure("Couldn't read the screenshot")
+                }
+            },
+            handleCommand: ({ command }) => {
+                const screenshot = screenshotUploadLogic.actions
+                switch (command.type) {
+                    case 'reload-debug-info':
+                        actions.loadDebugInfo()
+                        return
+                    case 'set-pii-masking':
+                        actions.setPiiMaskingEnabled(command.enabled)
+                        return
+                    case 'set-pii-masking-color':
+                        actions.setPiiMaskingColor(command.color)
+                        return
+                    case 'take-screenshot':
+                        screenshot.takeScreenshot()
+                        return
+                    case 'set-screenshot-event-name':
+                        screenshot.setEventName(command.name)
+                        return
+                    case 'select-screenshot-event': {
+                        const definition = values.eventDefinitions.find(({ id }) => id === command.id)
+                        if (definition) {
+                            screenshot.selectEvent(definition)
+                        }
+
+                        return
+                    }
+                    case 'upload-screenshot':
+                        screenshot.submitUpload(null)
+                        return
+                    case 'close-screenshot':
+                        screenshot.closeModal()
+                        return
+                }
+            },
+        }
+    }),
+    afterMount(({ values, cache, props }) => {
+        const applyPiiMasking = (): void =>
+            applyPiiMaskingStylesheet(
+                PII_MASKING_STYLESHEET_ID,
+                values.piiMaskingEnabled,
+                values.piiMaskingColor,
+                values.posthog
+            )
+        cache.disposables.add(
+            () =>
+                onBeforePageCapture(async () => {
+                    if (values.piiMaskingEnabled) {
+                        await props.posthogBridge?.refreshSessionRecordingConfig()
+                        applyPiiMasking()
+                    }
+                }),
+            'piiMaskingBeforeCapture'
+        )
+        cache.disposables.add(() => {
+            // A persisted preview comes back on with the page tools.
+            applyPiiMasking()
+            return () => applyPiiMaskingStylesheet(PII_MASKING_STYLESHEET_ID, false, values.piiMaskingColor, null)
+        }, 'piiMasking')
+    }),
+])

@@ -1,0 +1,304 @@
+import { MakeLogicType, actions, connect, kea, listeners, path, reducers, selectors } from 'kea'
+import { loaders } from 'kea-loaders'
+import type { PostHog } from 'posthog-js/dist/module'
+
+import { toast } from '@posthog/quill'
+
+import { ANALYTICS_EVENTS } from '~/lib/analyticsEvents'
+import { sessionLogic } from '~/lib/sessionLogic'
+import { thisPosthog } from '~/lib/thisPosthog'
+import { PromiseTimeoutError } from '~/lib/utils/async'
+import { permanentlyMount } from '~/lib/utils/kea-logic-builders'
+import { objectsEqual } from '~/lib/utils/objects'
+import { readAsDataUrl } from '~/lib/utils/readAsDataUrl'
+import { comparisonStates, pickAfterCapture } from '~/tools/flags/flagComparisonStates'
+import type { FlagInfo } from '~/tools/flags/flagInfo'
+
+import {
+    capturePage,
+    imagesMatch,
+    isCaptureRunning,
+    readFlagOverrides,
+    waitForPageToSettle,
+    writeFlagOverrides,
+} from './flagComparison'
+import { CaptureStillRunningError, FlagOverridesChangedError } from './flagComparisonErrors'
+import { flagsLogic } from './flagsLogic'
+
+export interface FlagComparisonCapture {
+    value: string | boolean
+    label: string
+    /** A data URL, because in Safari the policy of a website can block an object URL. */
+    url: string
+    width: number
+    height: number
+    /** The page looked the same as with the flag off. Always true for the off capture itself. */
+    sameAsOff: boolean
+}
+
+export interface FlagComparison {
+    flagKey: string
+    /** The first capture is the flag turned off. */
+    captures: FlagComparisonCapture[]
+    identical: boolean
+}
+
+// Don't rename: charts use these values, which the comparison failed event sends as `reason`. It never sends the error
+// message, because that can quote the page.
+export type FlagComparisonFailureReason =
+    | 'overrides_changed'
+    | 'capture_still_running'
+    | 'capture_timeout'
+    | 'capture_failed'
+    | 'captures_too_large'
+
+export function comparisonFailureReason(error: unknown): FlagComparisonFailureReason {
+    if (error instanceof FlagOverridesChangedError) {
+        return 'overrides_changed'
+    }
+
+    if (error instanceof CaptureStillRunningError) {
+        return 'capture_still_running'
+    }
+
+    if (error instanceof PromiseTimeoutError) {
+        return 'capture_timeout'
+    }
+
+    return 'capture_failed'
+}
+
+export interface flagComparisonLogicValues {
+    posthog: PostHog | null // sessionLogic
+    afterCapture: FlagComparisonCapture | null
+    afterValue: boolean | string | null
+    beforeCapture: FlagComparisonCapture | null
+    comparingFlagKey: string | null
+    comparison: FlagComparison | null
+    comparisonLoading: boolean
+    onCaptures: FlagComparisonCapture[]
+}
+
+export interface flagComparisonLogicActions {
+    checkLocalOverrides: () => {
+        value: true
+    } // flagsLogic
+    closeComparison: () => {
+        value: true
+    }
+    closeComparisonFailure: (
+        error: string,
+        errorObject?: any
+    ) => {
+        error: string
+        errorObject?: any
+    }
+    closeComparisonSuccess: (
+        comparison: null,
+        payload?: {
+            value: true
+        }
+    ) => {
+        comparison: null
+        payload?: {
+            value: true
+        }
+    }
+    compareFlag: (flag: FlagInfo) => {
+        flag: FlagInfo
+    }
+    compareFlagFailure: (
+        error: string,
+        errorObject?: any
+    ) => {
+        error: string
+        errorObject?: any
+    }
+    compareFlagSuccess: (
+        comparison: FlagComparison,
+        payload?: {
+            flag: FlagInfo
+        }
+    ) => {
+        comparison: FlagComparison
+        payload?: {
+            flag: FlagInfo
+        }
+    }
+    setAfterValue: (value: boolean | string) => {
+        value: boolean | string
+    }
+}
+
+export interface flagComparisonLogicMeta {
+    __keaTypeGenInternalSelectorTypes: {
+        beforeCapture: (comparison: FlagComparison | null) => FlagComparisonCapture | null
+        onCaptures: (comparison: FlagComparison | null) => FlagComparisonCapture[]
+        afterCapture: (
+            onCaptures: FlagComparisonCapture[],
+            afterValue: boolean | string | null
+        ) => FlagComparisonCapture | null
+    }
+}
+
+export type flagComparisonLogicType = MakeLogicType<
+    flagComparisonLogicValues,
+    flagComparisonLogicActions,
+    Record<string, any>,
+    flagComparisonLogicMeta
+>
+
+export const flagComparisonLogic = kea<flagComparisonLogicType>([
+    path(['tools', 'flags', 'flagComparisonLogic']),
+    connect(() => ({
+        values: [sessionLogic, ['posthog']],
+        actions: [flagsLogic, ['checkLocalOverrides']],
+    })),
+    actions({
+        compareFlag: (flag: FlagInfo) => ({ flag }),
+        closeComparison: true,
+        setAfterValue: (value: string | boolean) => ({ value }),
+    }),
+    loaders(({ values, actions, cache }) => ({
+        comparison: [
+            null as FlagComparison | null,
+            {
+                compareFlag: async ({ flag }): Promise<FlagComparison> => {
+                    const posthog = values.posthog
+                    if (!posthog) {
+                        throw new Error('The page has no PostHog client to override flags with')
+                    }
+
+                    // Checked before any override is written, so a refused run leaves the page as it is.
+                    if (isCaptureRunning()) {
+                        throw new CaptureStillRunningError()
+                    }
+
+                    const states = comparisonStates(flag)
+                    const startedAt = performance.now()
+                    thisPosthog.capture(ANALYTICS_EVENTS.FLAG_COMPARISON_STARTED, {
+                        state_count: states.length,
+                    })
+
+                    const previousOverrides = readFlagOverrides(posthog)
+                    // An expired session or an impersonation load can replace the overrides during the run.
+                    // Their state then wins, so the comparison stops and does not restore over it.
+                    let lastWritten = previousOverrides
+                    const ownsOverrides = (): boolean => objectsEqual(readFlagOverrides(posthog), lastWritten)
+                    const restoreOverrides = (): void => {
+                        if (ownsOverrides()) {
+                            writeFlagOverrides(posthog, previousOverrides)
+                        }
+                    }
+
+                    // The SDK persists overrides, and a reload or a link click during the run skips the `finally` below.
+                    cache.disposables.add(
+                        () => {
+                            window.addEventListener('pagehide', restoreOverrides)
+                            return () => window.removeEventListener('pagehide', restoreOverrides)
+                        },
+                        'restoreOverridesOnPageHide',
+                        { pauseOnPageHidden: false }
+                    )
+                    const captures: FlagComparisonCapture[] = []
+                    let offBlob: Blob | null = null
+                    try {
+                        for (const state of states) {
+                            if (!ownsOverrides()) {
+                                throw new FlagOverridesChangedError()
+                            }
+
+                            lastWritten = { ...previousOverrides, [flag.key]: state.value }
+                            writeFlagOverrides(posthog, lastWritten)
+                            await waitForPageToSettle()
+                            const { blob, width, height } = await capturePage()
+                            if (!ownsOverrides()) {
+                                throw new FlagOverridesChangedError()
+                            }
+
+                            offBlob ??= blob
+                            captures.push({
+                                ...state,
+                                url: await readAsDataUrl(blob),
+                                width,
+                                height,
+                                sameAsOff: await imagesMatch(offBlob, blob),
+                            })
+                        }
+                    } finally {
+                        cache.disposables.dispose('restoreOverridesOnPageHide')
+                        restoreOverrides()
+                        actions.checkLocalOverrides()
+                    }
+
+                    const identical = captures.every((capture) => capture.sameAsOff)
+                    thisPosthog.capture(ANALYTICS_EVENTS.FLAG_COMPARISON_COMPLETED, {
+                        state_count: states.length,
+                        identical,
+                        duration_ms: Math.round(performance.now() - startedAt),
+                    })
+                    return { flagKey: flag.key, captures, identical }
+                },
+                closeComparison: () => null,
+            },
+        ],
+    })),
+    reducers({
+        comparingFlagKey: [
+            null as string | null,
+            {
+                compareFlag: (_, { flag }) => flag.key,
+                compareFlagSuccess: () => null,
+                compareFlagFailure: () => null,
+            },
+        ],
+        afterValue: [
+            null as string | boolean | null,
+            {
+                compareFlag: () => null,
+                setAfterValue: (_, { value }) => value,
+            },
+        ],
+    }),
+    selectors({
+        beforeCapture: [
+            (s) => [s.comparison],
+            (comparison: FlagComparison | null): FlagComparisonCapture | null => comparison?.captures[0] ?? null,
+        ],
+        onCaptures: [
+            (s) => [s.comparison],
+            (comparison: FlagComparison | null): FlagComparisonCapture[] => comparison?.captures.slice(1) ?? [],
+        ],
+        afterCapture: [
+            (s) => [s.onCaptures, s.afterValue],
+            (onCaptures: FlagComparisonCapture[], afterValue: string | boolean | null): FlagComparisonCapture | null =>
+                pickAfterCapture(onCaptures, afterValue),
+        ],
+    }),
+    listeners(() => ({
+        compareFlagFailure: ({ errorObject }) => {
+            thisPosthog.capture(ANALYTICS_EVENTS.FLAG_COMPARISON_FAILED, {
+                reason: comparisonFailureReason(errorObject),
+            })
+            if (errorObject instanceof FlagOverridesChangedError) {
+                toast.info({
+                    title: 'The comparison stopped because the flag overrides changed. Start it again to compare.',
+                })
+                return
+            }
+
+            if (errorObject instanceof CaptureStillRunningError) {
+                toast.info({ title: 'The last capture is still finishing. Try again in a few seconds.' })
+                return
+            }
+
+            toast.error({
+                title: "Couldn't capture the page. Images or fonts from other sites can block the capture. Try again on a page without them.",
+            })
+        },
+    })),
+    // A comparison writes overrides to the page for several seconds.
+    // The logic stays mounted when the flags menu closes, so the `pagehide` restore stays attached
+    // and `comparingFlagKey` keeps the override controls disabled until the comparison ends.
+    permanentlyMount(),
+])

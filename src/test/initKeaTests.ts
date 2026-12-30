@@ -9,8 +9,8 @@ import { testUtilsPlugin } from 'kea-test-utils'
 import { waitForPlugin } from 'kea-waitfor'
 import { windowValuesPlugin } from 'kea-window-values'
 
-import { toolbarConfigLogic } from '~/shared/toolbarConfigLogic'
-import type { ToolbarConfigProps } from '~/shared/toolbarConfigLogic'
+import { sessionLogic } from '~/lib/sessionLogic'
+import type { SessionProps } from '~/lib/sessionLogic'
 
 /** Loader failures that a test causes on purpose stay out of the output. */
 export function initKeaTests(): void {
@@ -30,8 +30,8 @@ export function initKeaTests(): void {
 }
 
 /** Page tools that are signed in to project 1, which has environment 2. */
-export function mountSignedInConfig(props: Partial<ToolbarConfigProps> = {}): void {
-    toolbarConfigLogic
+export function mountSignedInConfig(props: Partial<SessionProps> = {}): void {
+    sessionLogic
         .build({
             uiHost: 'http://localhost',
             project: { teamId: 2, projectId: 1 },

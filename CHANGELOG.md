@@ -1,5 +1,21 @@
 # @posthog/extension
 
+## 0.7.0
+
+### Minor changes
+
+- [48dc98c](https://github.com/PostHog/extension/commit/48dc98cadd1581a6a7fda6f0ecdf278fdaf480b7) You now connect to PostHog first and choose the project on the consent screen. The extension no longer needs you to be logged in to PostHog in the same browser. You can connect several projects and switch between them in the panel's settings. After this update, everyone connects once more, chooses the PostHog host again if it isn't PostHog Cloud US, and starts from the default settings on each website. That turns **Hide PII** off, so turn it on again before you take a screenshot. You can disconnect a project in the panel's settings, which also revokes its access in PostHog. A self-hosted PostHog needs a version that supports this.
+- [48dc98c](https://github.com/PostHog/extension/commit/48dc98cadd1581a6a7fda6f0ecdf278fdaf480b7) The extension now also builds for Safari 18.4 and later on macOS, where the panel opens in its own window. It sends usage data only if you agree in the panel.
+- [48dc98c](https://github.com/PostHog/extension/commit/48dc98cadd1581a6a7fda6f0ecdf278fdaf480b7) The extension now also runs in Firefox 140 and later, in the sidebar. Usage data stays off there until you allow it.
+
+### Patch changes
+
+- [48dc98c](https://github.com/PostHog/extension/commit/48dc98cadd1581a6a7fda6f0ecdf278fdaf480b7) Fixed the panel staying on the previous tab when you switch tabs right after opening it.
+- [48dc98c](https://github.com/PostHog/extension/commit/48dc98cadd1581a6a7fda6f0ecdf278fdaf480b7) If you limited which websites the extension can use, the panel now has a button that asks for access to your project's authorized URLs. It names the authorized URLs that are too broad to ask for.
+- [48dc98c](https://github.com/PostHog/extension/commit/48dc98cadd1581a6a7fda6f0ecdf278fdaf480b7) When you turn usage data off, events that were still waiting to be sent are dropped.
+- [48dc98c](https://github.com/PostHog/extension/commit/48dc98cadd1581a6a7fda6f0ecdf278fdaf480b7) Fixed an open tool that kept loading after a website changed its URL without loading a new page.
+- [42d35c4](https://github.com/PostHog/extension/commit/42d35c4eaef32704c8bcef43b62462e6fc15a84c) The Safari version now has a full-size app icon, and its description matches how the panel opens there. The extension is also a smaller download, because it no longer includes styles it doesn't use.
+
 ## 0.6.1
 
 ### Patch changes
