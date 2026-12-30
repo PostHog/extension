@@ -61,6 +61,40 @@ const evaluateIn = async (tab, run, ...args) =>
 let panelTab
 const inPanel = async (run, ...args) => await evaluateIn(panelTab, run, ...args)
 
+/** Runs in the panel. Notes how it follows the tab and connects to the page, to explain a failure that is rare. */
+function recordConnection() {
+    const steps = (globalThis.connectionSteps = [])
+    const note = (...details) =>
+        steps.push([Math.round(performance.now()), ...details.map((detail) => JSON.stringify(detail))].join(' '))
+    const { scripting, tabs } = browser
+    const { executeScript } = scripting
+    const { connect } = tabs
+
+    tabs.onUpdated.addListener((id, change) => note('tab updated', id, change))
+
+    scripting.executeScript = async (injection) => {
+        const what = injection.files ?? injection.args
+        note('script starts', what)
+        try {
+            const frames = await executeScript.call(scripting, injection)
+            note('script ends', what, frames?.[0]?.result)
+            return frames
+        } catch (error) {
+            note('script fails', what, String(error))
+            throw error
+        }
+    }
+
+    tabs.connect = (...args) => {
+        const port = connect.apply(tabs, args)
+        note('port opens')
+        // Only the names of what the page sends, because a state holds everything the tools show.
+        port.onMessage.addListener(({ type, patch }) => note('page sends', type, Object.keys(patch ?? {})))
+        port.onDisconnect.addListener(() => note('port closes'))
+        return port
+    }
+}
+
 async function screenshot(tab, name) {
     const file = screenshotPath(name)
     if (file) {
@@ -205,6 +239,7 @@ try {
     await refreshesExpiredToken(panel, postHog)
     await savesHeatmap(panel, postHog)
     await comparesFlag(panel, site)
+    await inPanel(recordConnection)
     await worksAfterBack(panel, site)
     await followsUrlChange(panel)
     await explainsDeniedRequest(panel, postHog)
@@ -271,6 +306,8 @@ try {
         await panel.waitForShown('toolbar-extension-mode-actions')
     })
 
+    // The step before it opened a new panel.
+    await inPanel(recordConnection)
     await disconnects(panel, postHog)
     await asksAgainAfterSecond401(panel, postHog)
     await explainsNoAccess(panel)
@@ -287,6 +324,8 @@ try {
     console.error('Tabs:', await tabs().catch(() => undefined))
     console.error('Panel:', await inPanel(() => document.body.innerText).catch(() => undefined))
     console.error('API requests:', postHog.state.apiRequests)
+    const steps = await inPanel(() => globalThis.connectionSteps?.join('\n')).catch(() => undefined)
+    console.error(`Connection steps:\n${steps}`)
     throw error
 } finally {
     safari.stop()
