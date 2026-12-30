@@ -32,7 +32,8 @@ async function toRequestBody(payload: Record<string, any> | FormData | undefined
     }
 
     const fields = await Promise.all(
-        [...payload.entries()].map(
+        // A Firefox content script can't iterate what `entries()` returns.
+        [...payload].map(
             async ([name, value]): Promise<FormField> =>
                 typeof value === 'string'
                     ? { name, value }

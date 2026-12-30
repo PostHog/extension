@@ -1,8 +1,8 @@
 import { listenForMessages } from './background/messageHandler'
 import { unbindTab } from './background/pageApi'
-import { lockStorage } from './background/privateStorage'
 import { extensionBrowser } from './browser/extensionApi'
 import { listenForAppMessages, openPanelFromToolbarButton } from './browser/extensionBrowser'
+import { lockStorage } from './browser/privateStorage'
 
 void lockStorage()
 openPanelFromToolbarButton()

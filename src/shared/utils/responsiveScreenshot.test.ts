@@ -70,4 +70,24 @@ describe('captureResponsiveScreenshots', () => {
         expect(await elapsed).toBeLessThan(2 * 4000)
         expect(capturedSources).toEqual([BLANK_IMAGE, BLANK_IMAGE, BLANK_IMAGE])
     })
+
+    it('captures the page when the browser replaces the document of a new iframe as it loads', async () => {
+        document.body.innerHTML = '<h1>Pricing</h1>'
+        const appendChild = document.body.appendChild.bind(document.body)
+        vi.spyOn(document.body, 'appendChild').mockImplementationOnce((iframe) => {
+            iframe.addEventListener('load', () => (iframe as HTMLIFrameElement).contentDocument?.body.replaceChildren())
+            return appendChild(iframe)
+        })
+        const capturedTexts: (string | null)[] = []
+        ;(captureElementScreenshot as Mock).mockImplementation(async (element: HTMLElement) => {
+            capturedTexts.push(element.textContent)
+            return new Blob()
+        })
+
+        const promise = captureResponsiveScreenshots([320])
+        await vi.runAllTimersAsync()
+        await promise
+
+        expect(capturedTexts).toEqual(['Pricing'])
+    })
 })

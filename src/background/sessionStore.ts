@@ -1,7 +1,7 @@
+import { readPrivate, writePrivate } from '~/browser/privateStorage'
 import type { SessionKey } from '~/messaging/backgroundMessages'
 
 import { CLIENT_ID } from './oauth'
-import { readPrivate, writePrivate } from './privateStorage'
 
 export interface StoredSession {
     clientId: string

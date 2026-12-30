@@ -10,6 +10,7 @@ import {
     TabChangeInfo,
     extensionBrowser,
 } from './extensionApi'
+import { readPrivate, writePrivate } from './privateStorage'
 
 // pinned: extension storage key, renaming it resets the saved PostHog host
 const UI_HOST_STORAGE_KEY = 'posthogUiHost'
@@ -147,14 +148,14 @@ export async function openTab(url: string): Promise<void> {
     await extensionBrowser.tabs.create({ url })
 }
 
+/** Private, because the extension sends its tokens to this host. */
 export async function getStoredUiHost(): Promise<string | null> {
-    const stored = await extensionBrowser.storage.local.get(UI_HOST_STORAGE_KEY)
-    const value = stored[UI_HOST_STORAGE_KEY]
+    const value = await readPrivate(UI_HOST_STORAGE_KEY)
     return typeof value === 'string' ? value : null
 }
 
 export async function setStoredUiHost(uiHost: string): Promise<void> {
-    await extensionBrowser.storage.local.set({ [UI_HOST_STORAGE_KEY]: uiHost })
+    await writePrivate(UI_HOST_STORAGE_KEY, uiHost)
 }
 
 function originPattern(uiHost: string): ExtensionPermissions {

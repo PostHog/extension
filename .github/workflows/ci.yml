@@ -65,9 +65,14 @@ jobs:
             - run: pnpm test:e2e:chrome
 
     firefox:
-        name: Test in Firefox
+        name: Test in Firefox (${{ matrix.version }})
         runs-on: ubuntu-24.04
         timeout-minutes: 15
+        strategy:
+            fail-fast: false
+            matrix:
+                # The oldest version is `strict_min_version` in scripts/manifest.mjs.
+                version: ['140.0', stable]
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
@@ -79,3 +84,5 @@ jobs:
                   cache: pnpm
             - run: pnpm install --frozen-lockfile
             - run: pnpm test:e2e:firefox
+              env:
+                  FIREFOX_VERSION: ${{ matrix.version }}

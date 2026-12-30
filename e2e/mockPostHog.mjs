@@ -9,12 +9,17 @@ const JSON_HEADERS = { 'Content-Type': 'application/json' }
 
 const sha256 = (value) => crypto.createHash('sha256').update(value).digest('base64url')
 
-async function readBody(request) {
+async function readBytes(request) {
     const chunks = []
     for await (const chunk of request) {
         chunks.push(chunk)
     }
-    return Buffer.concat(chunks).toString()
+    return Buffer.concat(chunks)
+}
+
+async function readForm(request) {
+    const body = await readBytes(request)
+    return await new Response(body, { headers: { 'Content-Type': request.headers['content-type'] } }).formData()
 }
 
 /**
@@ -34,6 +39,7 @@ export async function startMockPostHog(
         consentDelayMs: 0,
         tokenRequests: [],
         apiRequests: [],
+        savedHeatmaps: [],
         problems: [],
     }
     const codes = new Map()
@@ -51,7 +57,7 @@ export async function startMockPostHog(
     }
 
     async function issueToken(request, response) {
-        const params = Object.fromEntries(new URLSearchParams(await readBody(request)))
+        const params = Object.fromEntries(new URLSearchParams((await readBytes(request)).toString()))
         state.tokenRequests.push(params)
         if (params.client_secret || request.headers.authorization) {
             state.problems.push('The token request carries a client secret')
@@ -90,7 +96,7 @@ export async function startMockPostHog(
         )
     }
 
-    function answerApi(request, url, response) {
+    async function answerApi(request, url, response) {
         const token = request.headers.authorization?.replace(/^Bearer /, '')
         state.apiRequests.push(`${request.method} ${url.pathname}`)
         if (request.headers.cookie) {
@@ -102,6 +108,10 @@ export async function startMockPostHog(
         }
 
         const path = url.pathname.replace(/^\/api\/projects\/\d+\//, '')
+        if (path === 'saved/capture/') {
+            state.savedHeatmaps.push(await readForm(request))
+        }
+
         const body = apiAnswers[path] ?? { results: [], next: null }
         response.writeHead(200, JSON_HEADERS).end(JSON.stringify(body))
     }
@@ -115,7 +125,7 @@ export async function startMockPostHog(
         } else if (sessionAnswers[url.pathname]) {
             response.writeHead(200, JSON_HEADERS).end(JSON.stringify(sessionAnswers[url.pathname]))
         } else if (url.pathname.startsWith('/api/projects/')) {
-            answerApi(request, url, response)
+            void answerApi(request, url, response)
         } else {
             response.writeHead(404, JSON_HEADERS).end('{}')
         }
@@ -148,6 +158,7 @@ const sessionAnswersFor = (websiteOrigin) => ({
 })
 
 const API_ANSWERS = {
+    'saved/capture/': { id: 'heatmap-id', short_id: 'heatmap' },
     'actions/': {
         results: [
             {

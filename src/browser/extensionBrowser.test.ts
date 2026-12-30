@@ -13,7 +13,7 @@ const onUpdated = { addListener: vi.fn(), removeListener: vi.fn() }
     tabs: { create: createTab, query: queryTabs, onActivated, onUpdated },
     windows: { getCurrent: getCurrentWindow },
     sidePanel: { open: openSidePanel },
-    storage: { local: { set: setStorage } },
+    storage: { local: { set: setStorage, setAccessLevel: async () => undefined } },
 }
 
 describe('respondToAppMessage', () => {
@@ -58,7 +58,7 @@ describe('respondToAppMessage', () => {
         expect(response).toEqual({ opened: true, panelOpened })
         expect(createTab).toHaveBeenCalledWith({ url: 'https://example.com/' })
         expect(openSidePanel).toHaveBeenCalledWith({ windowId: 7 })
-        expect(setStorage).toHaveBeenCalledWith({ posthogUiHost: 'https://eu.posthog.com' })
+        await vi.waitFor(() => expect(setStorage).toHaveBeenCalledWith({ posthogUiHost: 'https://eu.posthog.com' }))
     })
 
     test('answers that the tab opened when Chrome takes too long to open the side panel', async () => {

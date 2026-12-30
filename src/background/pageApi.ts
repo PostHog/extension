@@ -1,8 +1,8 @@
 import { extensionBrowser } from '~/browser/extensionApi'
+import { lockStorage } from '~/browser/privateStorage'
 import type { ToolbarProject, ToolbarRouteScope } from '~/lib/toolbar/toolbarProject'
 import type { ApiRequest, ApiRequestBody, ApiResponse, TabBinding } from '~/messaging/backgroundMessages'
 
-import { lockStorage } from './privateStorage'
 import { authorizedFetch } from './session'
 
 const BINDING_KEY_PREFIX = 'posthogTabBinding:'

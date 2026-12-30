@@ -38,7 +38,9 @@ function postToPageAgent(request: PageAgentRequest): number {
 function onPageAgentReply(handler: (reply: PageAgentReply) => void): () => void {
     const listener = (event: MessageEvent): void => {
         if (event.source === window && isPageAgentReplyMessage(event.data)) {
-            handler(event.data.reply)
+            // In Firefox the message belongs to the page, so its objects have another `constructor` than the ones made
+            // here, and a comparison of the two fails.
+            handler(structuredClone(event.data.reply))
         }
     }
     window.addEventListener('message', listener)

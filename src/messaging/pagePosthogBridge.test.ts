@@ -1,3 +1,7 @@
+import { runInNewContext } from 'node:vm'
+
+import { objectsEqual } from '~/lib/utils/objects'
+
 import { PAGE_AGENT_REPLY_SOURCE, PageAgentReply, PageAgentRequestMessage } from './pageAgentProtocol'
 import { PageFlagMutationStatus, PagePosthogBridge } from './pagePosthogBridge'
 import type { PageAnalyticsInfo } from './pageToolbarBridge'
@@ -94,6 +98,21 @@ describe('PagePosthogBridge', () => {
         await refreshed
 
         expect(bridge.posthog.config.session_recording).toEqual({ maskAllInputs: true })
+    })
+
+    it('compares equal to the overrides it wrote when the answer comes from another global', () => {
+        const overrides = { 'launch-banner': false }
+        bridge.posthog.featureFlags.overrideFeatureFlags({ flags: overrides })
+        const answer: PageAgentReply = {
+            kind: 'result',
+            id: requests[0].id,
+            ok: true,
+            featureFlags: { ...INFO.featureFlags, overrides },
+        }
+
+        reply(runInNewContext(`(${JSON.stringify(answer)})`))
+
+        expect(objectsEqual(bridge.posthog.get_property('$override_feature_flags'), overrides)).toBe(true)
     })
 
     it('ends a debug info request when the page has no posthog-js to answer it', async () => {
