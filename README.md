@@ -322,7 +322,7 @@ Grant that principal `roles/iam.workloadIdentityUser` on the service account.
   The add-on ID in `scripts/manifest.mjs` can't change after that.
   Then set the repository variable `PUBLISH_TO_FIREFOX` to `true`, so later releases go there too.
   If you submitted an older version than the one in `package.json`, Mozilla never gets that one, so also set `NEVER_LIVE_VERSION` to `firefox:` and the version in `package.json`.
-- **`app-store` environment:** limit it to the `main` branch, and add these secrets from **Users and Access > Integrations > App Store Connect API** in [App Store Connect](https://appstoreconnect.apple.com/access/integrations/api):
+- **`safari-app-store` environment:** limit it to the `main` branch, and add these secrets from **Users and Access > Integrations > App Store Connect API** in [App Store Connect](https://appstoreconnect.apple.com/access/integrations/api):
 
 | Secret                          | Value                                                          |
 | ------------------------------- | -------------------------------------------------------------- |
@@ -342,7 +342,7 @@ Make it a team key with the **Admin** role. Apple signs the app with [certificat
   ```
 
   When Apple has approved that version, set the repository variable `PUBLISH_TO_SAFARI` to `true`. Before that, the next release would wait for it.
-  If `package.json` has a later version by then, the App Store never gets that one, so also set `NEVER_LIVE_VERSION` to `safari:` and that version.
+  If `package.json` has a later version by then, the App Store for Safari never gets that one, so also set `NEVER_LIVE_VERSION` to `safari:` and that version.
   A release's build number is the number and the attempt of its workflow run, such as `14.1`. Give a later upload by hand a higher number than the last one, but lower than the next run's, because Apple refuses a lower number.
 
 - **Release app:** create a GitHub App named `Releaser (extension)`, as PostHog's [GitHub Apps guide](https://posthog.com/handbook/engineering/security/github-apps) describes.

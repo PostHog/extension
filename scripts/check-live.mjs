@@ -3,7 +3,7 @@
 //
 //   node scripts/check-live.mjs <version>
 //
-// PUBLISH_TO_FIREFOX=true also checks addons.mozilla.org, and PUBLISH_TO_SAFARI=true the App Store.
+// PUBLISH_TO_FIREFOX=true also checks addons.mozilla.org, and PUBLISH_TO_SAFARI=true the App Store for Safari.
 // NEVER_LIVE_VERSION names a version that one store never gets, such as `firefox:0.7.0`, so the next release doesn't
 // wait for it there. Separate several with spaces.
 //
@@ -46,7 +46,7 @@ async function fetchSafariVersion() {
     // Apple's servers keep each answer for a day, and the unused parameter asks for a new one.
     const response = await fetch(`${MAC_APP_URL}&time=${Date.now()}`)
     if (!response.ok) {
-        throw new Error(`The App Store answered with ${response.status}`)
+        throw new Error(`The App Store for Safari answered with ${response.status}`)
     }
 
     // The list stays empty until Apple approves the first version.
@@ -64,7 +64,7 @@ if (process.env.PUBLISH_TO_FIREFOX === 'true') {
 }
 
 if (process.env.PUBLISH_TO_SAFARI === 'true') {
-    stores.push({ id: 'safari', name: 'the App Store', fetchVersion: fetchSafariVersion })
+    stores.push({ id: 'safari', name: 'the App Store for Safari', fetchVersion: fetchSafariVersion })
 }
 
 const neverLive = (process.env.NEVER_LIVE_VERSION ?? '').split(/\s+/)

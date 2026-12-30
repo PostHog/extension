@@ -165,20 +165,22 @@ async function waitForProcessing(appId) {
         }
 
         if (state?.state === 'FAILED') {
-            throw new Error(`Apple refused build ${buildNumber}: ${JSON.stringify(state.errors, null, 2)}`)
+            throw new Error(`Apple refused Safari build ${buildNumber}: ${JSON.stringify(state.errors, null, 2)}`)
         }
 
         await sleep(PROCESSING_POLL_MS)
     }
 
-    console.log(`::warning::Apple still processes build ${buildNumber}. Check in App Store Connect that it accepts it.`)
+    console.log(
+        `::warning::Apple still processes Safari build ${buildNumber}. Check in App Store Connect that it accepts it.`
+    )
 }
 
 const appId = await findAppId()
 if (await hasVersion(appId)) {
-    console.log(`App Store Connect already has version ${version}`)
+    console.log(`App Store Connect already has Safari version ${version}`)
 } else {
     signAndUpload()
     await waitForProcessing(appId)
-    console.log(`Uploaded version ${version}, build ${buildNumber}. Submit it for review in App Store Connect.`)
+    console.log(`Uploaded Safari version ${version}, build ${buildNumber}. Submit it for review in App Store Connect.`)
 }
