@@ -5,7 +5,8 @@ const ICONS = {
     192: 'icons/android-chrome-192x192.png',
 }
 
-export const ICON_FILES = Object.values(ICONS)
+// Mac app icons are this large, and the app for Safari takes its icon from the manifest.
+const SAFARI_ICONS = { ...ICONS, 1024: 'icons/posthog-1024x1024.png' }
 
 /**
  * The public key of the Chrome Web Store item. It gives an unpacked build the store's extension ID, which PostHog's
@@ -26,6 +27,13 @@ export const FIREFOX_ADDON_ID = 'extension@posthog.com'
 export function buildManifest(version, browser) {
     return { ...sharedManifest(version), ...BROWSER_MANIFESTS[browser] }
 }
+
+/**
+ * The icon files that a manifest names.
+ *
+ * @param {{ icons: Record<string, string> }} manifest
+ */
+export const iconFiles = ({ icons }) => Object.values(icons)
 
 /** @param {string} version */
 function sharedManifest(version) {
@@ -97,6 +105,9 @@ const FIREFOX_MANIFEST = {
 
 const SAFARI_MANIFEST = {
     ...BACKGROUND_PAGE,
+    // Safari has no side panel, so there the panel is a window.
+    description: 'Heatmaps, feature flags, events and more, in a panel next to your website.',
+    icons: SAFARI_ICONS,
     permissions: PERMISSIONS,
     // Safari starts without access to any site. The panel asks for PostHog and for the project's authorized URLs, never for
     // all of them.
