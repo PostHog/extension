@@ -139,6 +139,14 @@ export async function comparesFlag(panel, site) {
     })
 }
 
+/** For the browsers where the store or the install covers usage data. Only Safari's panel asks. */
+export async function asksNothingAboutUsageData(panel) {
+    await step('the panel leaves the question about usage data to the browser', async () => {
+        await panel.waitForShown(TOOLS)
+        assert.ok(!(await panel.isShown('toolbar-extension-usage-data-question')))
+    })
+}
+
 export async function hidesTokens(panel, site) {
     await step('no token reaches the website or the content script', async () => {
         const visible = await panel.evaluate(async (url) => {

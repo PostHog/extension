@@ -11,7 +11,7 @@ export function UsageDataQuestion(): JSX.Element | null {
     const { answer } = useValues(usageDataConsentLogic)
     const { answerUsageData } = useActions(usageDataConsentLogic)
 
-    if (answer !== null) {
+    if (answer !== 'unanswered') {
         return null
     }
 

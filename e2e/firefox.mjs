@@ -13,6 +13,7 @@ import { FIREFOX_ADDON_ID } from '../scripts/manifest.mjs'
 import { distDir, screenshotPath, scriptedPanel, startTest, step, pointAtMockPostHog, waitFor } from './harness.mjs'
 import {
     asksAgainAfterSecond401,
+    asksNothingAboutUsageData,
     asksToConnect,
     comparesFlag,
     disconnects,
@@ -171,6 +172,7 @@ try {
         waitForConnected: async () => await panel.waitForShown('toolbar-extension-mode-actions'),
     })
     await loadsData(panel)
+    await asksNothingAboutUsageData(panel)
     await hidesTokens(panel, site)
     await refreshesExpiredToken(panel, postHog)
     await savesHeatmap(panel, postHog)

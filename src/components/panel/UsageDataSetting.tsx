@@ -11,7 +11,7 @@ export function UsageDataSetting(): JSX.Element | null {
     const { answer } = useValues(usageDataConsentLogic)
     const { answerUsageData } = useActions(usageDataConsentLogic)
 
-    if (answer === undefined) {
+    if (answer === null) {
         return null
     }
 
