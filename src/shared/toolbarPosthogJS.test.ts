@@ -69,4 +69,122 @@ describe('toolbarPosthogJS', () => {
 
         expect(isEnabled(toolbarPosthogJS)).toBe(false)
     })
+
+    it("sends nothing when the website's storage already holds an opt-in for the same key", async () => {
+        const sendBeacon = vi.fn(() => true)
+        Object.defineProperty(navigator, 'sendBeacon', { value: sendBeacon, configurable: true })
+        localStorage.setItem('__ph_opt_in_out_sTMFPsFhdP1Ssg', '1')
+        const { toolbarPosthogJS } = await import('~/shared/toolbarPosthogJS')
+        const { toolbarLogger } = await import('~/shared/toolbarLogger')
+        expect(toolbarPosthogJS.has_opted_in_capturing()).toBe(true)
+        // Compression doesn't follow the fake timers.
+        toolbarPosthogJS.compression = undefined
+
+        toolbarPosthogJS.capture('test event')
+        toolbarLogger.info('test', 'test log')
+        await vi.advanceTimersByTimeAsync(60_000)
+
+        expect(fetch).not.toHaveBeenCalled()
+        expect(sendBeacon).not.toHaveBeenCalled()
+        delete (navigator as any).sendBeacon
+    })
+
+    describe('after someone turns usage data off', () => {
+        const BATCH_MS = 5000
+        const LONGEST_RETRY_MS = 60 * 60 * 1000
+        const sendBeacon = vi.fn((_url: string, _body: Blob) => true)
+
+        const requestsWith = (event: string): number =>
+            vi.mocked(fetch).mock.calls.filter(([, options]) => String(options?.body).includes(event)).length
+
+        beforeEach(() => {
+            sendBeacon.mockClear()
+            // jsdom has no sendBeacon, and posthog-js uses it when the page closes.
+            Object.defineProperty(navigator, 'sendBeacon', { value: sendBeacon, configurable: true })
+        })
+
+        afterEach(() => {
+            delete (navigator as any).sendBeacon
+        })
+
+        async function loadSharing(): Promise<typeof import('~/shared/toolbarPosthogJS')> {
+            const module = await import('~/shared/toolbarPosthogJS')
+            // Compression would hide the event names, and it doesn't follow the fake timers.
+            module.toolbarPosthogJS.compression = undefined
+            module.setUsageDataSending(true)
+            await vi.advanceTimersByTimeAsync(BATCH_MS)
+            return module
+        }
+
+        async function waitAndClosePage(): Promise<void> {
+            await vi.advanceTimersByTimeAsync(LONGEST_RETRY_MS)
+            window.dispatchEvent(new Event('pagehide'))
+            await vi.advanceTimersByTimeAsync(BATCH_MS)
+        }
+
+        it.each(['stays open', 'closes'])('drops an event that waits for its batch when the page %s', async (page) => {
+            const { setUsageDataSending, toolbarPosthogJS } = await loadSharing()
+            toolbarPosthogJS.capture('test event')
+
+            setUsageDataSending(false)
+
+            if (page === 'closes') {
+                window.dispatchEvent(new Event('pagehide'))
+            }
+
+            await waitAndClosePage()
+
+            expect(requestsWith('test event')).toBe(0)
+            expect(sendBeacon).not.toHaveBeenCalled()
+        })
+
+        it.each(['stays open', 'closes'])('drops an event that waits for a retry when the page %s', async (page) => {
+            const { setUsageDataSending, toolbarPosthogJS } = await loadSharing()
+            vi.mocked(fetch).mockRejectedValue(new TypeError('Failed to fetch'))
+            toolbarPosthogJS.capture('test event')
+            await vi.waitFor(() => expect(requestsWith('test event')).toBe(1), { timeout: BATCH_MS })
+            await vi.advanceTimersByTimeAsync(0)
+
+            setUsageDataSending(false)
+
+            if (page === 'closes') {
+                window.dispatchEvent(new Event('pagehide'))
+            }
+
+            await waitAndClosePage()
+
+            expect(requestsWith('test event')).toBe(1)
+            expect(sendBeacon).not.toHaveBeenCalled()
+        })
+
+        it('drops an event that fails only afterwards', async () => {
+            const { setUsageDataSending, toolbarPosthogJS } = await loadSharing()
+            let failRequest: (error: Error) => void = () => undefined
+            vi.mocked(fetch).mockImplementation(() => new Promise((_, reject) => (failRequest = reject)))
+            toolbarPosthogJS.capture('test event')
+            await vi.waitFor(() => expect(requestsWith('test event')).toBe(1), { timeout: BATCH_MS })
+
+            setUsageDataSending(false)
+            failRequest(new TypeError('Failed to fetch'))
+            await waitAndClosePage()
+
+            expect(requestsWith('test event')).toBe(1)
+            expect(sendBeacon).not.toHaveBeenCalled()
+        })
+
+        it('sends and retries new events once it is on again', async () => {
+            const { setUsageDataSending, toolbarPosthogJS } = await loadSharing()
+            toolbarPosthogJS.capture('dropped event')
+            setUsageDataSending(false)
+            setUsageDataSending(true)
+            await vi.advanceTimersByTimeAsync(BATCH_MS)
+
+            vi.mocked(fetch).mockRejectedValueOnce(new TypeError('Failed to fetch'))
+            toolbarPosthogJS.capture('new event')
+            await vi.advanceTimersByTimeAsync(LONGEST_RETRY_MS)
+
+            expect(requestsWith('dropped event')).toBe(0)
+            expect(requestsWith('new event')).toBe(2)
+        })
+    })
 })

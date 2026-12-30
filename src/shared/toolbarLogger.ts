@@ -1,4 +1,4 @@
-import { toolbarPosthogJS } from '~/shared/toolbarPosthogJS'
+import { isUsageDataSending, toolbarPosthogJS } from '~/shared/toolbarPosthogJS'
 
 type LogLevel = 'info' | 'warn' | 'error' | 'debug'
 
@@ -60,7 +60,7 @@ function hrTimeNano(): string {
 
 function sendLog(level: LogLevel, context: string, message: string, properties?: Record<string, unknown>): void {
     try {
-        if (!toolbarPosthogJS?.has_opted_in_capturing?.()) {
+        if (!isUsageDataSending()) {
             return
         }
 
