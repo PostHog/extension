@@ -118,7 +118,7 @@ The result is `dist/firefox`, and the same files in `dist/posthog-extension-fire
 In Firefox the add-on ID is in the manifest, so every build can sign in.
 
 Safari has no redirect URL for extensions, so PostHog sends the sign-in back to a page on posthog.com, and the extension reads the answer from the tab's URL.
-The default is `https://posthog.com/oauth/browser-extension/callback`. Sign-in with the default client fails until that page exists and the client metadata lists the URL.
+The default is `https://posthog.com/oauth/browser-extension/callback`.
 Set `EXTENSION_SAFARI_REDIRECT_URI` when you build to use another page.
 
 In Chrome, PostHog sends the sign-in back to `https://<extension ID>.chromiumapp.org/`, and accepts only the ID from the Chrome Web Store.
