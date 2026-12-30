@@ -178,7 +178,7 @@ flowchart LR
 | `http://*/*`, `https://*/*` | The side panel reads the URL of the active tab and runs scripts in it when you switch tabs. The same grant calls the PostHog API, on Cloud and on a self-hosted host. |
 | `identity`                  | Opens PostHog's sign-in window and receives its answer.                                                                                                               |
 | `scripting`                 | Injects the content script and the page agent.                                                                                                                        |
-| `storage`                   | Saves the PostHog host, and which project each tab uses until the browser closes.                                                                                     |
+| `storage`                   | Saves which project each tab uses until the browser closes.                                                                                                           |
 | `sidePanel` (Chrome)        | Shows the side panel.                                                                                                                                                 |
 
 The manifest also lists `content.css` and its fonts in `web_accessible_resources`, because the content script links them into its shadow root on the page.

@@ -160,19 +160,24 @@ export const extensionPageToolbarConnectionLogic = kea<extensionPageToolbarConne
             {
                 receiveState: (_, { state }) => state,
                 receivePatch: (state, { patch }) => (state ? { ...state, ...patch } : state),
-                setTab: () => null,
+                // Not on `setTab`: the page sends its whole state only to a new connection.
+                connectPage: () => null,
             },
         ],
         screenshotPreview: [
             null as string | null,
-            { receiveScreenshotPreview: (_, { dataUrl }) => dataUrl, receiveState: () => null, setTab: () => null },
+            {
+                receiveScreenshotPreview: (_, { dataUrl }) => dataUrl,
+                receiveState: () => null,
+                connectPage: () => null,
+            },
         ],
         flagComparison: [
             null as FlagComparison | null,
             {
                 receiveFlagComparison: (_, { comparison }) => comparison,
                 receiveState: () => null,
-                setTab: () => null,
+                connectPage: () => null,
             },
         ],
         // The page echoes the URL back a moment later. Until then the input shows what the user typed, so a fast typist
@@ -190,7 +195,8 @@ export const extensionPageToolbarConnectionLogic = kea<extensionPageToolbarConne
             'none' as PageToolbarMode,
             {
                 setMode: (_, { mode }) => mode,
-                receiveState: (mode, { state }) => state?.mode ?? mode,
+                // A new page starts without a mode, and a second reload can come before it gets this one.
+                receiveState: (mode, { state }) => (mode === 'none' ? (state?.mode ?? mode) : mode),
                 receivePatch: (mode, { patch }) => patch.mode ?? mode,
             },
         ],

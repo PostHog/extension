@@ -15,11 +15,20 @@ const TOOLS = 'toolbar-extension-mode-actions'
 const CONNECT = 'toolbar-extension-connect'
 // Long enough for posthog-js to send what it queued.
 const USAGE_SETTLE_MS = 4000
+// Long enough for the panel to hear about a new URL.
+const URL_SETTLE_MS = 1000
 // A capture waits for the page to settle at every width, and for every value of a flag.
 const CAPTURE_MS = 60_000
 const HEATMAP_WIDTHS = [320, 375, 425, 768, 1024, 1440, 1920]
 const NARROW_PAGE_MAX_WIDTH = 500
 const MOCK_TOKEN = /(access|refresh)-[0-9a-f]{8}-/
+
+/** The page tools confirm that they stopped. Until then, a click on a tool still counts as a click on the open one. */
+async function closesTool(panel) {
+    const close = 'toolbar-extension-close-tool'
+    await panel.click(close)
+    await waitFor(async () => !(await panel.isShown(close)), 'the tool closes')
+}
 
 export async function asksToConnect(panel, { state }) {
     await step('the panel asks to connect, before any request or window', async () => {
@@ -124,6 +133,7 @@ export async function comparesFlag(panel, site) {
                 ),
             'no override is left'
         )
+        await closesTool(panel)
         await panel.openSite(site.url)
         await panel.waitForShown(TOOLS)
     })
@@ -219,7 +229,27 @@ export async function worksAfterBack(panel, site) {
         await panel.goBack()
         await panel.click(TOOLS)
         await panel.waitForText('Clicked sign up')
-        await panel.click('toolbar-extension-close-tool')
+        await closesTool(panel)
+    })
+}
+
+export async function followsUrlChange(panel) {
+    await step('a tool keeps its data when the website changes its URL without loading a page', async () => {
+        await panel.click(TOOLS)
+        await panel.waitForText('Clicked sign up')
+
+        await panel.evaluate(async () => {
+            const { tabs, scripting } = globalThis.browser ?? chrome
+            const [tab] = await tabs.query({ url: 'http://127.0.0.1/*' })
+            await scripting.executeScript({
+                target: { tabId: tab.id },
+                func: () => history.pushState(null, '', '/pricing'),
+            })
+        })
+        await sleep(URL_SETTLE_MS)
+        await panel.waitForText('Clicked sign up')
+
+        await closesTool(panel)
     })
 }
 
@@ -234,7 +264,7 @@ export async function explainsDeniedRequest(panel, { state }) {
         assert.equal(state.authorizeRequests.length, signIns)
 
         state.deniedPath = null
-        await panel.click('toolbar-extension-close-tool')
+        await closesTool(panel)
         await panel.reloadSite()
         await panel.waitForShown(TOOLS)
     })

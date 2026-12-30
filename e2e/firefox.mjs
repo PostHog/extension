@@ -19,6 +19,7 @@ import {
     explainsDeniedRequest,
     explainsNoAccess,
     explainsOldPostHog,
+    followsUrlChange,
     followsUsageDataAnswer,
     hidesTokens,
     loadsData,
@@ -158,6 +159,7 @@ try {
     await savesHeatmap(panel, postHog)
     await comparesFlag(panel, site)
     await worksAfterBack(panel, site)
+    await followsUrlChange(panel)
     await explainsDeniedRequest(panel, postHog)
 
     // Firefox asks for usage data itself, when a person installs the extension and in its settings.

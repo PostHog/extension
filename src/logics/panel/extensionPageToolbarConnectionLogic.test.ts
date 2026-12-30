@@ -3,6 +3,7 @@ import { expectLogic } from 'kea-test-utils'
 import { bindTab, fetchPanelContext } from '~/browser/backgroundClient'
 import { connectToPageToolbar } from '~/browser/extensionBrowser'
 import type { PanelContextResponse } from '~/messaging/backgroundMessages'
+import type { PageToolbarState } from '~/messaging/pageToolbarBridge'
 import { toolbarPosthogJS } from '~/shared/toolbarPosthogJS'
 import { initKeaTests } from '~/test/initKeaTests'
 
@@ -76,6 +77,32 @@ describe('extensionPageToolbarConnectionLogic', () => {
                 session: expect.objectContaining({ project: { teamId: 2, projectId: 2 } }),
             })
         )
+    })
+
+    test('keeps what the page tools sent when only the URL changes, because they send it once', async () => {
+        const state = { mode: 'flags' } as PageToolbarState
+        extensionPageToolbarConnectionLogic.actions.receiveState(state)
+
+        await expectLogic(extensionPageToolbarConnectionLogic, () =>
+            extensionPanelLogic.actions.setTab(5, 'https://example.com/pricing')
+        ).toFinishAllListeners()
+
+        expect(extensionPageToolbarConnectionLogic.values.pageToolbarState).toEqual(state)
+    })
+
+    test('turns the picked tool on again when the page loads twice in a row', async () => {
+        extensionPageToolbarConnectionLogic.actions.setMode('flags')
+        extensionPageToolbarConnectionLogic.actions.receiveState({ mode: 'none' } as PageToolbarState)
+
+        await expectLogic(extensionPageToolbarConnectionLogic, () =>
+            extensionPageToolbarConnectionLogic.actions.connectPage()
+        ).toFinishAllListeners()
+
+        const port = vi.mocked(connectToPageToolbar).mock.results.at(-1)?.value
+        expect(port.postMessage).toHaveBeenCalledWith({
+            tool: 'session',
+            command: { type: 'set-mode', mode: 'flags' },
+        })
     })
 
     test('keeps the connection when the project stays the same', async () => {

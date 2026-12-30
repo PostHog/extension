@@ -20,6 +20,7 @@ import {
     explainsDeniedRequest,
     explainsNoAccess,
     explainsOldPostHog,
+    followsUrlChange,
     hidesTokens,
     loadsData,
     refreshesExpiredToken,
@@ -122,6 +123,7 @@ try {
     await savesHeatmap(panel, postHog)
     await comparesFlag(panel, site)
     await worksAfterBack(panel, site)
+    await followsUrlChange(panel)
     await switchesProjects(panel, postHog)
     await step('nothing logged an error or broke a content security policy', () => {
         assert.deepEqual(postHog.state.problems, [])
