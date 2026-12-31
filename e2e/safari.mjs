@@ -31,6 +31,7 @@ import {
     refusesTwoProjects,
     savesHeatmap,
     signsIn,
+    stylesOverlay,
     switchesProjects,
     worksAfterBack,
 } from './sharedSteps.mjs'
@@ -230,6 +231,7 @@ try {
 
     await loadsData(panel)
     await screenshot(website, 'website')
+    await stylesOverlay(panel, site)
     await hidesTokens(panel, site)
 
     await step('WebKit gives the website no more of `browser` than messages to extensions', async () => {

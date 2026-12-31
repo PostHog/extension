@@ -28,6 +28,7 @@ import {
     refusesTwoProjects,
     savesHeatmap,
     signsIn,
+    stylesOverlay,
     switchesProjects,
     worksAfterBack,
 } from './sharedSteps.mjs'
@@ -119,6 +120,7 @@ try {
     await screenshot(website, 'website')
 
     await asksNothingAboutUsageData(panel)
+    await stylesOverlay(panel, site)
     await hidesTokens(panel, site)
     await refreshesExpiredToken(panel, postHog)
 

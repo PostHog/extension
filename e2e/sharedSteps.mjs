@@ -147,6 +147,30 @@ export async function asksNothingAboutUsageData(panel) {
     })
 }
 
+export async function stylesOverlay(panel, site) {
+    await step('border, shadow and translate classes work in the overlay on the website', async () => {
+        const readStyles = async (url) => {
+            const { tabs, scripting } = globalThis.browser ?? chrome
+            const tab = (await tabs.query({})).find((candidate) => candidate.url === url)
+            const [{ result }] = await scripting.executeScript({
+                target: { tabId: tab.id },
+                func: () => {
+                    const element = document.createElement('div')
+                    element.className = 'border-b shadow-md -translate-y-1/2'
+                    document.querySelector('#__POSTHOG_EXTENSION__').shadowRoot.append(element)
+                    const { borderBottomStyle, boxShadow, translate } = getComputedStyle(element)
+                    element.remove()
+                    return borderBottomStyle === 'solid' && boxShadow !== 'none' && translate !== 'none'
+                },
+            })
+            return result
+        }
+
+        // The stylesheet of the overlay can still be loading.
+        await waitFor(() => panel.evaluate(readStyles, site.url), 'the classes have an effect')
+    })
+}
+
 export async function hidesTokens(panel, site) {
     await step('no token reaches the website or the content script', async () => {
         const visible = await panel.evaluate(async (url) => {
