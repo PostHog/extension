@@ -39,6 +39,34 @@ const SAFARI_REDIRECT_URI = 'https://posthog.com/oauth/browser-extension/callbac
 
 const postcssPlugins = [tailwindcss, autoprefixer, postcssPresetEnv({ stage: 0 }), ...(watch ? [] : [cssnano()])]
 
+const TAILWIND_STYLES = path.join(root, 'src/styles/tailwind.css')
+
+/**
+ * Browsers ignore `@property` in a shadow root, so there Tailwind's border, shadow and translate classes miss their
+ * defaults and do nothing. This turns on the plain copy of the defaults that Tailwind keeps for old browsers.
+ *
+ * @param {string} css
+ */
+function applyTailwindDefaults(css) {
+    const applied = css.replace(/(@layer properties\s*\{\s*)@supports[^{]*\{/, '$1@media all{')
+    if (applied === css) {
+        throw new Error('Found no Tailwind defaults to apply in the page overlay. Did the output of Tailwind change?')
+    }
+
+    return applied
+}
+
+/** @param {{ inShadowRoot: boolean }} options */
+function stylesPlugin({ inShadowRoot }) {
+    return sassPlugin({
+        async transform(source, _resolveDir, filePath) {
+            const { css } = await postcss(postcssPlugins).process(source, { from: filePath })
+            const contents = inShadowRoot && filePath === TAILWIND_STYLES ? applyTailwindDefaults(css) : css
+            return { contents, loader: 'css' }
+        },
+    })
+}
+
 /** @type {import('esbuild').BuildOptions} */
 const sharedOptions = {
     absWorkingDir: root,
@@ -60,14 +88,6 @@ const sharedOptions = {
             process.env.EXTENSION_SAFARI_REDIRECT_URI || SAFARI_REDIRECT_URI
         ),
     },
-    plugins: [
-        sassPlugin({
-            async transform(source, _resolveDir, filePath) {
-                const { css } = await postcss(postcssPlugins).process(source, { from: filePath })
-                return { contents: css, loader: 'css' }
-            },
-        }),
-    ],
     logLevel: 'info',
 }
 
@@ -76,6 +96,7 @@ const builds = [
     {
         ...sharedOptions,
         entryPoints: { panel: 'src/panel.tsx' },
+        plugins: [stylesPlugin({ inShadowRoot: false })],
         format: 'esm',
         splitting: true,
         chunkNames: 'chunks/[name]-[hash]',
@@ -88,6 +109,7 @@ const builds = [
             content: 'src/content.tsx',
             'page-agent': 'src/pageAgent.ts',
         },
+        plugins: [stylesPlugin({ inShadowRoot: true })],
         format: 'iife',
     },
 ]
